@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "klappe",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // workers.dev stays on even after a custom domain is added in the dashboard.
+  // Do NOT add a "routes" key: custom domains are managed in the dashboard (see docs/SETUP.md).
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "binding": "ASSETS",
+    // "none": the Worker serves the app shell itself (with its security headers). With
+    // "single-page-application" a missing /assets/* URL — served without the Worker — would get the
+    // shell as 200 without CSP / X-Frame-Options.
+    "not_found_handling": "none",
+    // Every navigation must hit the Worker (share-link redirects, expired page, security headers).
+    // Hashed Vite build output under /assets/ is served directly.
+    "run_worker_first": ["/*", "!/assets/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "klappe-db",
+      // Placeholder. The Deploy to Cloudflare flow creates the database and rewrites this ID.
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "klappe-files"
+    }
+  ],
+  "triggers": {
+    // Hourly cleanup (UTC). Each run does a bounded slice of work (Free plan: 10 ms CPU, small subrequest budget).
+    "crons": ["17 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}

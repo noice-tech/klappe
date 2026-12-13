@@ -1,0 +1,57 @@
+{
+  "name": "klappe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hostable transfer folders for video editors, on Cloudflare Workers + R2 + D1.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite dev --port 5199 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5199 --strictPort",
+    "deploy": "wrangler d1 migrations apply DB --remote -c wrangler.jsonc && wrangler deploy && node scripts/r2-lifecycle.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local -c wrangler.jsonc",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.test.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:install": "playwright install --with-deps chromium firefox webkit",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "large-transfer": "node scripts/large-transfer.mjs",
+    "licenses:generate": "generate-license-file --input package.json --output THIRD-PARTY-LICENSES.txt --overwrite --eol lf",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "cloudflare": {
+    "bindings": {
+      "OWNER_PASSWORD": {
+        "description": "Password for the studio dashboard at `/admin`. Use a **long passphrase** (at least 12 characters). You can change it later under Worker > Settings > Variables and Secrets."
+      }
+    }
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "hash-wasm": "4.13.0",
+    "hono": "5.0.0",
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/vitest-plugin": "1.11.0",
+    "@cloudflare/workers-types": "5.20261207.1",
+    "@playwright/test": "1.65.2",
+    "@preact/preset-vite": "2.10.6",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "generate-license-file": "4.2.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.172.0"
+  }
+}

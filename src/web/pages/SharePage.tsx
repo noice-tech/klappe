@@ -1,0 +1,299 @@
+/**
+ * "/<slug>-<code>" — the shared folder. Fixed order, the same in DOM, visual
+ * and focus order: owner strip → title block (with Download all) → download progress → drop zone
+ * → needs-attention banner → upload progress → "From {studio}" → Files.
+ */
+import type { JSX } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { FileDto, IncompleteUploadDto } from "../../shared/api";
+import { baseName } from "../../shared/paths";
+import { t } from "../i18n";
+import { api } from "../lib/api-client";
+import { errorCodeOf, errorText } from "../lib/errors";
+import { AttentionBanner } from "../components/share/AttentionBanner";
+import { DropZone, type DropPresentation } from "../components/share/DropZone";
+import { DownloadAll, FileTree, StudioFiles } from "../components/share/FileTree";
+import { DownloadPanel } from "../components/share/DownloadPanel";
+import { FolderHeading, OwnerBar } from "../components/share/OwnerBar";
+import { ProgressPanel } from "../components/share/ProgressPanel";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Icon } from "../components/Icon";
+import { body, btn, container, page } from "../components/ui";
+import { branding, pageTitle } from "../state/branding";
+import { createDownloadStore } from "../state/downloads";
+import { navigate, pathname, setLeaveGuard } from "../state/router";
+import { handleOwnerError, session } from "../state/session";
+import { createShareStore } from "../state/share";
+import { showToast } from "../state/toast";
+import { createUploadStore } from "../state/uploads";
+import type { FileUploadState } from "../upload";
+import { ExpiredPage } from "./StatusPages";
+
+const VISIBLE_REFRESH_MIN_MS = 15_000;
+
+/** Warn before closing the tab while transfers run (registered only while needed: keeps bfcache). */
+function useBeforeUnload(active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [active]);
+}
+
+export function SharePage({ code }: { code: string }): JSX.Element {
+  const store = useMemo(() => createShareStore(code), [code]);
+  const uploads = useMemo(
+    () =>
+      createUploadStore(code, {
+        onFileReady: (file) => {
+          store.insertFile(file);
+          store.scheduleRefresh();
+        },
+        onLinkInvalid: () => store.markLinkInvalid(),
+        getIncompleteUploads: () => store.view.value?.incompleteUploads ?? null,
+      }),
+    [code, store],
+  );
+  const downloads = useMemo(
+    () =>
+      createDownloadStore(code, {
+        files: () => store.view.value?.files ?? [],
+        folderName: () => store.view.value?.folder.name ?? "",
+      }),
+    [code, store],
+  );
+  const filesInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [pendingDelete, setPendingDelete] = useState<FileDto | null>(null);
+
+  const view = store.view.value;
+  const error = store.error.value;
+  const snapshot = uploads.snapshot.value;
+  const job = downloads.job.value;
+  const uploading = snapshot.active && !snapshot.paused;
+  const downloadingToDisk = job?.mode === "directory" && job.snapshot.active && !job.snapshot.paused;
+
+  // Lifecycle: first load, focus refresh, cleanup.
+  useEffect(() => {
+    void store.refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") store.refreshIfOlderThan(VISIBLE_REFRESH_MIN_MS);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      store.dispose();
+      uploads.dispose();
+      downloads.dispose();
+    };
+  }, [store, uploads, downloads]);
+
+  // Login/logout in the header changes what this page shows (owner bar, delete buttons).
+  const authenticated = session.value?.authenticated;
+  const firstAuth = useRef(authenticated);
+  useEffect(() => {
+    if (firstAuth.current === authenticated) return;
+    firstAuth.current = authenticated;
+    void store.refresh();
+  }, [authenticated, store]);
+
+  // One full sync when a batch of uploads finishes (stats, banner, files from other people).
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (wasActive.current && !snapshot.active) void store.refresh();
+    wasActive.current = snapshot.active;
+  }, [snapshot.active, store]);
+
+  // A ZIP manifest goes stale when files are added or removed (its links would answer 412).
+  const fileListVersion = view?.files;
+  const firstFiles = useRef(fileListVersion);
+  useEffect(() => {
+    if (firstFiles.current === fileListVersion) return;
+    firstFiles.current = fileListVersion;
+    if (downloads.job.value?.mode === "zip") void downloads.refreshZip();
+  }, [fileListVersion, downloads]);
+
+  // Canonical URL (the server redirects navigations; this covers in-app links) and title.
+  useEffect(() => {
+    if (view && view.folder.sharePath !== pathname.value) navigate(view.folder.sharePath, { replace: true, force: true });
+    pageTitle.value = view?.folder.name ?? "";
+  }, [view?.folder.sharePath, view?.folder.name]);
+  useEffect(
+    () => () => {
+      pageTitle.value = "";
+    },
+    [],
+  );
+
+  useBeforeUnload(uploading || downloadingToDisk);
+  useEffect(
+    () =>
+      setLeaveGuard(() => {
+        const s = uploads.snapshot.value;
+        if (s.active && !s.paused) return t("share.leaveConfirm");
+        if (downloads.isBusy()) return t("download.leaveConfirm");
+        return null;
+      }),
+    [uploads, downloads],
+  );
+
+  const pendingIncomplete = useMemo(() => {
+    if (!view) return [];
+    const busy = snapshot.files.filter((f) => f.status !== "error" && f.status !== "cancelled");
+    if (busy.length === 0) return view.incompleteUploads;
+    const ids = new Set<string>();
+    const keys = new Set<string>();
+    for (const f of busy) {
+      if (f.uploadId) ids.add(f.uploadId);
+      keys.add(`${f.clientPath}\u0000${f.size}`);
+    }
+    return view.incompleteUploads.filter((u) => !ids.has(u.id) && !keys.has(`${u.clientPath}\u0000${u.size}`));
+  }, [view?.incompleteUploads, snapshot.files]);
+
+  if (error === "LINK_INVALID" || error === "RATE_LIMITED") return <ExpiredPage rateLimited={error === "RATE_LIMITED"} />;
+
+  if (!view) {
+    return (
+      <div class={container}>
+        <div class={page} aria-busy={!error}>
+          {error ? (
+            <div class="flex flex-col items-start gap-4" role="alert">
+              <p class={`${body} flex items-start gap-2 text-ink`}>
+                <Icon name="exclamation-triangle" class="fill-danger" />
+                <span>{errorText(error)}</span>
+              </p>
+              <button type="button" class={btn.secondary} onClick={() => void store.refresh()}>
+                {t("common.retry")}
+              </button>
+            </div>
+          ) : (
+            <div class="flex flex-col gap-3" aria-label={t("common.loading")}>
+              <div class="h-4 w-32 animate-pulse rounded-sm bg-hover" />
+              <div class="h-9 w-72 max-w-full animate-pulse rounded-sm bg-hover" />
+              <div class="h-4 w-56 animate-pulse rounded-sm bg-hover" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const isOwner = view.isOwner && Boolean(view.ownerFolderId);
+  const studioFiles = view.files.filter((f) => f.uploadedByOwner);
+  const clientFiles = studioFiles.length === 0 ? view.files : view.files.filter((f) => !f.uploadedByOwner);
+  const studioName = view.branding.studioName.trim() || branding.value.studioName.trim();
+  const studio = studioName || t("share.studioFallback");
+
+  // Drop zone presentation: large only for the true empty state.
+  const quota = view.folder.quotaBytes;
+  const folderFull = quota > 0 && view.folder.usedBytes + view.folder.reservedBytes >= quota && !snapshot.active;
+  const instanceFull = !snapshot.active && snapshot.files.some((f) => f.status === "error" && f.error === "QUOTA_INSTANCE");
+  const presentation: DropPresentation = folderFull
+    ? "full"
+    : instanceFull
+      ? "fullInstance"
+      : view.files.length === 0 && pendingIncomplete.length === 0 && snapshot.files.length === 0
+        ? "large"
+        : "compact";
+
+  const cancelIncomplete = async (u: IncompleteUploadDto) => {
+    await api.abortUpload(code, u.id);
+    store.removeIncomplete(u.id);
+  };
+
+  const discardAndRetry = async (f: FileUploadState) => {
+    const ids = new Set<string>();
+    if (f.uploadId) ids.add(f.uploadId);
+    for (const u of view.incompleteUploads) if (u.clientPath === f.clientPath && u.size === f.size) ids.add(u.id);
+    try {
+      for (const id of ids) {
+        await api.abortUpload(code, id);
+        store.removeIncomplete(id);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    uploads.retryFile(f.key);
+  };
+
+  const onDownload = (prefix: string, zip: boolean) => {
+    if (!zip && downloads.directorySupported) void downloads.startDirectory(prefix);
+    else void downloads.startZip(prefix, true);
+  };
+
+  return (
+    <>
+      {isOwner && <OwnerBar view={view} folderId={view.ownerFolderId!} store={store} uploading={uploading} />}
+      <div class={container}>
+        <div class={page}>
+          <FolderHeading view={view} isOwner={isOwner} actions={<DownloadAll allFiles={view.files} downloads={downloads} onDownload={onDownload} />} />
+          <DownloadPanel store={downloads} />
+          <DropZone
+            onSources={uploads.add}
+            filesInput={filesInput}
+            folderInput={folderInput}
+            presentation={presentation}
+            studio={studio}
+            disabled={uploads.failed.value}
+            owner={isOwner}
+          />
+          <AttentionBanner
+            items={pendingIncomplete}
+            onCancel={cancelIncomplete}
+            onChooseFiles={() => filesInput.current?.click()}
+            onChooseFolder={() => folderInput.current?.click()}
+            disabled={uploads.failed.value}
+          />
+          <ProgressPanel
+            snapshot={snapshot}
+            studio={studio}
+            owner={isOwner}
+            onPause={uploads.pause}
+            onResume={uploads.resume}
+            onCancel={(key) => {
+              const uploadId = snapshot.files.find((f) => f.key === key)?.uploadId;
+              void uploads.cancelFile(key).then(() => {
+                if (uploadId) store.removeIncomplete(uploadId);
+              });
+            }}
+            onRetry={uploads.retryFile}
+            onDiscardAndRetry={(f) => void discardAndRetry(f)}
+            onClearFinished={uploads.clearFinished}
+          />
+          <StudioFiles files={studioFiles} studioName={studioName} isOwner={isOwner} onDelete={setPendingDelete} />
+          <FileTree files={clientFiles} allFiles={view.files} isOwner={isOwner} downloads={downloads} onDownload={onDownload} onDelete={setPendingDelete} />
+        </div>
+      </div>
+
+      {pendingDelete && isOwner && (
+        <ConfirmDialog
+          title={t("files.deleteTitle", { name: baseName(pendingDelete.path) })}
+          body={t("files.deleteBody", { path: pendingDelete.path })}
+          confirmLabel={t("files.deleteConfirm")}
+          onCancel={() => setPendingDelete(null)}
+          fallbackFocus={() =>
+            document.getElementById(pendingDelete.uploadedByOwner ? "studio-files-title" : "file-tree-title") ??
+            document.getElementById("file-tree-title") ??
+            document.querySelector<HTMLElement>('[data-testid="folder-title"]')
+          }
+          onConfirm={async () => {
+            try {
+              await api.deleteFile(view.ownerFolderId!, pendingDelete.id);
+            } catch (e) {
+              if (handleOwnerError(e)) return;
+              if (errorCodeOf(e) !== "FILE_NOT_FOUND") throw e;
+            }
+            store.removeFile(pendingDelete.id);
+            setPendingDelete(null);
+            showToast(t("toast.fileDeleted"));
+            void store.refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}

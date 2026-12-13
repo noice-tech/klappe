@@ -1,0 +1,132 @@
+/*
+ * Design tokens.
+ * Restrained, light near-monochrome: warm off-white paper, near-black ink, ONE studio accent.
+ * Dark mode follows the OS (prefers-color-scheme). The accent comes from settings at runtime: the
+ * branding effect (src/web/state/branding.ts) sets --k-accent, --k-on-accent, --k-accent-dk,
+ * --k-on-accent-dk and the focus-ring sources on <html>. Components use ONLY the semantic
+ * utilities below (bg-paper, text-ink, border-line, bg-accent …), never raw palette colors.
+ *
+ * Font: self-hosted InterVariable (public/fonts, SIL OFL 1.1), preloaded in index.html, with the
+ * system stack as fallback. No font CDN.
+ */
+@import "tailwindcss";
+
+@font-face {
+  font-family: InterVariable;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+  /* Runtime branding (set by the branding effect). Fallbacks = Klappe default #b4532a. */
+  --k-accent: #b4532a;
+  --k-accent-dk: var(--k-accent);
+  --k-on-accent: #ffffff;
+  --k-on-accent-dk: var(--k-on-accent);
+  --k-focus-src: var(--k-accent); /* var(--k-ink) when the accent is under 3:1 on paper */
+  --k-focus-src-dk: var(--k-accent-dk);
+  --k-accent-cur: var(--k-accent);
+  --k-on-accent-cur: var(--k-on-accent);
+  --k-focus-src-cur: var(--k-focus-src);
+
+  --k-paper: oklch(0.985 0.005 85); /* warm off-white page */
+  --k-surface: oklch(1 0 0); /* floating layers, login panel, large drop zone, inputs */
+  --k-sunken: oklch(0.965 0.006 85); /* wells: details expansion, logo tile */
+  --k-ink: oklch(0.2 0.008 70);
+  --k-muted: oklch(0.47 0.01 70); /* >= 6:1 on paper */
+  --k-faint: oklch(0.62 0.008 70); /* file-type glyphs only, never text */
+  --k-line: color-mix(in oklch, var(--k-ink) 10%, transparent);
+  --k-line-strong: color-mix(in oklch, var(--k-ink) 18%, transparent);
+  --k-hover: color-mix(in oklch, var(--k-ink) 4%, transparent);
+  --k-track: color-mix(in oklch, var(--k-ink) 10%, transparent);
+  --k-danger: oklch(0.52 0.18 28); /* text + icons */
+  --k-danger-solid: oklch(0.52 0.18 28); /* confirm-delete fill, white text */
+  --k-success: oklch(0.5 0.1 150);
+  --k-warning: oklch(0.52 0.12 75); /* text-safe on paper */
+  --k-warning-soft: color-mix(in oklch, var(--k-warning) 9%, var(--k-paper));
+  --k-focus: color-mix(in oklch, var(--k-focus-src-cur) 70%, var(--k-ink));
+  --k-selection: color-mix(in oklch, var(--k-accent-cur) 22%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --k-accent-cur: var(--k-accent-dk);
+    --k-on-accent-cur: var(--k-on-accent-dk);
+    --k-focus-src-cur: var(--k-focus-src-dk);
+    --k-paper: oklch(0.17 0.005 70);
+    --k-surface: oklch(0.205 0.006 70); /* slightly lighter than paper */
+    --k-sunken: oklch(0.195 0.005 70); /* lighter than paper: no "hole" */
+    --k-ink: oklch(0.94 0.006 85);
+    --k-muted: oklch(0.71 0.01 80);
+    --k-faint: oklch(0.52 0.006 70);
+    --k-line: color-mix(in oklch, var(--k-ink) 12%, transparent);
+    --k-line-strong: color-mix(in oklch, var(--k-ink) 22%, transparent);
+    --k-hover: color-mix(in oklch, var(--k-ink) 6%, transparent);
+    --k-track: color-mix(in oklch, var(--k-ink) 16%, transparent);
+    --k-danger: oklch(0.72 0.15 28);
+    --k-danger-solid: oklch(0.55 0.19 28); /* white text >= 4.5:1 */
+    --k-success: oklch(0.75 0.12 150);
+    --k-warning: oklch(0.8 0.12 80);
+    --k-warning-soft: color-mix(in oklch, var(--k-warning) 12%, var(--k-paper));
+  }
+}
+
+@theme inline {
+  --color-paper: var(--k-paper);
+  --color-surface: var(--k-surface);
+  --color-sunken: var(--k-sunken);
+  --color-ink: var(--k-ink);
+  --color-muted: var(--k-muted);
+  --color-faint: var(--k-faint);
+  --color-line: var(--k-line);
+  --color-line-strong: var(--k-line-strong);
+  --color-hover: var(--k-hover);
+  --color-track: var(--k-track);
+  --color-accent: var(--k-accent-cur);
+  --color-on-accent: var(--k-on-accent-cur);
+  --color-focus: var(--k-focus);
+  --color-danger: var(--k-danger);
+  --color-danger-solid: var(--k-danger-solid);
+  --color-success: var(--k-success);
+  --color-warning: var(--k-warning);
+  --color-warning-soft: var(--k-warning-soft);
+}
+
+@theme {
+  --font-sans: InterVariable, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-sans--font-feature-settings: "cv11", "ss03";
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-control: var(--radius-md); /* 6px: buttons, inputs, selects, toasts */
+  --radius-card: var(--radius-xl); /* 12px: drop zone, banner, login panel, dialogs, menus */
+}
+
+@layer base {
+  html {
+    @apply scheme-light-dark bg-paper font-sans text-ink antialiased;
+  }
+  /* Numbers (sizes, dates, progress) always align. */
+  body {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--k-selection);
+  }
+  /* Fallback ring for anything without its own focus recipe. */
+  :focus-visible {
+    outline: 2px solid var(--k-focus);
+    outline-offset: 2px;
+  }
+  /* Backdrop of the native modal dialog (Dialog.tsx). Literal values: older engines don't
+     inherit custom properties into ::backdrop. Light = ink at 30%. */
+  dialog::backdrop {
+    background: oklch(0.2 0.008 70 / 0.3);
+  }
+  @media (prefers-color-scheme: dark) {
+    dialog::backdrop {
+      background: oklch(0 0 0 / 0.6);
+    }
+  }
+}
