@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "vite dev --port 5199 --strictPort",
+    "dev:tailscale": "node scripts/dev-tailscale.mjs",
     "build": "vite build",
     "preview": "vite preview --port 5199 --strictPort",
     "deploy": "wrangler d1 migrations apply DB --remote -c wrangler.jsonc && wrangler deploy && node scripts/r2-lifecycle.mjs",

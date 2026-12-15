@@ -1,0 +1,32 @@
+{
+  "setup": {
+    "commands": [
+      {
+        "name": "Copy .dev.vars",
+        "argv": [
+          "bash",
+          "-c",
+          "if [ -f \"$TREEPORT_MAIN_WORKTREE_PATH/.dev.vars\" ] && [ ! -e \"$TREEPORT_WORKTREE_PATH/.dev.vars\" ]; then install -m 600 \"$TREEPORT_MAIN_WORKTREE_PATH/.dev.vars\" \"$TREEPORT_WORKTREE_PATH/.dev.vars\" && echo 'Copied .dev.vars'; fi"
+        ],
+        "timeout": "1m"
+      },
+      {
+        "name": "Install dependencies",
+        "argv": ["pnpm", "install", "--frozen-lockfile"],
+        "timeout": "10m"
+      },
+      {
+        "name": "Create local D1 schema",
+        "argv": ["pnpm", "db:migrate:local"],
+        "timeout": "5m"
+      }
+    ]
+  },
+  "launchers": {
+    "dev": {
+      "name": "Dev server (Tailscale)",
+      "executable": "pnpm",
+      "args": ["dev:tailscale"]
+    }
+  }
+}

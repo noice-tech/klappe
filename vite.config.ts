@@ -5,6 +5,10 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [preact(), tailwindcss(), cloudflare()],
+  server: {
+    // `pnpm dev:tailscale` shares the dev server at https://<machine>.<tailnet>.ts.net:<port>.
+    allowedHosts: [".ts.net"],
+  },
   build: {
     // Hashed client assets live under /assets/ (served without invoking the Worker, see wrangler.jsonc).
     assetsDir: "assets",
