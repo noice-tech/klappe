@@ -1,11 +1,11 @@
 /**
  * Klappe HTTP API contract. Shared by the Worker (src/worker) and the web app (src/web).
- * This file is the single source of truth for request/response shapes and error codes.
+ * Response shapes and error codes; request shapes are the Zod schemas in schemas.ts.
  *
  * Conventions:
  *  - All timestamps are Unix epoch milliseconds (number).
  *  - All byte sizes are numbers (safe up to 2^53-1).
- *  - Hashes: lowercase hex. sha256 = 64 chars. crc32 = unsigned 32-bit integer (number).
+ *  - crc32 = unsigned 32-bit integer (number).
  *  - Paths: canonical relative paths, "/"-separated, NFC (see src/shared/paths.ts).
  *  - JSON bodies only, except: part upload (raw bytes), logo upload (raw image), downloads (bytes).
  */
@@ -16,16 +16,12 @@ export const ERROR_CODES = [
   'BAD_REQUEST',
   /** 404 unknown API route or resource */
   'NOT_FOUND',
-  /** 405 */
-  'METHOD_NOT_ALLOWED',
   /** 403 state-changing request with a foreign Origin header */
   'FORBIDDEN_ORIGIN',
   /** 413 body larger than allowed for this route */
   'PAYLOAD_TOO_LARGE',
   /** 429 (Retry-After header + details.retryAfterSeconds) */
   'RATE_LIMITED',
-  /** 501 scaffold stub */
-  'NOT_IMPLEMENTED',
   /** 500 unexpected */
   'INTERNAL',
   /** 502 R2 failure that is worth retrying */
@@ -56,20 +52,10 @@ export const ERROR_CODES = [
   'PART_OUT_OF_RANGE',
   /** 400 Content-Length != expected part size */
   'PART_SIZE_MISMATCH',
-  /** 400 X-Part-Sha256 header missing/invalid */
-  'PART_HASH_MISSING',
   /** 422 bytes received do not hash to X-Part-Sha256 (not recorded) */
   'PART_HASH_MISMATCH',
-  /** 409 another request is streaming this part right now (retry later) */
-  'PART_IN_PROGRESS',
-  /** 409 part already done with a DIFFERENT sha256 (never overwritten) */
-  'PART_CONFLICT',
-  /** 409 part 1 / last part hash differs from the session fingerprint */
-  'FINGERPRINT_MISMATCH',
   /** 409 complete called before all parts are done (details.missing: number[]) */
   'PARTS_MISSING',
-  /** 400 complete called without sha256/crc32 */
-  'HASH_REQUIRED',
   /** 404 */
   'FILE_NOT_FOUND',
   /** 404 archive index outside 1..archives.length */
@@ -88,7 +74,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number]
 export const CLIENT_ERROR_CODES = [
   /** request failed without an HTTP response (offline, connection reset) */
   'NETWORK',
-  /** the local file changed since selection (NotReadableError / hash mismatch twice) */
+  /** the local file changed or could not be read during the upload */
   'FILE_CHANGED',
   /** the local file could not be read (permissions, broken entry) */
   'FILE_UNREADABLE',
@@ -122,11 +108,6 @@ export interface BrandingDto {
   logoUrl: string | null
 }
 
-/** POST /api/owner/login */
-export interface LoginRequest {
-  password: string
-}
-
 /** GET /api/owner/session — public. */
 export interface SessionDto {
   authenticated: boolean
@@ -147,56 +128,6 @@ export interface SettingsDto extends BrandingDto {
     reservedBytes: number
     folderCount: number
   }
-}
-
-/** PUT /api/admin/settings — every field optional; omitted = unchanged. */
-export interface SettingsUpdateRequest {
-  /** 0..100 chars, trimmed */
-  studioName?: string
-  /** /^#[0-9a-f]{6}$/i, stored lowercase */
-  accentColor?: string
-  /** 1..3650 or null */
-  defaultExpiryDays?: number | null
-  /** > 0 */
-  defaultQuotaBytes?: number
-  /** > 0 */
-  instanceCapBytes?: number
-  /** must be accepted by Intl.DateTimeFormat */
-  zipTimezone?: string
-}
-
-export type ExpiryInput =
-  | {
-      kind: 'days'
-      /** 1..3650, counted from now */
-      days: number
-    }
-  | {
-      kind: 'date'
-      /** Absolute ms timestamp (UI sends end of the chosen local day). */
-      at: number
-    }
-  | { kind: 'never' }
-
-/** POST /api/admin/folders */
-export interface CreateFolderRequest {
-  /** 1..200 chars, trimmed */
-  name: string
-  /** Omitted → settings.defaultExpiryDays. */
-  expiry?: ExpiryInput
-  /** Default true. */
-  showSlug?: boolean
-  /** Omitted → settings.defaultQuotaBytes. */
-  quotaBytes?: number
-}
-
-/** PATCH /api/admin/folders/:folderId — every field optional. */
-export interface UpdateFolderRequest {
-  /** also re-derives slug */
-  name?: string
-  showSlug?: boolean
-  expiry?: ExpiryInput
-  quotaBytes?: number
 }
 
 export interface FolderSummaryDto {
@@ -229,7 +160,6 @@ export interface FileDto {
   id: string
   path: string
   size: number
-  sha256: string
   crc32: number
   /** Client-reported mtime at upload; immutable. */
   lastModified: number
@@ -248,12 +178,8 @@ export interface IncompleteUploadDto {
   path: string
   size: number
   lastModified: number
-  partSize: number
-  partCount: number
-  doneParts: number
   doneBytes: number
   byOwner: boolean
-  createdAt: number
   updatedAt: number
 }
 
@@ -281,115 +207,25 @@ export interface ShareViewDto {
   files: FileDto[]
   /** Unfinished upload sessions, sorted by clientPath. */
   incompleteUploads: IncompleteUploadDto[]
-  limits: ShareLimitsDto
-}
-
-export interface ShareLimitsDto {
-  maxFileBytes: number
-  zipMaxFilesPerArchive: number
-  maxRequestBodyBytes: number
 }
 
 /** POST /api/s/:code/uploads */
-export interface InitUploadRequest {
-  /** Relative path as selected/dropped, already canonicalised by the client (paths.ts). */
-  clientPath: string
-  size: number
-  /** File.lastModified (ms). */
-  lastModified: number
-  /** SHA-256 of part 1 (bytes [0, min(partSize, size))). For size 0: sha256 of empty input. */
-  firstPartSha256: string
-  /** SHA-256 of the last part. Equals firstPartSha256 when partCount = 1. */
-  lastPartSha256: string
-  /**
-   * Part size the fingerprints were computed with. Omitted = partSizeFor(size). A resume match
-   * requires it to equal the session's part_size; a NEW session is only created when it equals
-   * partSizeFor(size) (else 400 BAD_REQUEST, details.field = "partSize").
-   */
-  partSize?: number
-  /**
-   * Whole-file SHA-256 when the client already knows it (required after a `hash_required` answer).
-   * Single-part files (size ≤ partSize) MUST always send sha256 + crc32: the client has read the whole
-   * file for the fingerprint anyway.
-   */
-  sha256?: string
-  /** Whole-file CRC-32 when known (always for single-part files). */
-  crc32?: number
-}
-
 export type InitUploadResponse =
-  /**
-   * Identical file already complete → nothing to send. Decided by (path, size, sha256), or for a
-   * reselection by (path, size, lastModified, partSize, first + last part SHA-256).
-   */
+  /** The same file (path, size, mtime) is already complete: nothing to send. */
   | { action: 'skip'; file: FileDto }
-  /** A completed file with the same path and size (but other mtime/fingerprint) exists; resend with `sha256` (+crc32). */
-  | { action: 'hash_required'; existingFileId: string }
-  /** Upload (new or resumed). Send the parts not in `upload.doneParts`. */
-  | { action: 'upload'; resumed: boolean; upload: UploadSessionDto }
+  /** Upload (new or resumed): send the parts not in `upload.parts`. */
+  | { action: 'upload'; upload: UploadSessionDto }
 
 export interface UploadSessionDto {
   id: string
-  clientPath: string
-  /** Assigned target path; differs from clientPath when renamed ("name (2).ext"). */
+  /** Assigned target path; differs from the client path when renamed ("name (2).ext"). */
   path: string
   renamed: boolean
   size: number
-  lastModified: number
-  /** The session's stored part size. After init the engine MUST use it for every partRange (never recompute). */
   partSize: number
   partCount: number
-  /** Sorted ascending. Server-authoritative. */
-  doneParts: number[]
-  /**
-   * SHA-256 of each done part, parallel to `doneParts` (same index). The engine compares every done
-   * part it re-hashes locally; a mismatch → FILE_CHANGED (offer to cancel the session).
-   */
-  donePartSha256: string[]
-  doneBytes: number
-  createdAt: number
-  updatedAt: number
-}
-
-/** Request headers for PUT /api/s/:code/uploads/:uploadId/parts/:partNumber (raw body). */
-export const PART_SHA256_HEADER = 'X-Part-Sha256'
-
-/** MD5 of a multipart part (hex). R2 returns the part's MD5 as its ETag; the Worker compares them. */
-export const PART_MD5_HEADER = 'X-Part-Md5'
-
-/**
- * Random id of one upload-engine instance (one per page load). Stored with a part claim so the same
- * client may take over its own pending claim immediately.
- * Required on part PUTs (missing → treated as a client that never matches).
- */
-export const UPLOAD_CLIENT_HEADER = 'X-Upload-Client'
-
-/**
- * Single-part sessions only (partCount = 1): whole-file CRC-32 (decimal). The part PUT then also
- * completes the upload in the same request (whole-file SHA-256 = X-Part-Sha256) and returns `file`.
- * Required for single-part sessions (missing → 400 HASH_REQUIRED).
- */
-export const FILE_CRC32_HEADER = 'X-File-Crc32'
-
-/** PUT /api/s/:code/uploads/:uploadId/parts/:partNumber → 200 */
-export interface PartUploadResponse {
-  partNumber: number
-  /** "stored": bytes verified + recorded now. "already_done": same sha256 was already recorded (body ignored). */
-  status: 'stored' | 'already_done'
-  doneParts: number
-  doneBytes: number
-  /** Present when this request completed the upload (single-part sessions). */
-  file?: FileDto
-}
-
-/** POST /api/s/:code/uploads/:uploadId/complete */
-export interface CompleteUploadRequest {
-  sha256: string
-  crc32: number
-}
-
-export interface CompleteUploadResponse {
-  file: FileDto
+  /** Parts already stored, ascending, with their CRC-32 (combined into the file's CRC-32). */
+  parts: { partNumber: number; crc32: number }[]
 }
 
 export interface ZipArchiveDto {
@@ -417,33 +253,3 @@ export interface ZipManifestDto {
   totalFileBytes: number
   archives: ZipArchiveDto[]
 }
-
-export const API_ROUTES = {
-  branding: 'GET /api/branding',
-  brandingLogo: 'GET /api/branding/logo',
-  ownerLogin: 'POST /api/owner/login',
-  ownerLogout: 'POST /api/owner/logout',
-  ownerSession: 'GET /api/owner/session',
-  settingsGet: 'GET /api/admin/settings',
-  settingsPut: 'PUT /api/admin/settings',
-  logoPut: 'PUT /api/admin/settings/logo',
-  logoDelete: 'DELETE /api/admin/settings/logo',
-  foldersList: 'GET /api/admin/folders',
-  foldersCreate: 'POST /api/admin/folders',
-  folderGet: 'GET /api/admin/folders/:folderId',
-  folderUpdate: 'PATCH /api/admin/folders/:folderId',
-  folderDelete: 'DELETE /api/admin/folders/:folderId',
-  folderRegenerate: 'POST /api/admin/folders/:folderId/regenerate-code',
-  folderFileDelete: 'DELETE /api/admin/folders/:folderId/files/:fileId',
-  share: 'GET /api/s/:code',
-  uploadInit: 'POST /api/s/:code/uploads',
-  uploadStatus: 'GET /api/s/:code/uploads/:uploadId',
-  uploadPart: 'PUT /api/s/:code/uploads/:uploadId/parts/:partNumber',
-  uploadComplete: 'POST /api/s/:code/uploads/:uploadId/complete',
-  uploadAbort: 'DELETE /api/s/:code/uploads/:uploadId',
-  fileDownload: 'GET /api/s/:code/files/:fileId',
-  zipManifest: 'GET /api/s/:code/zip',
-  zipDownload: 'GET /api/s/:code/zip/:index'
-} as const
-
-export type ApiRouteName = keyof typeof API_ROUTES

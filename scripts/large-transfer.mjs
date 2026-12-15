@@ -8,10 +8,10 @@
  *      SHA-256 and CRC-32 on the way;
  *   2. logs in as owner and creates a folder for it;
  *   3. uploads it through the real HTTP API (Node fetch, --parallel part PUTs, the browser engine's
- *      protocol: fingerprints, X-Part-Sha256, X-Part-Md5, X-Upload-Client) in a CHILD process, SIGKILLs that child
- *      at --kill-at of the parts (optionally also restarts the dev server), then starts a new child that
- *      must resume: init answers `resumed: true`, only missing parts are sent, no part is answered
- *      "already_done", and the server-recorded SHA-256 equals the generated one;
+ *      protocol: init by path + size + mtime, x-part-md5 + x-part-crc32) in a CHILD process, SIGKILLs
+ *      that child at --kill-at of the parts (optionally also restarts the dev server), then starts a new
+ *      child that must resume: init returns the stored parts, only missing parts are sent, and the
+ *      server-recorded CRC-32 equals the generated one;
  *   4. downloads the file with Range requests in --download-chunk chunks (If-Range = ETag), cuts one
  *      response off mid-body and resumes it from the exact byte offset, and verifies the SHA-256
  *      streaming (nothing is written to disk);
@@ -591,21 +591,10 @@ async function childUpload(stateFile) {
   )
 
   try {
-    const first = createHash('sha256')
-      .update(await readPart(fh, st.size, 1, partSize, bufs[0]))
-      .digest('hex')
-
-    const last = createHash('sha256')
-      .update(await readPart(fh, st.size, count, partSize, bufs[0]))
-      .digest('hex')
-
     const initReq = {
       clientPath: st.clientPath,
       size: st.size,
-      lastModified: st.lastModified,
-      partSize,
-      firstPartSha256: first,
-      lastPartSha256: last
+      lastModified: st.lastModified
     }
 
     const init = await api.json('POST', `/api/s/${st.code}/uploads`, initReq)
@@ -615,9 +604,10 @@ async function childUpload(stateFile) {
     }
 
     const up = init.body.upload
+    up.doneParts = up.parts.map((p) => p.partNumber)
     emit({
       type: 'init',
-      resumed: init.body.resumed,
+      resumed: up.doneParts.length > 0,
       uploadId: up.id,
       partSize: up.partSize,
       partCount: up.partCount,
@@ -648,7 +638,6 @@ async function childUpload(stateFile) {
         }
 
         const body = await readPart(fh, st.size, n, partSize, buf)
-        const sha = createHash('sha256').update(body).digest('hex')
         const md5 = createHash('md5').update(body).digest('hex')
 
         for (let attempt = 1; ; attempt++) {
@@ -662,9 +651,9 @@ async function childUpload(stateFile) {
               {
                 method: 'PUT',
                 headers: {
-                  'X-Part-Sha256': sha,
-                  'X-Part-Md5': md5,
-                  'X-Upload-Client': st.clientId,
+                  origin: st.baseURL,
+                  'x-part-md5': md5,
+                  'x-part-crc32': String(crc32(body)),
                   'content-type': 'application/octet-stream'
                 },
                 body
@@ -695,7 +684,8 @@ async function childUpload(stateFile) {
             emit({
               type: 'part',
               n,
-              status: parsed.status,
+              status: 'stored',
+              file: parsed.file,
               bytes: body.length,
               ms: Date.now() - t0,
               rss: peakRss
@@ -705,32 +695,27 @@ async function childUpload(stateFile) {
 
           const code = parsed?.error?.code
 
-          const retryable =
-            res.status >= 500 ||
-            code === 'PART_IN_PROGRESS' ||
-            res.status === 429
+          const retryable = res.status >= 500 || res.status === 429
 
           if (!retryable || attempt >= 8) {
             throw new Error(`PUT part ${n} → ${res.status} ${text}`)
           }
 
           emit({ type: 'retry', n, status: res.status, code, attempt })
-          await sleep(
-            code === 'PART_IN_PROGRESS'
-              ? 5000
-              : Math.min(30_000, 1000 * 2 ** attempt)
-          )
+          await sleep(Math.min(30_000, 1000 * 2 ** attempt))
         }
       }
     }
 
     await Promise.all(bufs.map((b) => worker(b)))
 
-    const complete = await api.json(
-      'POST',
-      `/api/s/${st.code}/uploads/${up.id}/complete`,
-      { sha256: st.sha256, crc32: st.crc32 }
-    )
+    const single = up.partCount === 1 && queue.length === 0
+
+    const complete = single
+      ? { status: 200, body: { file: null } }
+      : await api.json('POST', `/api/s/${st.code}/uploads/${up.id}/complete`, {
+          crc32: st.crc32
+        })
 
     if (complete.status !== 200) {
       throw new Error(
@@ -1293,11 +1278,6 @@ async function main() {
     )
 
     const resent = [...stored1].filter((n) => sent2.has(n))
-    const alreadyDone = parts2.filter((e) => e.status === 'already_done').length
-
-    const inProgress = run2.events.filter(
-      (e) => e.type === 'retry' && e.code === 'PART_IN_PROGRESS'
-    ).length
 
     check(
       'second client exited cleanly',
@@ -1321,24 +1301,12 @@ async function main() {
         : `${sent2.size} parts sent in run 2`
     )
 
-    // EXTERNAL: a part whose PUT was in flight at SIGKILL may still be finished by the server (the kernel
-    // had delivered the body), so run 2 can get "already_done" for it. Only parts confirmed before the
-    // kill count as a failure; the in-flight ones are reported.
     const inflightAtKill = new Set(
       run1.events
         .filter((e) => e.type === 'sending' && !stored1.has(e.n))
         .map((e) => e.n)
     )
 
-    const alreadyDoneParts = parts2
-      .filter((e) => e.status === 'already_done')
-      .map((e) => e.n)
-
-    check(
-      'no part confirmed before the kill answered already_done (no retransmission)',
-      alreadyDoneParts.every((n) => !stored1.has(n) && inflightAtKill.has(n)),
-      `${alreadyDone} already_done: [${alreadyDoneParts.join(',')}]; in flight at kill: [${[...inflightAtKill].join(',')}]`
-    )
     check(
       'parts sent in run 2 = exactly the missing ones',
       sent2.size === partCount - (init2?.doneParts?.length ?? -1)
@@ -1350,18 +1318,11 @@ async function main() {
       partsSent: sent2.size,
       storedBytes: storedBytes2,
       throughput: fmtRate(storedBytes2, ms2),
-      partInProgressWaits: inProgress,
       confirmedBeforeKill: [...stored1].sort((a, b) => a - b),
       inFlightAtKill: [...inflightAtKill].sort((a, b) => a - b),
-      alreadyDoneInRun2: alreadyDoneParts,
       sentInRun2: [...sent2].sort((a, b) => a - b),
       childPeakRss: done2?.rss ?? null
     }
-    check(
-      'server SHA-256 equals the generated file',
-      done2?.file?.sha256 === gen.sha256,
-      done2?.file?.sha256 ?? ''
-    )
     check(
       'server CRC-32 equals the generated file',
       done2?.file?.crc32 === gen.crc32
@@ -1387,8 +1348,8 @@ async function main() {
 
     const etag = head.headers.get('etag')
     check(
-      'download ETag is the strong SHA-256 validator',
-      etag === `"${gen.sha256}"`,
+      'download ETag is the strong file-id validator',
+      etag === `"${fileDto.id}"`,
       etag ?? ''
     )
     check(

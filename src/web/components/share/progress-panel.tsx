@@ -34,17 +34,14 @@ const VISIBLE_ROWS = 300
 const ANNOUNCE_INTERVAL_MS = 10_000
 
 /** Errors after which the unfinished server session must be discarded before trying again. */
-const DISCARD_ERRORS: ReadonlySet<AnyErrorCode> = new Set([
-  'FILE_CHANGED',
-  'FINGERPRINT_MISMATCH',
-  'PART_CONFLICT'
+const DISCARD_ERRORS: ReadonlySet<AnyErrorCode> = new Set<AnyErrorCode>([
+  'FILE_CHANGED'
 ])
 
-const FINAL: ReadonlySet<FileUploadStatus> = new Set([
+const FINAL: ReadonlySet<FileUploadStatus> = new Set<FileUploadStatus>([
   'done',
   'skipped',
-  'error',
-  'cancelled'
+  'error'
 ])
 
 export interface ProgressPanelProps {
@@ -74,7 +71,7 @@ interface RowStatus {
 }
 
 /** One status vocabulary. */
-function rowStatus(f: FileUploadState, online: boolean): RowStatus {
+function rowStatus(f: FileUploadState): RowStatus {
   const ofTotal = () =>
     t('common.ofTotal', {
       done: formatBytes(f.sentBytes),
@@ -89,30 +86,11 @@ function rowStatus(f: FileUploadState, online: boolean): RowStatus {
         text: `${t('progress.status.queued')} · ${formatBytes(f.size)}`,
         textClass: 'text-muted'
       }
-    case 'hashing':
-      return {
-        icon: null,
-        iconClass: '',
-        text:
-          f.size > 0
-            ? t('progress.status.hashingPct', {
-                pct: Math.floor((f.hashedBytes / f.size) * 100)
-              })
-            : t('progress.status.hashing'),
-        textClass: 'text-muted'
-      }
     case 'uploading':
       return {
         icon: null,
         iconClass: '',
-        text: `${f.resumed ? t('progress.status.resuming') : t('progress.status.uploading')} · ${ofTotal()}`,
-        textClass: 'text-ink'
-      }
-    case 'finishing':
-      return {
-        icon: null,
-        iconClass: '',
-        text: t('progress.status.finishing'),
+        text: `${t('progress.status.uploading')} · ${ofTotal()}`,
         textClass: 'text-ink'
       }
     case 'done':
@@ -136,20 +114,6 @@ function rowStatus(f: FileUploadState, online: boolean): RowStatus {
         text: `${t('progress.status.paused')} · ${ofTotal()}`,
         textClass: 'text-muted'
       }
-    case 'retrying':
-      return online
-        ? {
-            icon: 'arrow-path',
-            iconClass: 'fill-muted',
-            text: t('progress.status.retrying'),
-            textClass: 'text-muted'
-          }
-        : {
-            icon: 'signal-slash',
-            iconClass: 'fill-warning',
-            text: t('progress.status.offline'),
-            textClass: 'text-warning'
-          }
     case 'error':
       return {
         icon: 'x-circle',
@@ -157,23 +121,12 @@ function rowStatus(f: FileUploadState, online: boolean): RowStatus {
         text: f.error ? errorText(f.error) : t('progress.status.error'),
         textClass: 'text-danger'
       }
-    case 'cancelled':
-      return {
-        icon: 'x-mark',
-        iconClass: 'fill-muted',
-        text: t('progress.status.cancelled'),
-        textClass: 'text-muted'
-      }
   }
 }
 
 function barTone(s: FileUploadStatus): ProgressTone | null {
-  if (s === 'uploading' || s === 'finishing') {
+  if (s === 'uploading') {
     return 'running'
-  }
-
-  if (s === 'hashing') {
-    return 'checking'
   }
 
   if (s === 'paused') {
@@ -185,26 +138,15 @@ function barTone(s: FileUploadStatus): ProgressTone | null {
 
 function UploadRow({
   f,
-  online,
   props
 }: {
   f: FileUploadState
-  online: boolean
   props: ProgressPanelProps
 }): JSX.Element {
-  const st = rowStatus(f, online)
+  const st = rowStatus(f)
   const tone = barTone(f.status)
 
-  const fraction =
-    f.status === 'finishing'
-      ? 1
-      : f.status === 'hashing'
-        ? f.size > 0
-          ? f.hashedBytes / f.size
-          : 0
-        : f.size > 0
-          ? f.sentBytes / f.size
-          : 0
+  const fraction = f.size > 0 ? f.sentBytes / f.size : 0
 
   const active = !FINAL.has(f.status)
 
@@ -314,7 +256,6 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
     let done = 0
     let skipped = 0
     let errors = 0
-    let cancelled = 0
     let dailyLimit = false
 
     for (const f of snapshot.files) {
@@ -324,8 +265,6 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
         skipped++
       } else if (f.status === 'error') {
         errors++
-      } else if (f.status === 'cancelled') {
-        cancelled++
       }
 
       if (f.error === 'DAILY_LIMIT' && !FINAL.has(f.status)) {
@@ -333,7 +272,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
       }
     }
 
-    return { done, skipped, errors, cancelled, dailyLimit }
+    return { done, skipped, errors, dailyLimit }
   }, [snapshot.files])
 
   const ordered = useMemo(() => {
@@ -349,7 +288,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
   }, [snapshot.files, snapshot.active])
 
   const total = snapshot.files.length
-  const counted = total - counts.cancelled
+  const counted = total
   const arrived = counts.done + counts.skipped
 
   const title = snapshot.paused
@@ -436,7 +375,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
 
   const visible = showAll ? ordered : ordered.slice(0, VISIBLE_ROWS)
   const settled = !snapshot.active
-  const anyFinished = arrived + counts.cancelled + counts.errors > 0
+  const anyFinished = arrived + counts.errors > 0
   const studio = capitalize(props.studio)
 
   let reassurance: JSX.Element | null = null
@@ -541,7 +480,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
       )}
       <ul role="list" class={divided} aria-label={t('progress.listLabel')}>
         {visible.map((f) => (
-          <UploadRow key={f.key} f={f} online={snapshot.online} props={props} />
+          <UploadRow key={f.key} f={f} props={props} />
         ))}
       </ul>
       {(ordered.length > visible.length || (settled && anyFinished)) && (

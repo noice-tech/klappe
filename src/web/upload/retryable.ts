@@ -13,9 +13,7 @@ const NOT_RETRYABLE: ReadonlySet<AnyErrorCode> = new Set<AnyErrorCode>([
   'FILE_TOO_LARGE',
   'PAYLOAD_TOO_LARGE',
   'LINK_INVALID',
-  'NOT_IMPLEMENTED',
-  'FORBIDDEN_ORIGIN',
-  'METHOD_NOT_ALLOWED'
+  'FORBIDDEN_ORIGIN'
 ])
 
 export function isUserRetryable(

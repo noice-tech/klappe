@@ -3,10 +3,7 @@
  * context sends, and can hold back part requests so an upload stops at a known point.
  */
 import type { BrowserContext, Request, Response, Route } from '@playwright/test'
-import type {
-  InitUploadResponse,
-  PartUploadResponse
-} from '../../../src/shared/api'
+import type { InitUploadResponse } from '../../../src/shared/api'
 
 const PART_RE = /\/api\/s\/([^/]+)\/uploads\/([^/?]+)\/parts\/(\d+)(?:\?|$)/
 const INIT_RE = /\/api\/s\/([^/]+)\/uploads(?:\?|$)/
@@ -93,14 +90,14 @@ export class UploadTraffic {
         res
           .json()
           .then((body: unknown) => {
-            const b = body as Partial<PartUploadResponse> & {
+            const b = body as { status?: string } & {
               error?: { code?: string }
             }
 
             this.partResponses.push({
               ...base,
               httpStatus: res.status(),
-              result: b.status ?? b.error?.code ?? null
+              result: res.status() === 200 ? 'stored' : (b.error?.code ?? null)
             })
           })
           .catch(() =>

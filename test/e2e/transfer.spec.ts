@@ -1,12 +1,21 @@
 /**
- * The main round trip, entirely through the real UI and URLs:
- * owner creates a folder → a guest in a clean browser context uploads a nested camera folder →
- * the owner adds a finished export → the guest downloads it from the ORIGINAL link and verifies
- * the checksum; every uploaded file is listed with the right size and SHA-256.
+ * Transfers through the real UI, as two stories:
+ *  1. A shoot day: the owner creates a folder, a guest uploads the camera folder (OS junk ignored),
+ *     reselecting it skips everything, a duplicate name with other content becomes "(2)", two guests
+ *     upload at the same time, the owner adds the export, and the guest downloads it (and a clip)
+ *     from the original link with matching checksums.
+ *  2. Interrupted uploads: an upload cut off in the browser (and one cut off at the HTTP level) is not
+ *     listed, shows in the attention banner for any browser with the link, is resumed by reselecting
+ *     the file in a clean context WITHOUT re-sending the stored parts, and the other one is cancelled,
+ *     which frees its reservation.
  */
-import { recordEvidence } from './helpers/evidence'
-import { ownerPassword, uniqueName } from './helpers/env'
-import { sha256File } from './helpers/hash'
+import { readFile } from 'node:fs/promises'
+import { partCountFor, partSizeFor } from '../../src/shared/constants'
+import { errorCodeOf } from './helpers/api'
+import { uniqueName } from './helpers/env'
+import { sha256Hex } from './helpers/hash'
+import { holdParts, UploadTraffic } from './helpers/net'
+import { seedFile } from './helpers/seed'
 import { expect, test } from './helpers/test'
 import {
   chooseFiles,
@@ -14,32 +23,27 @@ import {
   createFolderViaUi,
   expectFileTree,
   fileRow,
-  loginViaUi,
   openShare,
   saveDownload,
   waitForUploads
 } from './helpers/ui'
+import { pollUntil, range1 } from './helpers/util'
 
-test.describe('transfer round trip', () => {
-  test('owner folder → guest uploads camera folder → owner adds export → guest downloads', async ({
+test.describe('transfer', () => {
+  test('a shoot day: camera folder, duplicates, two guests at once, owner export, guest download', async ({
     newContext,
+    ownerPage,
     guestApi,
     fx
   }, testInfo) => {
-    test.setTimeout(300_000)
+    test.setTimeout(420_000)
     const camera = fx.files('camera')
 
-    const ignored = fx
+    const junk = fx
       .files('camera', { includeIgnored: true })
       .filter((f) => f.ignored)
 
-    const exportFile = fx.one('export')
-    const t0 = Date.now()
-    const timings: Record<string, number> = {}
-
-    const ownerCtx = await newContext()
-    const ownerPage = await ownerCtx.newPage()
-    await loginViaUi(ownerPage, ownerPassword())
+    expect(junk.length).toBeGreaterThan(0)
 
     const folder = await createFolderViaUi(
       ownerPage,
@@ -47,15 +51,13 @@ test.describe('transfer round trip', () => {
       '30'
     )
 
-    const guestCtx = await newContext()
-    const guest = await guestCtx.newPage()
+    const guest = await (await newContext()).newPage()
     await openShare(guest, folder.shareUrl)
     await expect(guest.getByTestId('owner-bar')).toHaveCount(0)
-    await expect(guest.getByTestId('folder-title')).toHaveText(folder.name)
     await chooseFolder(guest, fx.setDir('camera'))
     await expect(guest.getByTestId('progress-panel')).toBeVisible()
 
-    const rows = await waitForUploads(
+    let rows = await waitForUploads(
       guest,
       camera.map((f) => f.uploadPath)
     )
@@ -64,53 +66,166 @@ test.describe('transfer round trip', () => {
       expect(rows.get(f.uploadPath)!.status, f.uploadPath).toBe('done')
     }
 
-    const allRows = await guest
+    const rowPaths = await guest
       .getByTestId('upload-row')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-client-path')))
 
-    for (const junk of ignored) {
-      expect(allRows).not.toContain(junk.uploadPath)
+    for (const j of junk) {
+      expect(rowPaths).not.toContain(j.uploadPath)
     }
 
-    const afterGuest = await guestApi.share(folder.code)
-    expect(afterGuest.incompleteUploads).toEqual([])
-    expect(afterGuest.files.map((f) => f.path).sort()).toEqual(
+    let view = await guestApi.share(folder.code)
+    expect(view.incompleteUploads).toEqual([])
+    expect(view.files.map((f) => f.path).sort()).toEqual(
       camera.map((f) => f.uploadPath).sort()
     )
 
     for (const f of camera) {
-      const dto = afterGuest.files.find((x) => x.path === f.uploadPath)!
+      const dto = view.files.find((x) => x.path === f.uploadPath)!
       expect(dto.size, f.uploadPath).toBe(f.size)
-      expect(dto.sha256, f.uploadPath).toBe(f.sha256)
       expect(dto.crc32, f.uploadPath).toBe(f.crc32)
-      expect(dto.renamedFrom, f.uploadPath).toBeNull()
-      expect(dto.uploadedByOwner).toBe(false)
       expect(dto.lastModified, `${f.uploadPath} keeps its mtime`).toBe(
         f.mtimeMs
       )
+      expect(dto.renamedFrom, f.uploadPath).toBeNull()
+      expect(dto.uploadedByOwner).toBe(false)
     }
 
     await expectFileTree(
       guest,
       camera.map((f) => f.uploadPath)
     )
-    timings.guestFolderUploadDoneMs = Date.now() - t0
 
+    const reselect = UploadTraffic.attach(guest.context())
+    await openShare(guest, folder.shareUrl)
+    await chooseFolder(guest, fx.setDir('camera'))
+    rows = await waitForUploads(
+      guest,
+      camera.map((f) => f.uploadPath)
+    )
+
+    for (const f of camera) {
+      expect(rows.get(f.uploadPath)!.status, f.uploadPath).toBe('skipped')
+    }
+
+    expect(reselect.partRequests).toEqual([])
+    expect((await guestApi.share(folder.code)).files).toHaveLength(
+      camera.length
+    )
+
+    const v1 = fx.one('dup1')
+    const v2 = fx.one('dup2')
+    expect(v1.size).toBe(v2.size)
+    expect(v1.sha256).not.toBe(v2.sha256)
+
+    await openShare(guest, folder.shareUrl)
+    await chooseFiles(guest, [fx.abs(v1)])
+    rows = await waitForUploads(guest, ['clip.mov'])
+    expect(rows.get('clip.mov')).toMatchObject({
+      status: 'done',
+      renamed: false
+    })
+    await openShare(guest, folder.shareUrl)
+    await chooseFiles(guest, [fx.abs(v1)])
+    rows = await waitForUploads(guest, ['clip.mov'])
+    expect(rows.get('clip.mov')!.status).toBe('skipped')
+    await openShare(guest, folder.shareUrl)
+    await chooseFiles(guest, [fx.abs(v2)])
+    rows = await waitForUploads(guest, ['clip.mov'])
+    expect(rows.get('clip.mov')).toMatchObject({
+      status: 'done',
+      renamed: true
+    })
+    await expect(
+      guest
+        .locator('[data-testid="upload-row"][data-client-path="clip.mov"]')
+        .getByTestId('upload-renamed')
+    ).toBeVisible()
+
+    view = await guestApi.share(folder.code)
+    const clip = view.files.find((f) => f.path === 'clip.mov')!
+    const clip2 = view.files.find((f) => f.path === 'clip (2).mov')!
+    expect(clip).toMatchObject({ crc32: v1.crc32, renamedFrom: null })
+    expect(clip2).toMatchObject({ crc32: v2.crc32, renamedFrom: 'clip.mov' })
+    expect(sha256Hex((await guestApi.download(clip.downloadUrl)).body)).toBe(
+      v1.sha256
+    )
+    expect(sha256Hex((await guestApi.download(clip2.downloadUrl)).body)).toBe(
+      v2.sha256
+    )
+    await guest.reload()
+    await expect(
+      fileRow(guest.getByTestId('file-tree'), 'clip (2).mov')
+    ).toBeVisible()
+
+    const a = fx.files('concA')
+    const b = fx.files('concB')
+    const pa = await (await newContext()).newPage()
+    const pb = await (await newContext()).newPage()
+    await Promise.all([
+      openShare(pa, folder.shareUrl),
+      openShare(pb, folder.shareUrl)
+    ])
+    await Promise.all([
+      chooseFolder(pa, fx.setDir('concA')),
+      chooseFolder(pb, fx.setDir('concB'))
+    ])
+    await Promise.all([
+      waitForUploads(
+        pa,
+        a.map((f) => f.uploadPath)
+      ),
+      waitForUploads(
+        pb,
+        b.map((f) => f.uploadPath)
+      )
+    ])
+
+    const exportFile = fx.one('export')
     await openShare(ownerPage, folder.shareUrl)
     await expect(ownerPage.getByTestId('owner-bar')).toBeVisible()
     await chooseFiles(ownerPage, [fx.abs(exportFile)])
     await waitForUploads(ownerPage, [exportFile.uploadPath])
-    const studio = ownerPage.getByTestId('studio-files')
-    await expect(fileRow(studio, exportFile.uploadPath)).toBeVisible()
-    timings.ownerExportUploadDoneMs = Date.now() - t0
+    await expect(
+      fileRow(ownerPage.getByTestId('studio-files'), exportFile.uploadPath)
+    ).toBeVisible()
+
+    view = await guestApi.share(folder.code)
+
+    const expected = [...camera, ...a, ...b, exportFile].map(
+      (f) => f.uploadPath
+    )
+
+    expect(view.files.map((f) => f.path).sort()).toEqual(
+      [...expected, 'clip.mov', 'clip (2).mov'].sort()
+    )
+
+    for (const f of [...a, ...b, exportFile]) {
+      expect(
+        view.files.find((x) => x.path === f.uploadPath)!.crc32,
+        f.uploadPath
+      ).toBe(f.crc32)
+    }
+
+    expect(
+      view.files.find((f) => f.path === exportFile.uploadPath)!.uploadedByOwner
+    ).toBe(true)
+    expect(view.incompleteUploads).toEqual([])
+    expect(view.folder.reservedBytes).toBe(0)
+    expect(view.folder.usedBytes).toBe(
+      view.files.reduce((s, f) => s + f.size, 0)
+    )
 
     await guest.goto(folder.shareUrl)
-    const guestStudio = guest.getByTestId('studio-files')
-    const exportRow = fileRow(guestStudio, exportFile.uploadPath)
+
+    const exportRow = fileRow(
+      guest.getByTestId('studio-files'),
+      exportFile.uploadPath
+    )
+
     await expect(exportRow).toBeVisible()
     const link = exportRow.getByTestId('file-download')
-    const href = await link.getAttribute('href')
-    expect(href).toMatch(
+    expect(await link.getAttribute('href')).toMatch(
       new RegExp(
         `^(${new URL(folder.shareUrl).origin})?/api/s/${folder.code}/files/[a-z2-9]{20}$`
       )
@@ -124,14 +239,12 @@ test.describe('transfer round trip', () => {
 
     expect(saved.download.suggestedFilename()).toBe(exportFile.uploadPath)
     expect(saved.sha256).toBe(exportFile.sha256)
-    expect(await sha256File(saved.file)).toBe(exportFile.sha256)
-
-    const final = await guestApi.share(folder.code)
-    const exportDto = final.files.find((f) => f.path === exportFile.uploadPath)!
-    expect(exportDto.uploadedByOwner).toBe(true)
-    expect(exportDto.sha256).toBe(exportFile.sha256)
 
     const dup = fx.byUploadPath('camera', 'Shoot_Day1/Camera-B/C0001.mov')
+    await expectFileTree(
+      guest,
+      view.files.filter((x) => !x.uploadedByOwner).map((x) => x.path)
+    )
 
     const dupSaved = await saveDownload(
       guest,
@@ -143,54 +256,155 @@ test.describe('transfer round trip', () => {
 
     expect(dupSaved.download.suggestedFilename()).toBe('C0001.mov')
     expect(dupSaved.sha256).toBe(dup.sha256)
-    timings.guestDownloadsDoneMs = Date.now() - t0
+  })
 
-    await recordEvidence(testInfo, 'scenario1-roundtrip', {
-      fixtures:
-        'small (test/fixtures/generated/camera + export; largest file 40 MiB)',
-      uploadMethod:
-        'guest: setInputFiles(<dir>) on the webkitdirectory input (input-folder); owner: input-files. Real OS drag-and-drop of a folder is NOT simulated.',
-      folder: {
-        name: folder.name,
-        shareUrl: folder.shareUrl,
-        createdVia: 'owner UI (New folder dialog)'
-      },
-      guestContext: 'fresh browser context, no cookies/storage',
-      guestUploads: camera.map((f) => {
-        const dto = afterGuest.files.find((x) => x.path === f.uploadPath)!
+  test('interrupted uploads: not listed, banner, resumed elsewhere without re-sending, cancelled', async ({
+    newContext,
+    owner,
+    guestApi,
+    base,
+    fx
+  }) => {
+    test.setTimeout(360_000)
+    const f = fx.one('resume')
+    const partSize = partSizeFor(f.size)
+    const partCount = partCountFor(f.size, partSize)
+    expect(partCount).toBeGreaterThanOrEqual(4)
+    const K = 2
+    const ready = fx.one('dup1')
+    const other = fx.byUploadPath('camera', 'Shoot_Day1/Camera-A/C0003.mov')
 
-        return {
-          path: f.uploadPath,
-          size: f.size,
-          fixtureSha256: f.sha256,
-          serverSha256: dto.sha256,
-          renamedFrom: dto.renamedFrom
-        }
-      }),
-      duplicateBasenames: camera
-        .filter((f) => /C000[12]\.mov$/.test(f.uploadPath))
-        .map((f) => f.uploadPath),
-      osJunkNotUploaded: ignored.map((f) => f.uploadPath),
-      export: {
-        path: exportFile.uploadPath,
-        size: exportFile.size,
-        fixtureSha256: exportFile.sha256,
-        serverSha256: exportDto.sha256,
-        uploadedByOwner: exportDto.uploadedByOwner,
-        downloadHref: href,
-        downloadedViaOriginalLink: folder.shareUrl,
-        downloadedSha256: saved.sha256,
-        downloadedFileSha256: await sha256File(saved.file),
-        suggestedFilename: saved.download.suggestedFilename()
-      },
-      guestFileDownload: {
-        path: dup.uploadPath,
-        fixtureSha256: dup.sha256,
-        downloadedSha256: dupSaved.sha256
-      },
-      timings,
-      result:
-        'all assertions passed (evidence is written only after the last assertion)'
+    const folder = await owner.createFolder({
+      name: uniqueName('E2E interrupted'),
+      expiry: { kind: 'days', days: 7 }
     })
+
+    const url = new URL(folder.sharePath, base).toString()
+    await seedFile(guestApi, folder.code, fx, ready)
+
+    const ctxA = await newContext()
+    const trafficA = UploadTraffic.attach(ctxA)
+    await holdParts(ctxA, (n) => n <= K)
+    const pa = await ctxA.newPage()
+    await openShare(pa, url)
+    await chooseFiles(pa, [fx.abs(f)])
+    await pollUntil(
+      async () => {
+        await trafficA.settle()
+
+        return trafficA.storedParts().length >= K ? true : undefined
+      },
+      { timeout: 120_000, message: `parts 1..${K} stored` }
+    )
+    await expect(
+      pa.locator(
+        `[data-testid="upload-row"][data-client-path="${f.uploadPath}"]`
+      )
+    ).toHaveAttribute('data-status', 'uploading')
+    await ctxA.close()
+    expect(trafficA.storedParts()).toEqual(range1(K))
+
+    const otherBytes = new Uint8Array(await readFile(fx.abs(other)))
+
+    const cut = await guestApi.uploadBytesPartially(
+      folder.code,
+      'C0003.mov',
+      otherBytes,
+      other.mtimeMs,
+      (n) => n === 1
+    )
+
+    expect(cut.action).toBe('partial')
+
+    const view = await guestApi.share(folder.code)
+    expect(view.files.map((x) => x.path)).toEqual([ready.uploadPath])
+    expect(
+      view.incompleteUploads.map((u) => [u.clientPath, u.size, u.doneBytes])
+    ).toEqual(
+      [
+        ['C0003.mov', other.size, cut.session!.partSize],
+        [f.uploadPath, f.size, K * partSize]
+      ].sort((x, y) => ((x[0] as string) < (y[0] as string) ? -1 : 1))
+    )
+    expect(view.folder.reservedBytes).toBe(f.size + other.size)
+    const manifest = await guestApi.zipManifest(folder.code, '')
+    expect(manifest.fileCount).toBe(1)
+    expect(manifest.totalFileBytes).toBe(ready.size)
+
+    for (const u of view.incompleteUploads) {
+      const r = await guestApi.json(
+        'GET',
+        `/api/s/${folder.code}/files/${u.id}`
+      )
+
+      expect(r.status).toBe(404)
+      expect(errorCodeOf(r.body)).toBe('FILE_NOT_FOUND')
+    }
+
+    const ctxB = await newContext()
+    const trafficB = UploadTraffic.attach(ctxB)
+    const pb = await ctxB.newPage()
+    await openShare(pb, url)
+    const banner = pb.getByTestId('attention-banner')
+
+    const item = (p: string) =>
+      banner.locator(`[data-testid="attention-item"][data-client-path="${p}"]`)
+
+    await expect(item(f.uploadPath)).toBeVisible()
+    await expect(item('C0003.mov')).toBeVisible()
+    await expectFileTree(pb, [ready.uploadPath])
+
+    await chooseFiles(pb, [fx.abs(f)])
+    const rows = await waitForUploads(pb, [f.uploadPath])
+    expect(rows.get(f.uploadPath)!.status).toBe('done')
+    await trafficB.settle()
+    const init = trafficB.initResponses.find((r) => r.action === 'upload')
+
+    if (init?.action !== 'upload') {
+      throw new Error(
+        `expected an upload init, got ${JSON.stringify(trafficB.initResponses)}`
+      )
+    }
+
+    expect(init.upload.id).toBe(
+      view.incompleteUploads.find((u) => u.clientPath === f.uploadPath)!.id
+    )
+    expect(init.upload.parts.map((p) => p.partNumber)).toEqual(range1(K))
+    expect(init.upload.partCount).toBe(partCount)
+    expect(trafficB.sentParts(), 'stored parts must not be re-sent').toEqual(
+      range1(partCount).filter((n) => n > K)
+    )
+    expect(trafficB.partResponses.every((r) => r.httpStatus === 200)).toBe(true)
+
+    const resumed = (await guestApi.share(folder.code)).files.find(
+      (x) => x.path === f.uploadPath
+    )
+
+    expect(resumed).toMatchObject({
+      size: f.size,
+      crc32: f.crc32,
+      lastModified: f.mtimeMs
+    })
+    expect(
+      sha256Hex((await guestApi.download(resumed!.downloadUrl)).body)
+    ).toBe(f.sha256)
+    await expect(item(f.uploadPath)).toHaveCount(0)
+    await expect(item('C0003.mov')).toBeVisible()
+
+    await item('C0003.mov').getByTestId('attention-cancel').click()
+    await expect(banner).toHaveCount(0)
+    await expect
+      .poll(
+        async () => (await guestApi.share(folder.code)).incompleteUploads.length
+      )
+      .toBe(0)
+    const after = await guestApi.share(folder.code)
+    expect(after.folder.reservedBytes).toBe(0)
+    expect(after.files.map((x) => x.path).sort()).toEqual(
+      [ready.uploadPath, f.uploadPath].sort()
+    )
+    await pb.reload()
+    await expectFileTree(pb, [ready.uploadPath, f.uploadPath])
+    await expect(banner).toHaveCount(0)
   })
 })

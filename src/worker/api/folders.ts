@@ -1,251 +1,194 @@
 /**
- * Owner folder management: list, create, update, delete, regenerate code.
+ * Owner folder management: list, create, update, delete, regenerate code, delete a file.
  */
-import type { Hono } from 'hono'
-import type { FolderListDto } from '../../shared/api'
+import { and, desc, eq } from 'drizzle-orm'
+import { Hono } from 'hono'
 import { newCode, newId } from '../../shared/ids'
-import { slugify } from '../../shared/slug'
-import type { AppEnv } from '../env'
-import type { FolderRow } from '../types'
-import { FOLDER_SUMMARY_SELECT, isUniqueViolation } from '../lib/db'
-import { toFolderSummary } from '../lib/dto'
-import { ApiError } from '../lib/errors'
-import { background, json, noContent, readJsonObject } from '../lib/http'
-import { requireOwner } from '../lib/owner-auth'
 import {
-  defaultExpiry,
-  optBoolean,
-  parseExpiry,
-  parseFolderName,
-  parsePositiveBytes
-} from '../lib/validate'
+  createFolderSchema,
+  updateFolderSchema,
+  type ExpiryInput
+} from '../../shared/schemas'
+import { slugify } from '../../shared/slug'
+import {
+  files,
+  folders,
+  incompleteCount,
+  toFolderSummary,
+  type Db
+} from '../db'
+import type { OwnerEnv } from '../env'
+import { ownerOnly } from '../lib/access'
+import { ApiError, errorMessage } from '../lib/errors'
+import { valid } from '../lib/validate'
 
-type SummaryRow = FolderRow & { incomplete_count: number }
-
+const DAY_MS = 86_400_000
 const CODE_ATTEMPTS = 4
 
-function folderNotFound(): ApiError {
-  return new ApiError(404, 'NOT_FOUND', 'Folder not found')
-}
+const folderNotFound = () => new ApiError(404, 'NOT_FOUND', 'Folder not found')
 
-async function loadSummary(
-  db: D1Database,
-  folderId: string
-): Promise<SummaryRow | null> {
-  return db
-    .prepare(`${FOLDER_SUMMARY_SELECT} WHERE f.id = ?`)
-    .bind(folderId)
-    .first<SummaryRow>()
-}
-
-export function registerFolderRoutes(app: Hono<AppEnv>): void {
-  app.get('/api/admin/folders', async (c) => {
-    await requireOwner(c)
-    const now = c.get('now')
-
-    const { results } = await c.env.DB.prepare(
-      `${FOLDER_SUMMARY_SELECT} ORDER BY f.last_activity_at DESC, f.created_at DESC`
-    ).all<SummaryRow>()
-
-    const dto: FolderListDto = {
-      folders: results.map((r) => toFolderSummary(r, r.incomplete_count, now))
-    }
-
-    return json(dto)
-  })
-
-  app.post('/api/admin/folders', async (c) => {
-    const settings = await requireOwner(c)
-    const now = c.get('now')
-    const body = await readJsonObject(c)
-    const name = parseFolderName(body.name)
-
-    const expiresAt =
-      body.expiry === undefined
-        ? defaultExpiry(settings.default_expiry_days, now)
-        : parseExpiry(body.expiry, now)
-
-    const showSlug = optBoolean(body, 'showSlug') ?? true
-
-    const quota =
-      body.quotaBytes === undefined
-        ? settings.default_quota_bytes
-        : parsePositiveBytes(body.quotaBytes, 'quotaBytes')
-
-    const slug = slugify(name)
-
-    for (let attempt = 1; ; attempt++) {
-      const id = newId()
-      const code = newCode()
-
-      try {
-        const row = await c.env.DB.prepare(
-          `INSERT INTO folders (id, code, name, slug, show_slug, expires_at, quota_bytes, created_at, last_activity_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
+/** expires_at for an ExpiryInput; null = never. A creation date must lie in the future. */
+function expiresAt(e: ExpiryInput, now: number, allowPast: boolean) {
+  switch (e.kind) {
+    case 'never':
+      return null
+    case 'days':
+      return now + e.days * DAY_MS
+    case 'date':
+      if (!allowPast && e.at <= now) {
+        throw new ApiError(
+          400,
+          'BAD_REQUEST',
+          'Expiry date must be in the future',
+          {
+            field: 'expiry.at'
+          }
         )
-          .bind(
-            id,
-            code,
-            name,
-            slug,
-            showSlug ? 1 : 0,
-            expiresAt,
-            quota,
-            now,
-            now
-          )
-          .first<FolderRow>()
+      }
 
-        if (!row) {
-          throw new ApiError(500, 'INTERNAL', 'Folder insert returned nothing')
-        }
+      return e.at
+  }
+}
 
-        return json(toFolderSummary(row, 0, now), 201)
-      } catch (e) {
-        if (
-          attempt < CODE_ATTEMPTS &&
-          (isUniqueViolation(e, 'folders', 'code') ||
-            isUniqueViolation(e, 'folders', 'id'))
-        ) {
-          continue
-        }
-
+/** Retry an insert/update that drew an already used random code. */
+async function withFreshCode<T>(run: (code: string) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run(newCode())
+    } catch (e) {
+      if (
+        attempt >= CODE_ATTEMPTS ||
+        !errorMessage(e).includes('UNIQUE constraint failed: folders.code')
+      ) {
         throw e
       }
     }
+  }
+}
+
+async function summary(db: Db, folderId: string, now: number) {
+  const [row] = await db
+    .select({ folder: folders, incomplete: incompleteCount })
+    .from(folders)
+    .where(eq(folders.id, folderId))
+
+  if (!row) {
+    throw folderNotFound()
+  }
+
+  return toFolderSummary(row.folder, row.incomplete, now)
+}
+
+export const folderRoutes = new Hono<OwnerEnv>()
+  .use('/admin/folders', ownerOnly)
+  .use('/admin/folders/*', ownerOnly)
+  .get('/admin/folders', async (c) => {
+    const rows = await c.var.db
+      .select({ folder: folders, incomplete: incompleteCount })
+      .from(folders)
+      .orderBy(desc(folders.lastActivityAt), desc(folders.createdAt))
+
+    return c.json({
+      folders: rows.map((r) =>
+        toFolderSummary(r.folder, r.incomplete, c.var.now)
+      )
+    })
   })
+  .post('/admin/folders', valid('json', createFolderSchema), async (c) => {
+    const body = c.req.valid('json')
+    const { now, settings } = c.var
 
-  app.get('/api/admin/folders/:folderId', async (c) => {
-    await requireOwner(c)
-    const row = await loadSummary(c.env.DB, c.req.param('folderId'))
+    const folder = await withFreshCode(async (code) => {
+      const [row] = await c.var.db
+        .insert(folders)
+        .values({
+          id: newId(),
+          code,
+          name: body.name,
+          slug: slugify(body.name),
+          showSlug: body.showSlug,
+          expiresAt: body.expiry
+            ? expiresAt(body.expiry, now, false)
+            : settings.defaultExpiryDays === null
+              ? null
+              : now + settings.defaultExpiryDays * DAY_MS,
+          quotaBytes: body.quotaBytes ?? settings.defaultQuotaBytes,
+          createdAt: now,
+          lastActivityAt: now
+        })
+        .returning()
 
-    if (!row) {
-      throw folderNotFound()
-    }
+      return row!
+    })
 
-    return json(toFolderSummary(row, row.incomplete_count, c.get('now')))
+    return c.json(toFolderSummary(folder, 0, now), 201)
   })
+  .get('/admin/folders/:folderId', async (c) =>
+    c.json(await summary(c.var.db, c.req.param('folderId'), c.var.now))
+  )
+  .patch(
+    '/admin/folders/:folderId',
+    valid('json', updateFolderSchema),
+    async (c) => {
+      const body = c.req.valid('json')
+      const id = c.req.param('folderId')
 
-  app.patch('/api/admin/folders/:folderId', async (c) => {
-    await requireOwner(c)
-    const now = c.get('now')
-    const folderId = c.req.param('folderId')
-    const body = await readJsonObject(c)
-    const sets: string[] = []
-    const binds: unknown[] = []
-
-    if (body.name !== undefined) {
-      const name = parseFolderName(body.name)
-      sets.push('name = ?', 'slug = ?')
-      binds.push(name, slugify(name))
-    }
-
-    const showSlug = optBoolean(body, 'showSlug')
-
-    if (showSlug !== undefined) {
-      sets.push('show_slug = ?')
-      binds.push(showSlug ? 1 : 0)
-    }
-
-    if (body.expiry !== undefined) {
-      sets.push('expires_at = ?')
-      binds.push(parseExpiry(body.expiry, now, { allowPast: true }))
-    }
-
-    if (body.quotaBytes !== undefined) {
-      sets.push('quota_bytes = ?')
-      binds.push(parsePositiveBytes(body.quotaBytes, 'quotaBytes'))
-    }
-
-    const db = c.env.DB
-
-    if (sets.length > 0) {
-      const res = await db
-        .prepare(`UPDATE folders SET ${sets.join(', ')} WHERE id = ?`)
-        .bind(...binds, folderId)
-        .run()
-
-      if (res.meta.changes === 0) {
-        throw folderNotFound()
+      const changes = {
+        ...(body.name !== undefined && {
+          name: body.name,
+          slug: slugify(body.name)
+        }),
+        ...(body.showSlug !== undefined && { showSlug: body.showSlug }),
+        ...(body.expiry && {
+          expiresAt: expiresAt(body.expiry, c.var.now, true)
+        }),
+        ...(body.quotaBytes !== undefined && { quotaBytes: body.quotaBytes })
       }
-    }
 
-    const row = await loadSummary(db, folderId)
-
-    if (!row) {
-      throw folderNotFound()
-    }
-
-    return json(toFolderSummary(row, row.incomplete_count, now))
-  })
-
-  app.delete('/api/admin/folders/:folderId', async (c) => {
-    await requireOwner(c)
-
-    const res = await c.env.DB.prepare('DELETE FROM folders WHERE id = ?')
-      .bind(c.req.param('folderId'))
-      .run()
-
-    if (res.meta.changes === 0) {
-      throw folderNotFound()
-    }
-
-    return noContent()
-  })
-
-  app.post('/api/admin/folders/:folderId/regenerate-code', async (c) => {
-    await requireOwner(c)
-    const folderId = c.req.param('folderId')
-    const db = c.env.DB
-
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const res = await db
-          .prepare('UPDATE folders SET code = ? WHERE id = ?')
-          .bind(newCode(), folderId)
-          .run()
-
-        if (res.meta.changes === 0) {
-          throw folderNotFound()
-        }
-
-        break
-      } catch (e) {
-        if (
-          attempt < CODE_ATTEMPTS &&
-          isUniqueViolation(e, 'folders', 'code')
-        ) {
-          continue
-        }
-
-        throw e
+      if (Object.keys(changes).length > 0) {
+        await c.var.db.update(folders).set(changes).where(eq(folders.id, id))
       }
+
+      return c.json(await summary(c.var.db, id, c.var.now))
     }
+  )
+  .delete('/admin/folders/:folderId', async (c) => {
+    const deleted = await c.var.db
+      .delete(folders)
+      .where(eq(folders.id, c.req.param('folderId')))
+      .returning({ id: folders.id })
 
-    const row = await loadSummary(db, folderId)
-
-    if (!row) {
+    if (deleted.length === 0) {
       throw folderNotFound()
     }
 
-    return json(toFolderSummary(row, row.incomplete_count, c.get('now')))
+    return c.body(null, 204)
   })
+  .post('/admin/folders/:folderId/regenerate-code', async (c) => {
+    const id = c.req.param('folderId')
 
-  app.delete('/api/admin/folders/:folderId/files/:fileId', async (c) => {
-    await requireOwner(c)
-
-    const row = await c.env.DB.prepare(
-      'DELETE FROM files WHERE id = ? AND folder_id = ? RETURNING r2_key'
+    await withFreshCode((code) =>
+      c.var.db.update(folders).set({ code }).where(eq(folders.id, id))
     )
-      .bind(c.req.param('fileId'), c.req.param('folderId'))
-      .first<{ r2_key: string }>()
+
+    return c.json(await summary(c.var.db, id, c.var.now))
+  })
+  .delete('/admin/folders/:folderId/files/:fileId', async (c) => {
+    const [row] = await c.var.db
+      .delete(files)
+      .where(
+        and(
+          eq(files.id, c.req.param('fileId')),
+          eq(files.folderId, c.req.param('folderId'))
+        )
+      )
+      .returning({ r2Key: files.r2Key })
 
     if (!row) {
       throw new ApiError(404, 'FILE_NOT_FOUND', 'File not found')
     }
 
-    background(c, c.env.FILES.delete(row.r2_key))
+    c.executionCtx.waitUntil(c.env.FILES.delete(row.r2Key))
 
-    return noContent()
+    return c.body(null, 204)
   })
-}

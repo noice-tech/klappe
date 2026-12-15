@@ -1,285 +1,150 @@
 /**
  * Branding (public) and owner settings incl. logo.
  */
-import type { Hono } from 'hono'
+import { eq, sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
 import { newId } from '../../shared/ids'
-import type { AppEnv } from '../env'
-import { r2Keys, type SettingsRow } from '../types'
-import { loadSettings, settingsStmt, usageStmt } from '../lib/db'
-import { toBranding, toSettings, type UsageRow } from '../lib/dto'
+import { settingsUpdateSchema } from '../../shared/schemas'
+import {
+  folders,
+  loadSettings,
+  r2Keys,
+  settings,
+  toBranding,
+  type Db
+} from '../db'
+import type { OwnerEnv } from '../env'
+import { ownerOnly } from '../lib/access'
 import { ApiError } from '../lib/errors'
-import { background, json, readBounded, readJsonObject } from '../lib/http'
-import { requireOwner } from '../lib/owner-auth'
-import { badField, MAX_EXPIRY_DAYS } from '../lib/validate'
+import { valid } from '../lib/validate'
 
 type LogoType = (typeof LOGO_CONTENT_TYPES)[number]
 
-const MAX_STUDIO_NAME = 100
-
-async function settingsDto(db: D1Database) {
-  const [s, u] = await db.batch([settingsStmt(db), usageStmt(db)])
-  const settings = s!.results[0] as SettingsRow | undefined
-
-  if (!settings) {
-    throw new ApiError(500, 'INTERNAL', 'settings row missing')
-  }
-
-  return toSettings(settings, u!.results[0] as UsageRow)
+const MAGIC: Record<LogoType, (b: Uint8Array) => boolean> = {
+  'image/png': (b) =>
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+      (x, i) => b[i] === x
+    ),
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/webp': (b) =>
+    new TextDecoder().decode(b.subarray(0, 4)) === 'RIFF' &&
+    new TextDecoder().decode(b.subarray(8, 12)) === 'WEBP'
 }
 
-const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46]
-const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50]
+const logoTooLarge = () =>
+  new ApiError(413, 'LOGO_TOO_LARGE', 'Logo is too large')
 
-/** Does `bytes` start with the magic number of `type`? */
-export function logoMagicMatches(type: LogoType, bytes: Uint8Array): boolean {
-  const at = (i: number) => bytes[i] ?? -1
-
-  switch (type) {
-    case 'image/png':
-      return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
-        (b, i) => at(i) === b
-      )
-    case 'image/jpeg':
-      return at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff
-    case 'image/webp':
-      return (
-        RIFF_MAGIC.every((b, i) => at(i) === b) &&
-        WEBP_MAGIC.every((b, i) => at(8 + i) === b)
-      )
-  }
-}
-
-function isValidTimeZone(tz: string): boolean {
-  if (tz.length === 0 || tz.length > 64) {
-    return false
-  }
-
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz })
-
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function registerSettingsRoutes(app: Hono<AppEnv>): void {
-  app.get('/api/branding', async (c) =>
-    json(toBranding(await loadSettings(c.env.DB)))
-  )
-
-  app.get('/api/branding/logo', async (c) => {
-    const settings = await loadSettings(c.env.DB)
-
-    if (!settings.logo_r2_key) {
-      throw new ApiError(404, 'NOT_FOUND', 'No logo')
-    }
-
-    const headers: Record<string, string> = {
-      'content-type': settings.logo_content_type ?? 'application/octet-stream',
-      'cache-control': 'public, max-age=31536000, immutable',
-      'x-content-type-options': 'nosniff'
-    }
-
-    if (c.req.method === 'HEAD') {
-      const head = await c.env.FILES.head(settings.logo_r2_key)
-
-      if (!head) {
-        throw new ApiError(404, 'NOT_FOUND', 'No logo')
-      }
-
-      return new Response(null, {
-        status: 200,
-        headers: { ...headers, 'content-length': String(head.size) }
+async function settingsDto(db: Db) {
+  const [s, [usage]] = await Promise.all([
+    loadSettings(db),
+    db
+      .select({
+        usedBytes: sql<number>`COALESCE(SUM(${folders.usedBytes}), 0)`,
+        reservedBytes: sql<number>`COALESCE(SUM(${folders.reservedBytes}), 0)`,
+        folderCount: sql<number>`COUNT(*)`
       })
-    }
+      .from(folders)
+  ])
 
-    const obj = await c.env.FILES.get(settings.logo_r2_key)
+  return {
+    ...toBranding(s),
+    defaultExpiryDays: s.defaultExpiryDays,
+    defaultQuotaBytes: s.defaultQuotaBytes,
+    instanceCapBytes: s.instanceCapBytes,
+    zipTimezone: s.zipTimezone,
+    usage: usage!
+  }
+}
+
+/** Replace the logo key, queueing the old object for the cron's delete (one atomic batch). */
+async function setLogo(
+  d1: D1Database,
+  now: number,
+  key: string | null,
+  type: string | null
+) {
+  await d1.batch([
+    d1
+      .prepare(
+        'INSERT INTO r2_deletions (r2_key, created_at) SELECT logo_r2_key, ? FROM settings WHERE id = 1 AND logo_r2_key IS NOT NULL'
+      )
+      .bind(now),
+    d1
+      .prepare(
+        'UPDATE settings SET logo_r2_key = ?, logo_content_type = ?, updated_at = ? WHERE id = 1'
+      )
+      .bind(key, type, now)
+  ])
+}
+
+export const settingsRoutes = new Hono<OwnerEnv>()
+  .get('/branding', async (c) =>
+    c.json(toBranding(await loadSettings(c.var.db)))
+  )
+  .get('/branding/logo', async (c) => {
+    const s = await loadSettings(c.var.db)
+    const obj = s.logoR2Key ? await c.env.FILES.get(s.logoR2Key) : null
 
     if (!obj) {
       throw new ApiError(404, 'NOT_FOUND', 'No logo')
     }
 
-    return new Response(obj.body, { status: 200, headers })
+    return c.body(obj.body, 200, {
+      'content-type': s.logoContentType ?? 'application/octet-stream',
+      'content-length': String(obj.size),
+      'cache-control': 'public, max-age=31536000, immutable'
+    })
   })
+  .use('/admin/settings', ownerOnly)
+  .use('/admin/settings/*', ownerOnly)
+  .get('/admin/settings', async (c) => c.json(await settingsDto(c.var.db)))
+  .put('/admin/settings', valid('json', settingsUpdateSchema), async (c) => {
+    const body = c.req.valid('json')
 
-  app.get('/api/admin/settings', async (c) => {
-    await requireOwner(c)
-
-    return json(await settingsDto(c.env.DB))
-  })
-
-  app.put('/api/admin/settings', async (c) => {
-    await requireOwner(c)
-    const body = await readJsonObject(c)
-    const sets: string[] = []
-    const binds: unknown[] = []
-
-    const set = (col: string, v: unknown) => {
-      sets.push(`${col} = ?`)
-      binds.push(v)
+    if (Object.values(body).some((v) => v !== undefined)) {
+      await c.var.db
+        .update(settings)
+        .set({ ...body, updatedAt: c.var.now })
+        .where(eq(settings.id, 1))
     }
 
-    if (body.studioName !== undefined) {
-      if (typeof body.studioName !== 'string') {
-        throw badField('studioName')
+    return c.json(await settingsDto(c.var.db))
+  })
+  .put(
+    '/admin/settings/logo',
+    bodyLimit({
+      maxSize: MAX_LOGO_BYTES,
+      onError: () => {
+        throw logoTooLarge()
       }
+    }),
+    async (c) => {
+      const type = (c.req.header('content-type') ?? '')
+        .split(';')[0]!
+        .trim()
+        .toLowerCase()
 
-      const name = body.studioName.trim()
+      const bytes = new Uint8Array(await c.req.arrayBuffer())
 
-      if (name.length > MAX_STUDIO_NAME) {
-        throw badField(
-          'studioName',
-          'Studio name must be at most 100 characters'
+      if (!(type in MAGIC) || !MAGIC[type as LogoType](bytes)) {
+        throw new ApiError(
+          415,
+          'LOGO_INVALID',
+          'Logo must be a PNG, JPEG or WebP image'
         )
       }
 
-      set('studio_name', name)
+      const key = r2Keys.logo(newId())
+      await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: type } })
+      await setLogo(c.env.DB, c.var.now, key, type)
+
+      return c.json(await settingsDto(c.var.db))
     }
+  )
+  .delete('/admin/settings/logo', async (c) => {
+    await setLogo(c.env.DB, c.var.now, null, null)
 
-    if (body.accentColor !== undefined) {
-      if (
-        typeof body.accentColor !== 'string' ||
-        !/^#[0-9a-f]{6}$/i.test(body.accentColor)
-      ) {
-        throw badField('accentColor')
-      }
-
-      set('accent_color', body.accentColor.toLowerCase())
-    }
-
-    if (body.defaultExpiryDays !== undefined) {
-      const d = body.defaultExpiryDays
-
-      if (
-        d !== null &&
-        (typeof d !== 'number' ||
-          !Number.isInteger(d) ||
-          d < 1 ||
-          d > MAX_EXPIRY_DAYS)
-      ) {
-        throw badField('defaultExpiryDays')
-      }
-
-      set('default_expiry_days', d)
-    }
-
-    for (const [field, col] of [
-      ['defaultQuotaBytes', 'default_quota_bytes'],
-      ['instanceCapBytes', 'instance_cap_bytes']
-    ] as const) {
-      const v = body[field]
-
-      if (v === undefined) {
-        continue
-      }
-
-      if (typeof v !== 'number' || !Number.isSafeInteger(v) || v <= 0) {
-        throw badField(field)
-      }
-
-      set(col, v)
-    }
-
-    if (body.zipTimezone !== undefined) {
-      if (
-        typeof body.zipTimezone !== 'string' ||
-        !isValidTimeZone(body.zipTimezone)
-      ) {
-        throw badField('zipTimezone')
-      }
-
-      set('zip_timezone', body.zipTimezone)
-    }
-
-    if (sets.length > 0) {
-      set('updated_at', c.get('now'))
-      await c.env.DB.prepare(
-        `UPDATE settings SET ${sets.join(', ')} WHERE id = 1`
-      )
-        .bind(...binds)
-        .run()
-    }
-
-    return json(await settingsDto(c.env.DB))
+    return c.json(await settingsDto(c.var.db))
   })
-
-  app.put('/api/admin/settings/logo', async (c) => {
-    await requireOwner(c)
-
-    const type = (c.req.header('content-type') ?? '')
-      .split(';')[0]!
-      .trim()
-      .toLowerCase()
-
-    if (!(LOGO_CONTENT_TYPES as readonly string[]).includes(type)) {
-      throw new ApiError(415, 'LOGO_INVALID', 'Logo must be PNG, JPEG or WebP')
-    }
-
-    const declared = Number(c.req.header('content-length') ?? 'NaN')
-
-    if (Number.isFinite(declared) && declared > MAX_LOGO_BYTES) {
-      throw new ApiError(413, 'LOGO_TOO_LARGE', 'Logo is too large')
-    }
-
-    const bytes = await readBounded(c.req.raw.body, MAX_LOGO_BYTES)
-
-    if (!bytes) {
-      throw new ApiError(413, 'LOGO_TOO_LARGE', 'Logo is too large')
-    }
-
-    if (!logoMagicMatches(type as LogoType, bytes)) {
-      throw new ApiError(
-        415,
-        'LOGO_INVALID',
-        'File content does not match its image type'
-      )
-    }
-
-    const key = r2Keys.logo(newId())
-    await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: type } })
-    const now = c.get('now')
-    const db = c.env.DB
-
-    try {
-      await db.batch([
-        db
-          .prepare(
-            'INSERT INTO r2_deletions (r2_key, r2_upload_id, created_at) SELECT logo_r2_key, NULL, ? FROM settings WHERE id = 1 AND logo_r2_key IS NOT NULL'
-          )
-          .bind(now),
-        db
-          .prepare(
-            'UPDATE settings SET logo_r2_key = ?, logo_content_type = ?, updated_at = ? WHERE id = 1'
-          )
-          .bind(key, type, now)
-      ])
-    } catch (e) {
-      background(c, c.env.FILES.delete(key))
-      throw e
-    }
-
-    return json(await settingsDto(db))
-  })
-
-  app.delete('/api/admin/settings/logo', async (c) => {
-    await requireOwner(c)
-    const now = c.get('now')
-    const db = c.env.DB
-    await db.batch([
-      db
-        .prepare(
-          'INSERT INTO r2_deletions (r2_key, r2_upload_id, created_at) SELECT logo_r2_key, NULL, ? FROM settings WHERE id = 1 AND logo_r2_key IS NOT NULL'
-        )
-        .bind(now),
-      db
-        .prepare(
-          'UPDATE settings SET logo_r2_key = NULL, logo_content_type = NULL, updated_at = ? WHERE id = 1'
-        )
-        .bind(now)
-    ])
-
-    return json(await settingsDto(db))
-  })
-}

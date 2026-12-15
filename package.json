@@ -37,25 +37,33 @@
     }
   },
   "dependencies": {
+    "@hono/zod-validator": "0.9.1",
     "@preact/signals": "2.11.4",
+    "@uppy/core": "6.3.2",
+    "culori": "4.0.2",
+    "drizzle-orm": "0.45.4",
     "hash-wasm": "4.13.0",
     "hono": "5.0.0",
-    "preact": "11.3.0"
+    "preact": "11.3.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "^7.28.0",
+    "@babel/core": "7.28.0",
     "@cloudflare/vite-plugin": "1.72.1",
     "@cloudflare/vitest-plugin": "1.11.0",
     "@cloudflare/workers-types": "5.20261207.1",
+    "@iconify-json/heroicons": "1.2.3",
     "@oxlint/plugins": "1.79.0",
     "@playwright/test": "1.65.2",
     "@preact/preset-vite": "2.10.6",
     "@tailwindcss/vite": "4.3.5",
+    "@types/culori": "4.0.1",
     "@types/node": "26.6.11",
     "oxfmt": "0.35.0",
     "oxlint": "1.79.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
+    "unplugin-icons": "24.0.1",
     "vite": "8.4.2",
     "vitest": "5.1.2",
     "wrangler": "4.172.0"

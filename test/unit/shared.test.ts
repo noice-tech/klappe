@@ -12,6 +12,15 @@ import {
   withCopySuffix
 } from '../../src/shared/paths'
 import { parseSharePath, sharePath, slugify } from '../../src/shared/slug'
+import {
+  accentHasLowContrast,
+  contrastOnPaper,
+  DARK_ON_ACCENT,
+  darkAccentFor,
+  onAccentFor
+} from '../../src/web/lib/color'
+import { crc32Combine } from '../../src/web/upload/crc32'
+import { bytes, crc32 } from '../worker/client'
 
 describe('shared algorithms', () => {
   it('part size', () => {
@@ -67,5 +76,42 @@ describe('format characters (bidi / invisible / C1)', () => {
     )
     expect(validatePath(canonicalizeClientPath('Final​.mov'))).toBeNull()
     expect(diskSafeSegment('Rechnung‮fdp.exe')).toBe('Rechnung_fdp.exe')
+  })
+})
+
+describe('upload checksums', () => {
+  it('combines per-part CRC-32s into the CRC-32 of the whole file', () => {
+    const data = bytes(1_000_003, 42)
+
+    for (const cuts of [
+      [0],
+      [1],
+      [500_000],
+      [1, 2, 3, 999_999],
+      [16, 1_000_000]
+    ]) {
+      const edges = [0, ...cuts, data.length]
+      let crc = crc32(data.subarray(edges[0], edges[1]))
+
+      for (let i = 1; i < edges.length - 1; i++) {
+        const part = data.subarray(edges[i], edges[i + 1])
+        crc = crc32Combine(crc, crc32(part), part.length)
+      }
+
+      expect(crc).toBe(crc32(data))
+    }
+  })
+})
+
+describe('accent colors', () => {
+  it('derive the dark variant, the text color and the contrast warning', () => {
+    expect(
+      ['#b4532a', '#000000', '#1d4ed8', '#ffee00'].map(darkAccentFor)
+    ).toEqual(['#c9663e', '#868686', '#457bff', '#ffee00'])
+    expect(onAccentFor('#1d4ed8')).toBe('#ffffff')
+    expect(onAccentFor('#ffee00')).toBe(DARK_ON_ACCENT)
+    expect(contrastOnPaper('#b4532a', 'light')).toBeCloseTo(4.776, 3)
+    expect(accentHasLowContrast('#ffee00')).toBe(true)
+    expect(accentHasLowContrast('#b4532a')).toBe(false)
   })
 })

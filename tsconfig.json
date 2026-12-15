@@ -2,7 +2,11 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"]
+    "types": [
+      "vite/client",
+      "@cloudflare/workers-types",
+      "unplugin-icons/types/preact"
+    ]
   },
   "include": ["src/web", "src/shared"]
 }

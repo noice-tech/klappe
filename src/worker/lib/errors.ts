@@ -36,6 +36,17 @@ export function errorResponse(err: ApiError): Response {
   )
 }
 
+/** The message of an error and its causes (Drizzle wraps D1 errors). */
+export function errorMessage(e: unknown): string {
+  if (!(e instanceof Error)) {
+    return String(e)
+  }
+
+  return e.cause === undefined
+    ? e.message
+    : `${e.message} ${errorMessage(e.cause)}`
+}
+
 /** Seconds until the next 00:00 UTC (when D1 Free daily quotas reset). */
 export function secondsUntilUtcMidnight(nowMs: number = Date.now()): number {
   const d = new Date(nowMs)
@@ -49,7 +60,7 @@ export function secondsUntilUtcMidnight(nowMs: number = Date.now()): number {
  * this matches conservatively and is verified on the live Free deploy.
  */
 export function isD1DailyLimitError(e: unknown): boolean {
-  const msg = (e instanceof Error ? e.message : String(e)).toLowerCase()
+  const msg = errorMessage(e).toLowerCase()
 
   return (
     msg.includes('daily') && (msg.includes('limit') || msg.includes('exceeded'))
@@ -62,7 +73,7 @@ export function isD1DailyLimitError(e: unknown): boolean {
  * The app's onError MUST run every non-ApiError through this before answering 500.
  */
 export function mapD1Error(e: unknown): ApiError | null {
-  const msg = e instanceof Error ? e.message : String(e)
+  const msg = errorMessage(e)
 
   if (isD1DailyLimitError(e)) {
     const s = secondsUntilUtcMidnight()
@@ -104,7 +115,7 @@ export function mapD1Error(e: unknown): ApiError | null {
 
 /** R2 errors carry their numeric code at the end of the message, e.g. "... (10024)". */
 export function r2ErrorCode(e: unknown): number | null {
-  const msg = e instanceof Error ? e.message : String(e)
+  const msg = errorMessage(e)
   const m = /\((\d{5,6})\)\s*$/.exec(msg)
 
   return m ? Number(m[1]) : null

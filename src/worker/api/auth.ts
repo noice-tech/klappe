@@ -1,43 +1,21 @@
-/**
- * Owner login / logout / session.
- */
-import type { Hono } from 'hono'
-import type { SessionDto } from '../../shared/api'
-import { RATE_LIMITS } from '../../shared/constants'
+import { Hono } from 'hono'
+import { loginSchema } from '../../shared/schemas'
+import { loadSettings } from '../db'
 import type { AppEnv } from '../env'
-import type { SettingsRow } from '../types'
-import { loadSettings, settingsStmt } from '../lib/db'
+import { clientIp, rateLimited } from '../lib/access'
 import { ApiError } from '../lib/errors'
-import { json, noContent, readJsonObject } from '../lib/http'
-import {
-  clientRateKey,
-  liveCount,
-  LOGIN_GLOBAL_KEY,
-  rateLimitedError,
-  rateSelectStmt,
-  rateUpsertStmt,
-  retryAfterSeconds,
-  SCOPE_LOGIN,
-  type RateRow
-} from '../lib/ratelimit'
 import {
   checkPassword,
-  createSessionValue,
+  endSession,
+  isOwnerSession,
   loginAvailable,
-  sessionClearCookie,
-  sessionCookieOf,
-  sessionSetCookie,
-  verifySessionValue
+  startSession
 } from '../lib/session'
+import { valid } from '../lib/validate'
 
-/** Longest password we hash (anything longer is a mistake or an attack). */
-const MAX_PASSWORD_LENGTH = 1024
-
-export function registerAuthRoutes(app: Hono<AppEnv>): void {
-  app.post('/api/owner/login', async (c) => {
-    const env = c.env
-
-    if (!loginAvailable(env)) {
+export const authRoutes = new Hono<AppEnv>()
+  .post('/owner/login', valid('json', loginSchema), async (c) => {
+    if (!loginAvailable(c.env)) {
       throw new ApiError(
         503,
         'LOGIN_DISABLED',
@@ -45,87 +23,29 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
       )
     }
 
-    const body = await readJsonObject(c)
-    const password = body.password
-
-    if (
-      typeof password !== 'string' ||
-      password.length === 0 ||
-      password.length > MAX_PASSWORD_LENGTH
-    ) {
-      throw new ApiError(400, 'BAD_REQUEST', 'password is required', {
-        field: 'password'
-      })
+    if (!(await c.env.LOGIN_LIMITER.limit({ key: clientIp(c) })).success) {
+      throw rateLimited()
     }
 
-    const now = c.get('now')
-    const db = env.DB
-    const key = await clientRateKey(c, SCOPE_LOGIN)
-
-    const [mine, global, settingsRes] = await db.batch([
-      rateUpsertStmt(db, key, now, RATE_LIMITS.loginPerIp.windowMs),
-      rateSelectStmt(db, LOGIN_GLOBAL_KEY),
-      settingsStmt(db)
-    ])
-
-    const attempt = mine!.results[0] as RateRow
-    const globalRow = (global!.results[0] as RateRow | undefined) ?? null
-
-    const underAttack =
-      liveCount(globalRow, now, RATE_LIMITS.loginGlobal) >=
-      RATE_LIMITS.loginGlobal.limit
-
-    const perKey = underAttack
-      ? RATE_LIMITS.loginStrictPerIp
-      : RATE_LIMITS.loginPerIp
-
-    if (attempt.count > perKey.limit) {
-      throw rateLimitedError(
-        retryAfterSeconds(attempt, now, RATE_LIMITS.loginPerIp)
-      )
-    }
-
-    if (!(await checkPassword(env, password))) {
-      await rateUpsertStmt(
-        db,
-        LOGIN_GLOBAL_KEY,
-        now,
-        RATE_LIMITS.loginGlobal.windowMs
-      ).run()
+    if (!(await checkPassword(c.env, c.req.valid('json').password))) {
       throw new ApiError(401, 'INVALID_PASSWORD', 'Wrong password')
     }
 
-    const settings =
-      (settingsRes!.results[0] as SettingsRow | undefined) ??
-      (await loadSettings(db))
+    await startSession(c, (await loadSettings(c.var.db)).sessionEpoch)
 
-    const value = await createSessionValue(env, settings.session_epoch, now)
-    await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run()
-
-    return noContent({ 'set-cookie': sessionSetCookie(c, value) })
+    return c.body(null, 204)
   })
+  .post('/owner/logout', (c) => {
+    endSession(c)
 
-  app.post('/api/owner/logout', (c) =>
-    noContent({ 'set-cookie': sessionClearCookie(c) })
-  )
-
-  app.get('/api/owner/session', async (c) => {
+    return c.body(null, 204)
+  })
+  .get('/owner/session', async (c) => {
     const available = loginAvailable(c.env)
-    let authenticated = false
-    const cookie = sessionCookieOf(c)
 
-    if (available && cookie) {
-      const settings = await loadSettings(c.env.DB)
-      authenticated = await verifySessionValue(
-        c.env,
-        cookie,
-        settings.session_epoch,
-        c.get('now')
-      )
-    }
+    const authenticated =
+      available &&
+      (await isOwnerSession(c, (await loadSettings(c.var.db)).sessionEpoch))
 
-    const dto: SessionDto = { authenticated, loginAvailable: available }
-
-    return json(dto)
+    return c.json({ authenticated, loginAvailable: available })
   })
-}

@@ -1,101 +1,172 @@
 /**
- * Share view (`GET /api/s/:code`) and ZIP route mounting.
+ * The shared folder: view, single-file download (Range / If-Range / If-None-Match) and ZIP routes.
  */
-import type { Hono } from 'hono'
+import { and, asc, eq } from 'drizzle-orm'
+import { Hono } from 'hono'
 import type { ShareViewDto } from '../../shared/api'
-import {
-  MAX_FILE_BYTES,
-  MAX_REQUEST_BODY_BYTES,
-  ZIP_MAX_FILES_PER_ARCHIVE
-} from '../../shared/constants'
+import { baseName } from '../../shared/paths'
+import { zipQuerySchema } from '../../shared/schemas'
 import { sharePath } from '../../shared/slug'
-import type { AppEnv } from '../env'
-import { handleZipDownload, handleZipManifest } from '../zip'
-import { loadSettings } from '../lib/db'
 import {
-  fileFromRaw,
-  FILE_RAW_COLUMNS,
-  incompleteFromRaw,
-  INCOMPLETE_RAW_COLUMNS,
-  toBranding
-} from '../lib/dto'
+  activityBump,
+  files,
+  loadSettings,
+  toBranding,
+  toFileDto,
+  uploads
+} from '../db'
+import type { ShareEnv } from '../env'
+import { shareAccess } from '../lib/access'
 import { ApiError } from '../lib/errors'
-import { json } from '../lib/http'
-import { requireShare } from '../lib/share-access'
+import {
+  contentDisposition,
+  contentRange,
+  httpDate,
+  ifNoneMatchMatches,
+  resolveRange
+} from '../lib/range'
+import { valid } from '../lib/validate'
+import { handleZipDownload, handleZipManifest } from '../zip'
 
-export function registerShareRoutes(app: Hono<AppEnv>): void {
-  app.get('/api/s/:code', async (c) => {
-    const { share, settings: maybeSettings } = await requireShare(c, {
-      needSettings: true
-    })
+const fileNotFound = (what = 'File not found') =>
+  new ApiError(404, 'FILE_NOT_FOUND', what)
 
-    const db = c.env.DB
-    const folder = share.folder
+export const shareRoutes = new Hono<ShareEnv>()
+  .use('/s/:code', shareAccess)
+  .use('/s/:code/*', shareAccess)
+  .get('/s/:code', async (c) => {
+    const { share, db } = c.var
+    const f = share.folder
 
-    const [settings, files, uploads] = await Promise.all([
-      maybeSettings ?? loadSettings(db),
+    const [settings, fileRows, uploadRows] = await Promise.all([
+      loadSettings(db),
       // EXTERNAL: SQLite BINARY collation on UTF-8 text is UTF-8 byte order, so ORDER BY path needs no JS sort.
       db
-        .prepare(
-          `SELECT ${FILE_RAW_COLUMNS} FROM files WHERE folder_id = ? ORDER BY path`
-        )
-        .bind(folder.id)
-        .raw(),
+        .select()
+        .from(files)
+        .where(eq(files.folderId, f.id))
+        .orderBy(asc(files.path)),
       db
-        .prepare(
-          `SELECT ${INCOMPLETE_RAW_COLUMNS} FROM uploads WHERE folder_id = ? ORDER BY client_path`
-        )
-        .bind(folder.id)
-        .raw()
+        .select()
+        .from(uploads)
+        .where(eq(uploads.folderId, f.id))
+        .orderBy(asc(uploads.clientPath))
     ])
 
-    const dto: ShareViewDto = {
+    const view: ShareViewDto = {
       folder: {
-        name: folder.name,
-        slug: folder.slug,
-        showSlug: folder.show_slug === 1,
-        sharePath: sharePath(folder.slug, folder.show_slug === 1, folder.code),
-        expiresAt: folder.expires_at,
-        usedBytes: folder.used_bytes,
-        reservedBytes: folder.reserved_bytes,
-        quotaBytes: folder.quota_bytes,
-        fileCount: folder.file_count,
-        createdAt: folder.created_at,
-        lastActivityAt: folder.last_activity_at
+        name: f.name,
+        slug: f.slug,
+        showSlug: f.showSlug,
+        sharePath: sharePath(f.slug, f.showSlug, f.code),
+        expiresAt: f.expiresAt,
+        usedBytes: f.usedBytes,
+        reservedBytes: f.reservedBytes,
+        quotaBytes: f.quotaBytes,
+        fileCount: f.fileCount,
+        createdAt: f.createdAt,
+        lastActivityAt: f.lastActivityAt
       },
       branding: toBranding(settings),
       isOwner: share.isOwner,
-      files: files.map((r) => fileFromRaw(r, share.code)),
-      incompleteUploads: uploads.map(incompleteFromRaw),
-      limits: {
-        maxFileBytes: MAX_FILE_BYTES,
-        zipMaxFilesPerArchive: ZIP_MAX_FILES_PER_ARCHIVE,
-        maxRequestBodyBytes: MAX_REQUEST_BODY_BYTES
-      }
+      ...(share.isOwner && { ownerFolderId: f.id }),
+      files: fileRows.map((r) => toFileDto(r, share.code)),
+      incompleteUploads: uploadRows.map((u) => ({
+        id: u.id,
+        clientPath: u.clientPath,
+        path: u.path,
+        size: u.size,
+        lastModified: u.lastModified,
+        doneBytes: u.doneBytes,
+        byOwner: u.byOwner,
+        updatedAt: u.updatedAt
+      }))
     }
 
-    if (share.isOwner) {
-      dto.ownerFolderId = folder.id
+    return c.json(view)
+  })
+  // EXTERNAL: Hono routes HEAD to GET handlers and drops the body.
+  .get('/s/:code/files/:fileId', async (c) => {
+    const { share, db } = c.var
+
+    const [file] = await db
+      .select()
+      .from(files)
+      .where(
+        and(
+          eq(files.id, c.req.param('fileId')),
+          eq(files.folderId, share.folder.id)
+        )
+      )
+
+    if (!file) {
+      throw fileNotFound()
     }
 
-    return json(dto)
+    const etag = `"${file.id}"`
+
+    const headers = new Headers({
+      etag,
+      'last-modified': httpDate(file.createdAt),
+      'accept-ranges': 'bytes',
+      'content-type': 'application/octet-stream',
+      'content-disposition': contentDisposition(baseName(file.path)),
+      'cache-control': 'private, no-transform'
+    })
+
+    if (ifNoneMatchMatches(c.req.header('if-none-match') ?? null, etag)) {
+      return new Response(null, { status: 304, headers })
+    }
+
+    const range = resolveRange(c.req.raw, file.size, etag, file.createdAt)
+
+    if (range.kind === 'unsatisfiable') {
+      headers.set('content-range', `bytes */${file.size}`)
+
+      return new Response(null, { status: 416, headers })
+    }
+
+    const partial = range.kind === 'partial'
+    const start = partial ? range.start : 0
+    const length = partial ? range.end - range.start + 1 : file.size
+    headers.set('content-length', String(length))
+
+    if (partial) {
+      headers.set(
+        'content-range',
+        contentRange(range.start, range.end, file.size)
+      )
+    }
+
+    if (c.req.method === 'HEAD') {
+      return new Response(null, { status: partial ? 206 : 200, headers })
+    }
+
+    c.executionCtx.waitUntil(activityBump(db, share.folder.id, c.var.now))
+
+    const obj = await c.env.FILES.get(
+      file.r2Key,
+      partial ? { range: { offset: start, length } } : {}
+    )
+
+    if (!obj) {
+      console.error(
+        JSON.stringify({ event: 'missing_object', key: file.r2Key })
+      )
+      throw fileNotFound('File content missing')
+    }
+
+    return new Response(obj.body, { status: partial ? 206 : 200, headers })
   })
+  .get('/s/:code/zip', valid('query', zipQuerySchema), async (c) =>
+    c.json(await handleZipManifest(c, c.var.share))
+  )
+  .get('/s/:code/zip/:index', async (c) => {
+    const index = Number(c.req.param('index'))
 
-  app.get('/api/s/:code/zip', async (c) => {
-    const { share } = await requireShare(c)
-
-    return handleZipManifest(c, share)
-  })
-
-  app.get('/api/s/:code/zip/:index', async (c) => {
-    const { share } = await requireShare(c)
-    const raw = c.req.param('index')
-    const index = /^\d{1,6}$/.test(raw) ? Number(raw) : NaN
-
-    if (!Number.isInteger(index) || index < 1) {
+    if (!Number.isSafeInteger(index) || index < 1) {
       throw new ApiError(404, 'ZIP_ARCHIVE_NOT_FOUND', 'No such archive')
     }
 
-    return handleZipDownload(c, share, index)
+    return handleZipDownload(c, c.var.share, index)
   })
-}

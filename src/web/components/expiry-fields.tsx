@@ -4,7 +4,7 @@
  */
 import type { JSX } from 'preact'
 import { useId } from 'preact/hooks'
-import type { ExpiryInput } from '../../shared/api'
+import type { ExpiryInput } from '../../shared/schemas'
 import { t } from '../i18n'
 import { endOfLocalDay, formatDateFull, toDateInputValue } from '../lib/format'
 import { Icon } from './icon'

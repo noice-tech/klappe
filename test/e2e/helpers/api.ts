@@ -3,35 +3,24 @@
  * seeding files through the real upload protocol) and to make assertions at the HTTP layer
  * (ranges, cross-transfer access). Every request carries the test's `CF-Connecting-IP`.
  */
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import type {
   ApiErrorBody,
-  CreateFolderRequest,
   FileDto,
   FolderListDto,
   FolderSummaryDto,
-  InitUploadRequest,
   InitUploadResponse,
-  PartUploadResponse,
   SessionDto,
   ShareViewDto,
-  UpdateFolderRequest,
   UploadSessionDto,
   ZipManifestDto
 } from '../../../src/shared/api'
-import {
-  FILE_CRC32_HEADER,
-  PART_MD5_HEADER,
-  PART_SHA256_HEADER,
-  UPLOAD_CLIENT_HEADER
-} from '../../../src/shared/api'
-import {
-  partCountFor,
-  partRange,
-  partSizeFor,
-  SESSION_COOKIE
-} from '../../../src/shared/constants'
-import { crc32Of, md5Hex, sha256Hex } from './hash'
+import { partRange, SESSION_COOKIE } from '../../../src/shared/constants'
+import type {
+  CreateFolderRequest,
+  UpdateFolderRequest
+} from '../../../src/shared/schemas'
+import { crc32Of, md5Hex } from './hash'
 
 export interface OwnerCookie {
   name: string
@@ -121,6 +110,11 @@ export class KlappeApi {
   async fetch(pathAndQuery: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers)
     headers.set('CF-Connecting-IP', this.clientIp)
+
+    // EXTERNAL: browsers send Origin on every non-GET fetch; Hono's csrf() refuses body-less unsafe requests without it.
+    if (!/^(GET|HEAD)$/i.test(init.method ?? 'GET') && !headers.has('origin')) {
+      headers.set('origin', new URL(this.baseURL).origin)
+    }
 
     if (this.ownerCookie && !headers.has('cookie')) {
       headers.set(
@@ -238,81 +232,6 @@ export class KlappeApi {
     return (await this.listFolders()).find((f) => f.name === name)
   }
 
-  /**
-   * Fires the Worker's scheduled() handler through the Vite plugin's trigger endpoint
-   * (`/cdn-cgi/handler/scheduled` → Miniflare `/cdn-cgi/local/scheduled`). `timeMs` becomes
-   * `controller.scheduledTime`, i.e. the `now` of runCleanup().
-   */
-  async triggerScheduled(timeMs: number): Promise<void> {
-    const res = await fetch(
-      this.url(
-        `/cdn-cgi/handler/scheduled?cron=${encodeURIComponent('17 * * * *')}&time=${timeMs}`
-      )
-    )
-
-    const text = await res.text()
-
-    if (res.status !== 200) {
-      throw new Error(`scheduled handler → HTTP ${res.status}: ${text}`)
-    }
-  }
-
-  /**
-   * Keys of local R2 objects under `prefix`, via the Vite plugin's Local Explorer API (dev only).
-   * Returns null when the explorer is not available (e.g. testing against a deployed instance).
-   */
-  async localR2Keys(
-    prefix: string,
-    bucket = 'klappe-files'
-  ): Promise<string[] | null> {
-    const keys: string[] = []
-    let cursor: string | undefined
-
-    for (let page = 0; page < 100; page++) {
-      const q = new URLSearchParams({ prefix })
-
-      if (cursor) {
-        q.set('cursor', cursor)
-      }
-
-      const res = await fetch(
-        this.url(
-          `/cdn-cgi/local/explorer/api/r2/buckets/${bucket}/objects?${q}`
-        )
-      )
-
-      if (res.status !== 200) {
-        await res.arrayBuffer()
-
-        return null
-      }
-
-      const body = (await res.json()) as {
-        success?: boolean
-        result?: { key: string }[]
-        result_info?: { is_truncated?: boolean | string; cursor?: string }
-      }
-
-      if (!body.success || !Array.isArray(body.result)) {
-        return null
-      }
-
-      keys.push(...body.result.map((o) => o.key))
-
-      const truncated =
-        body.result_info?.is_truncated === true ||
-        body.result_info?.is_truncated === 'true'
-
-      cursor = body.result_info?.cursor
-
-      if (!truncated || !cursor) {
-        break
-      }
-    }
-
-    return keys
-  }
-
   share(code: string): Promise<ShareViewDto> {
     return this.ok<ShareViewDto>('GET', `/api/s/${code}`)
   }
@@ -326,259 +245,150 @@ export class KlappeApi {
 
   initUpload(
     code: string,
-    req: InitUploadRequest
-  ): Promise<JsonResult<InitUploadResponse | ApiErrorBody>> {
-    return this.json<InitUploadResponse | ApiErrorBody>(
-      'POST',
-      `/api/s/${code}/uploads`,
-      req
-    )
+    req: { clientPath: string; size: number; lastModified: number }
+  ): Promise<InitUploadResponse> {
+    return this.ok<InitUploadResponse>('POST', `/api/s/${code}/uploads`, req)
   }
 
-  uploadStatus(
-    code: string,
-    uploadId: string
-  ): Promise<JsonResult<UploadSessionDto | ApiErrorBody>> {
-    return this.json<UploadSessionDto | ApiErrorBody>(
-      'GET',
-      `/api/s/${code}/uploads/${uploadId}`
-    )
-  }
-
+  /** PUT one part with its MD5 and CRC-32 headers (as the browser sends them). */
   async putPart(
     code: string,
-    uploadId: string,
-    partNumber: number,
-    body: Uint8Array,
-    opts: { sha256?: string; crc32?: number; clientId?: string } = {}
-  ): Promise<JsonResult<PartUploadResponse | ApiErrorBody>> {
-    const headers: Record<string, string> = {
-      [PART_SHA256_HEADER]: opts.sha256 ?? sha256Hex(body),
-      [UPLOAD_CLIENT_HEADER]: opts.clientId ?? 'e2e-reference-client',
-      'content-type': 'application/octet-stream'
-    }
-
-    if (opts.crc32 !== undefined) {
-      headers[FILE_CRC32_HEADER] = String(opts.crc32)
-    } else {
-      headers[PART_MD5_HEADER] = md5Hex(body)
-    }
+    session: UploadSessionDto,
+    data: Uint8Array,
+    partNumber: number
+  ): Promise<JsonResult<{ file?: FileDto } | ApiErrorBody>> {
+    const { start, end } = partRange(session.size, partNumber, session.partSize)
+    const part = data.subarray(start, end)
 
     const res = await this.fetch(
-      `/api/s/${code}/uploads/${uploadId}/parts/${partNumber}`,
+      `/api/s/${code}/uploads/${session.id}/parts/${partNumber}`,
       {
         method: 'PUT',
-        headers,
-        body: body as unknown as BodyInit
+        headers: {
+          origin: this.baseURL,
+          'x-part-md5': md5Hex(part),
+          'x-part-crc32': String(crc32Of(part))
+        },
+        body: new Blob([part as Uint8Array<ArrayBuffer>])
       }
     )
-
-    const text = await res.text()
 
     return {
       status: res.status,
       headers: res.headers,
-      body: (text ? JSON.parse(text) : null) as
-        | PartUploadResponse
-        | ApiErrorBody
+      body: (await res.json()) as never
     }
   }
 
   completeUpload(
     code: string,
     uploadId: string,
-    sha256: string,
     crc32: number
-  ): Promise<JsonResult<{ file: FileDto } | ApiErrorBody>> {
-    return this.json<{ file: FileDto } | ApiErrorBody>(
+  ): Promise<{ file: FileDto }> {
+    return this.ok<{ file: FileDto }>(
       'POST',
       `/api/s/${code}/uploads/${uploadId}/complete`,
-      { sha256, crc32 }
+      { crc32 }
     )
   }
 
   async abortUpload(code: string, uploadId: string): Promise<number> {
-    const res = await this.fetch(`/api/s/${code}/uploads/${uploadId}`, {
-      method: 'DELETE'
-    })
-
-    await res.arrayBuffer()
-
-    return res.status
-  }
-
-  /** Builds the init request for `data` exactly like the browser engine does. */
-  static initRequestFor(
-    clientPath: string,
-    data: Uint8Array,
-    lastModified: number,
-    withWholeHash: boolean
-  ): InitUploadRequest {
-    const size = data.byteLength
-    const partSize = partSizeFor(size)
-    const count = partCountFor(size, partSize)
-    const first = partRange(size, 1, partSize)
-    const last = partRange(size, count, partSize)
-
-    const req: InitUploadRequest = {
-      clientPath,
-      size,
-      lastModified,
-      partSize,
-      firstPartSha256: sha256Hex(data.subarray(first.start, first.end)),
-      lastPartSha256: sha256Hex(data.subarray(last.start, last.end))
-    }
-
-    if (withWholeHash || count === 1) {
-      req.sha256 = sha256Hex(data)
-      req.crc32 = crc32Of(data)
-    }
-
-    return req
+    return (await this.json('DELETE', `/api/s/${code}/uploads/${uploadId}`))
+      .status
   }
 
   /**
-   * Uploads `data` through the real protocol (reference client): init → (hash_required → init with
-   * sha256) → PUT missing parts → complete.
-   */
-  async uploadBytes(
-    code: string,
-    clientPath: string,
-    data: Uint8Array,
-    lastModified: number
-  ): Promise<UploadOutcome> {
-    const r = await this.uploadBytesPartially(
-      code,
-      clientPath,
-      data,
-      lastModified,
-      Number.POSITIVE_INFINITY
-    )
-
-    if (r.kind !== 'done') {
-      throw new Error('uploadBytes: upload did not finish')
-    }
-
-    return r.outcome
-  }
-
-  /**
-   * Like uploadBytes, but stops after `stopAfterParts` newly stored parts and returns the unfinished
-   * session (used to create incomplete uploads).
+   * Sends `parts` (default: all missing) of a file through the real protocol and completes it when
+   * every part is stored. Returns the session and, when finished, the file.
    */
   async uploadBytesPartially(
     code: string,
     clientPath: string,
     data: Uint8Array,
     lastModified: number,
-    stopAfterParts: number
-  ): Promise<
-    | { kind: 'done'; outcome: UploadOutcome }
-    | { kind: 'partial'; upload: UploadSessionDto; storedParts: number[] }
-  > {
-    let init = await this.initUpload(
-      code,
-      KlappeApi.initRequestFor(clientPath, data, lastModified, false)
-    )
+    parts?: (n: number) => boolean
+  ): Promise<{
+    action: 'skip' | 'uploaded' | 'partial'
+    session?: UploadSessionDto
+    file?: FileDto
+  }> {
+    const init = await this.initUpload(code, {
+      clientPath,
+      size: data.length,
+      lastModified
+    })
 
-    let answer = expectOk(init, 'init')
-
-    if (answer.action === 'hash_required') {
-      init = await this.initUpload(
-        code,
-        KlappeApi.initRequestFor(clientPath, data, lastModified, true)
-      )
-      answer = expectOk(init, 'init (with sha256)')
+    if (init.action === 'skip') {
+      return { action: 'skip', file: init.file }
     }
 
-    if (answer.action === 'skip') {
-      return {
-        kind: 'done',
-        outcome: { action: 'skip', file: answer.file, renamed: false }
-      }
-    }
+    const s = init.upload
+    const stored = new Set(s.parts.map((p) => p.partNumber))
+    let file: FileDto | undefined
 
-    if (answer.action !== 'upload') {
-      throw new Error(`init: unexpected action ${answer.action}`)
-    }
-
-    const upload = answer.upload
-    const size = data.byteLength
-    const done = new Set(upload.doneParts)
-    const stored: number[] = []
-
-    if (upload.partCount === 1) {
-      if (stopAfterParts < 1) {
-        return { kind: 'partial', upload, storedParts: stored }
-      }
-
-      const put = await this.putPart(code, upload.id, 1, data, {
-        crc32: crc32Of(data)
-      })
-
-      const body = expectOk(put, 'single-part PUT')
-
-      if (!body.file) {
-        throw new Error('single-part PUT returned no file')
-      }
-
-      return {
-        kind: 'done',
-        outcome: {
-          action: 'uploaded',
-          file: body.file,
-          renamed: upload.renamed
-        }
-      }
-    }
-
-    for (let n = 1; n <= upload.partCount; n++) {
-      if (done.has(n)) {
+    for (let n = 1; n <= s.partCount; n++) {
+      if (stored.has(n) || (parts && !parts(n))) {
         continue
       }
 
-      if (stored.length >= stopAfterParts) {
-        return { kind: 'partial', upload, storedParts: stored }
+      const r = await this.putPart(code, s, data, n)
+
+      if (r.status !== 200) {
+        throw new HttpError(
+          r.status,
+          errorCodeOf(r.body),
+          r.body,
+          `part ${n} of ${clientPath}`
+        )
       }
 
-      const { start, end } = partRange(size, n, upload.partSize)
-
-      const put = await this.putPart(
-        code,
-        upload.id,
-        n,
-        data.subarray(start, end)
-      )
-
-      expectOk(put, `PUT part ${n}`)
-      stored.push(n)
+      stored.add(n)
+      file = (r.body as { file?: FileDto }).file ?? file
     }
 
-    const complete = await this.completeUpload(
+    if (stored.size < s.partCount) {
+      return { action: 'partial', session: s }
+    }
+
+    file ??= (await this.completeUpload(code, s.id, crc32Of(data))).file
+
+    return { action: 'uploaded', session: s, file }
+  }
+
+  async uploadBytes(
+    code: string,
+    clientPath: string,
+    data: Uint8Array,
+    lastModified = Date.now()
+  ): Promise<{ action: 'skip' | 'uploaded'; file: FileDto; renamed: boolean }> {
+    const r = await this.uploadBytesPartially(
       code,
-      upload.id,
-      sha256Hex(data),
-      crc32Of(data)
+      clientPath,
+      data,
+      lastModified
     )
 
-    const body = expectOk(complete, 'complete')
-
     return {
-      kind: 'done',
-      outcome: { action: 'uploaded', file: body.file, renamed: upload.renamed }
+      action: r.action as 'skip' | 'uploaded',
+      file: r.file!,
+      renamed: r.file!.path !== clientPath
     }
   }
 
-  /** Reads a file from disk and uploads it under `clientPath`. */
   async uploadFile(
     code: string,
     clientPath: string,
-    absPath: string,
-    lastModified: number
-  ): Promise<UploadOutcome> {
-    const data = new Uint8Array(await readFile(absPath))
+    file: string,
+    mtimeMs?: number
+  ) {
+    const [data, st] = await Promise.all([readFile(file), stat(file)])
 
-    return this.uploadBytes(code, clientPath, data, lastModified)
+    return this.uploadBytes(
+      code,
+      clientPath,
+      data,
+      Math.floor(mtimeMs ?? st.mtimeMs)
+    )
   }
 
   /** Downloads a file (full GET) and returns its bytes. */
@@ -594,19 +404,6 @@ export class KlappeApi {
       body: Buffer.from(await res.arrayBuffer())
     }
   }
-}
-
-function expectOk<T>(r: JsonResult<T | ApiErrorBody>, what: string): T {
-  if (r.status < 200 || r.status >= 300) {
-    throw new HttpError(
-      r.status,
-      (r.body as ApiErrorBody | null)?.error?.code,
-      r.body,
-      what
-    )
-  }
-
-  return r.body as T
 }
 
 export function errorCodeOf(body: unknown): string | undefined {
