@@ -9,10 +9,10 @@ import type { FileDto } from "../../../shared/api";
 import { baseName } from "../../../shared/paths";
 import { t } from "../../i18n";
 import { formatBytes, formatCrc32, formatDateTime, formatDay, formatNumber } from "../../lib/format";
-import { Badge } from "../Badge";
-import { CopyButton } from "../CopyButton";
-import { Icon, fileGlyph } from "../Icon";
-import { IconButton } from "../IconButton";
+import { Badge } from "../badge";
+import { CopyButton } from "../copy-button";
+import { Icon, fileGlyph } from "../icon";
+import { IconButton } from "../icon-button";
 import { btnSmLead, credit, monoData } from "../ui";
 
 /** Row grid, shared with folder rows so the columns line up (name · size · date · actions). */

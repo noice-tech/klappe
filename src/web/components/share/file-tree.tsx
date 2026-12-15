@@ -14,10 +14,10 @@ import { lang, locale, t, tn } from "../../i18n";
 import { formatBytes, formatNumber } from "../../lib/format";
 import { buildTree, type DirNode } from "../../lib/tree";
 import type { DownloadStore } from "../../state/downloads";
-import { Icon } from "../Icon";
-import { IconButton } from "../IconButton";
+import { Icon } from "../icon";
+import { IconButton } from "../icon-button";
 import { btnLead, btnSm, btnSmLead, credit, divided, focusRing, h2, touchTarget } from "../ui";
-import { FileRow, rowGrid } from "./FileRow";
+import { FileRow, rowGrid } from "./file-row";
 
 /** Above this many files the tree starts collapsed (rendering 10k rows at once is slow). */
 const EXPAND_ALL_LIMIT = 500;

@@ -5,15 +5,15 @@
 import type { JSX } from "preact";
 import { parseSharePath } from "../shared/slug";
 import { t } from "./i18n";
-import { Header } from "./components/Header";
-import { ToastHost } from "./components/Toast";
+import { Header } from "./components/header";
+import { ToastHost } from "./components/toast";
 import { container, credit, focusRing } from "./components/ui";
-import { DashboardPage } from "./pages/DashboardPage";
-import { LandingPage } from "./pages/LandingPage";
-import { LoginPage } from "./pages/LoginPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { SharePage } from "./pages/SharePage";
-import { NotFoundPage } from "./pages/StatusPages";
+import { DashboardPage } from "./pages/dashboard-page";
+import { LandingPage } from "./pages/landing-page";
+import { LoginPage } from "./pages/login-page";
+import { SettingsPage } from "./pages/settings-page";
+import { SharePage } from "./pages/share-page";
+import { NotFoundPage } from "./pages/status-pages";
 import { pathname } from "./state/router";
 
 function normalize(path: string): string {
