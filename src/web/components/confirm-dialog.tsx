@@ -4,42 +4,51 @@
  * confirmations (New link) pass `danger={false}` for a primary confirm. The request's error is
  * shown inline and the dialog stays open.
  */
-import type { JSX } from "preact";
-import { useState } from "preact/hooks";
-import type { AnyErrorCode } from "../../shared/api";
-import { t } from "../i18n";
-import { errorText } from "../lib/errors";
-import { ApiClientError } from "../lib/api-client";
-import { Dialog } from "./dialog";
-import { Icon } from "./icon";
-import { btn, field } from "./ui";
+import type { JSX } from 'preact'
+import { useState } from 'preact/hooks'
+import type { AnyErrorCode } from '../../shared/api'
+import { t } from '../i18n'
+import { errorText } from '../lib/errors'
+import { ApiClientError } from '../lib/api-client'
+import { Dialog } from './dialog'
+import { Icon } from './icon'
+import { btn, field } from './ui'
 
 export interface ConfirmDialogProps {
-  title: string;
-  body: string;
-  confirmLabel: string;
-  danger?: boolean;
+  title: string
+  body: string
+  confirmLabel: string
+  danger?: boolean
   /** May throw; the error is shown and the dialog stays open. Resolve to close. */
-  onConfirm: () => Promise<void> | void;
-  onCancel: () => void;
+  onConfirm: () => Promise<void> | void
+  onCancel: () => void
   /** Focus target after closing when the opener is gone (see Dialog). */
-  fallbackFocus?: () => HTMLElement | null | undefined;
+  fallbackFocus?: () => HTMLElement | null | undefined
 }
 
-export function ConfirmDialog({ title, body, confirmLabel, danger = true, onConfirm, onCancel, fallbackFocus }: ConfirmDialogProps): JSX.Element {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AnyErrorCode | null>(null);
+export function ConfirmDialog({
+  title,
+  body,
+  confirmLabel,
+  danger = true,
+  onConfirm,
+  onCancel,
+  fallbackFocus
+}: ConfirmDialogProps): JSX.Element {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<AnyErrorCode | null>(null)
 
   const confirm = async () => {
-    setBusy(true);
-    setError(null);
+    setBusy(true)
+    setError(null)
+
     try {
-      await onConfirm();
+      await onConfirm()
     } catch (e) {
-      setError(e instanceof ApiClientError ? e.code : "UNKNOWN");
-      setBusy(false);
+      setError(e instanceof ApiClientError ? e.code : 'UNKNOWN')
+      setBusy(false)
     }
-  };
+  }
 
   return (
     <Dialog
@@ -53,11 +62,25 @@ export function ConfirmDialog({ title, body, confirmLabel, danger = true, onConf
       fallbackFocus={fallbackFocus}
       actions={
         <>
-          <button type="button" class={btn.ghost} onClick={onCancel} disabled={busy} data-testid="confirm-cancel" data-autofocus>
-            {t("common.cancel")}
+          <button
+            type="button"
+            class={btn.ghost}
+            onClick={onCancel}
+            disabled={busy}
+            data-testid="confirm-cancel"
+            data-autofocus
+          >
+            {t('common.cancel')}
           </button>
-          <button type="button" class={danger ? btn.danger : btn.primary} onClick={confirm} disabled={busy} data-testid="confirm-ok" aria-busy={busy}>
-            {busy ? t("common.working") : confirmLabel}
+          <button
+            type="button"
+            class={danger ? btn.danger : btn.primary}
+            onClick={confirm}
+            disabled={busy}
+            data-testid="confirm-ok"
+            aria-busy={busy}
+          >
+            {busy ? t('common.working') : confirmLabel}
           </button>
         </>
       }
@@ -69,5 +92,5 @@ export function ConfirmDialog({ title, body, confirmLabel, danger = true, onConf
         </p>
       )}
     </Dialog>
-  );
+  )
 }

@@ -1,33 +1,40 @@
 /**
  * Upload engine entry. The UI imports the upload module only through this file.
  */
-import { api } from "../lib/api-client";
-import { createIndexedDbCache } from "./cache";
-import { createEngine } from "./engine";
-import { createHashClient } from "./hash-client";
-import type { Connectivity } from "./ports";
-import type { UploadEngine, UploadEngineOptions } from "./types";
-import { putPartXhr } from "./xhr";
+import { api } from '../lib/api-client'
+import { createIndexedDbCache } from './cache'
+import { createEngine } from './engine'
+import { createHashClient } from './hash-client'
+import type { Connectivity } from './ports'
+import type { UploadEngine, UploadEngineOptions } from './types'
+import { putPartXhr } from './xhr'
 
-export type * from "./types";
-export { collectFromDataTransfer, collectFromFileList } from "./collect";
-export { isUserRetryable, nextStepFor, type NextStep } from "./retryable";
+export type * from './types'
+
+export { collectFromDataTransfer, collectFromFileList } from './collect'
+
+export { isUserRetryable, nextStepFor, type NextStep } from './retryable'
 
 function browserConnectivity(): Connectivity {
   return {
-    isOnline: () => (typeof navigator === "undefined" ? true : navigator.onLine !== false),
+    isOnline: () =>
+      typeof navigator === 'undefined' ? true : navigator.onLine !== false,
     subscribe(listener) {
-      if (typeof window === "undefined") return () => undefined;
-      const on = () => listener(true);
-      const off = () => listener(false);
-      window.addEventListener("online", on);
-      window.addEventListener("offline", off);
+      if (typeof window === 'undefined') {
+        return () => undefined
+      }
+
+      const on = () => listener(true)
+      const off = () => listener(false)
+      window.addEventListener('online', on)
+      window.addEventListener('offline', off)
+
       return () => {
-        window.removeEventListener("online", on);
-        window.removeEventListener("offline", off);
-      };
-    },
-  };
+        window.removeEventListener('online', on)
+        window.removeEventListener('offline', off)
+      }
+    }
+  }
 }
 
 /**
@@ -40,6 +47,6 @@ export function createUploadEngine(opts: UploadEngineOptions): UploadEngine {
     putPart: putPartXhr,
     hasher: createHashClient(),
     cache: createIndexedDbCache(),
-    connectivity: browserConnectivity(),
-  });
+    connectivity: browserConnectivity()
+  })
 }

@@ -9,14 +9,14 @@
  * Font: self-hosted InterVariable (public/fonts, SIL OFL 1.1), preloaded in index.html, with the
  * system stack as fallback. No font CDN.
  */
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @font-face {
   font-family: InterVariable;
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/InterVariable.woff2") format("woff2");
+  src: url('/fonts/InterVariable.woff2') format('woff2');
 }
 
 :root {
@@ -25,14 +25,18 @@
   --k-accent-dk: var(--k-accent);
   --k-on-accent: #ffffff;
   --k-on-accent-dk: var(--k-on-accent);
-  --k-focus-src: var(--k-accent); /* var(--k-ink) when the accent is under 3:1 on paper */
+  --k-focus-src: var(
+    --k-accent
+  ); /* var(--k-ink) when the accent is under 3:1 on paper */
   --k-focus-src-dk: var(--k-accent-dk);
   --k-accent-cur: var(--k-accent);
   --k-on-accent-cur: var(--k-on-accent);
   --k-focus-src-cur: var(--k-focus-src);
 
   --k-paper: oklch(0.985 0.005 85); /* warm off-white page */
-  --k-surface: oklch(1 0 0); /* floating layers, login panel, large drop zone, inputs */
+  --k-surface: oklch(
+    1 0 0
+  ); /* floating layers, login panel, large drop zone, inputs */
   --k-sunken: oklch(0.965 0.006 85); /* wells: details expansion, logo tile */
   --k-ink: oklch(0.2 0.008 70);
   --k-muted: oklch(0.47 0.01 70); /* >= 6:1 on paper */
@@ -95,12 +99,19 @@
 }
 
 @theme {
-  --font-sans: InterVariable, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-sans--font-feature-settings: "cv11", "ss03";
+  --font-sans:
+    InterVariable, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-sans--font-feature-settings: 'cv11', 'ss03';
   --font-display: var(--font-sans);
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --radius-control: var(--radius-md); /* 6px: buttons, inputs, selects, toasts */
-  --radius-card: var(--radius-xl); /* 12px: drop zone, banner, login panel, dialogs, menus */
+  --font-mono:
+    ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --radius-control: var(
+    --radius-md
+  ); /* 6px: buttons, inputs, selects, toasts */
+  --radius-card: var(
+    --radius-xl
+  ); /* 12px: drop zone, banner, login panel, dialogs, menus */
 }
 
 @layer base {

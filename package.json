@@ -24,7 +24,11 @@
     "fixtures": "node scripts/make-fixtures.mjs",
     "large-transfer": "node scripts/large-transfer.mjs",
     "licenses:generate": "generate-license-file --input package.json --output THIRD-PARTY-LICENSES.txt --overwrite --eol lf",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "cloudflare": {
     "bindings": {
@@ -44,11 +48,14 @@
     "@cloudflare/vite-plugin": "1.72.1",
     "@cloudflare/vitest-plugin": "1.11.0",
     "@cloudflare/workers-types": "5.20261207.1",
+    "@oxlint/plugins": "1.79.0",
     "@playwright/test": "1.65.2",
     "@preact/preset-vite": "2.10.6",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "generate-license-file": "4.2.5",
+    "oxfmt": "0.35.0",
+    "oxlint": "1.79.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",

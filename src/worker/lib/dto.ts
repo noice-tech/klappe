@@ -7,30 +7,34 @@ import type {
   FolderSummaryDto,
   IncompleteUploadDto,
   SettingsDto,
-  UploadSessionDto,
-} from "../../shared/api";
-import { sharePath } from "../../shared/slug";
-import type { FileRow, FolderRow, SettingsRow, UploadRow } from "../types";
+  UploadSessionDto
+} from '../../shared/api'
+import { sharePath } from '../../shared/slug'
+import type { FileRow, FolderRow, SettingsRow, UploadRow } from '../types'
 
-const LOGO_KEY_PREFIX = "branding/logo-";
+const LOGO_KEY_PREFIX = 'branding/logo-'
 
 /** The logo id (cache-buster) from its R2 key. */
 export function logoIdOf(key: string): string {
-  return key.startsWith(LOGO_KEY_PREFIX) ? key.slice(LOGO_KEY_PREFIX.length) : key;
+  return key.startsWith(LOGO_KEY_PREFIX)
+    ? key.slice(LOGO_KEY_PREFIX.length)
+    : key
 }
 
 export function toBranding(s: SettingsRow): BrandingDto {
   return {
     studioName: s.studio_name,
     accentColor: s.accent_color,
-    logoUrl: s.logo_r2_key ? `/api/branding/logo?v=${encodeURIComponent(logoIdOf(s.logo_r2_key))}` : null,
-  };
+    logoUrl: s.logo_r2_key
+      ? `/api/branding/logo?v=${encodeURIComponent(logoIdOf(s.logo_r2_key))}`
+      : null
+  }
 }
 
 export interface UsageRow {
-  used: number | null;
-  reserved: number | null;
-  folders: number;
+  used: number | null
+  reserved: number | null
+  folders: number
 }
 
 export function toSettings(s: SettingsRow, usage: UsageRow): SettingsDto {
@@ -43,16 +47,20 @@ export function toSettings(s: SettingsRow, usage: UsageRow): SettingsDto {
     usage: {
       usedBytes: usage.used ?? 0,
       reservedBytes: usage.reserved ?? 0,
-      folderCount: usage.folders,
-    },
-  };
+      folderCount: usage.folders
+    }
+  }
 }
 
 export function isExpired(expiresAt: number | null, now: number): boolean {
-  return expiresAt !== null && expiresAt <= now;
+  return expiresAt !== null && expiresAt <= now
 }
 
-export function toFolderSummary(f: FolderRow, incompleteCount: number, now: number): FolderSummaryDto {
+export function toFolderSummary(
+  f: FolderRow,
+  incompleteCount: number,
+  now: number
+): FolderSummaryDto {
   return {
     id: f.id,
     name: f.name,
@@ -68,15 +76,29 @@ export function toFolderSummary(f: FolderRow, incompleteCount: number, now: numb
     fileCount: f.file_count,
     incompleteCount,
     createdAt: f.created_at,
-    lastActivityAt: f.last_activity_at,
-  };
+    lastActivityAt: f.last_activity_at
+  }
 }
 
 export function downloadUrl(code: string, fileId: string): string {
-  return `/api/s/${code}/files/${fileId}`;
+  return `/api/s/${code}/files/${fileId}`
 }
 
-export function toFileDto(f: Pick<FileRow, "id" | "path" | "size" | "sha256" | "crc32" | "last_modified" | "created_at" | "uploaded_by_owner" | "renamed_from">, code: string): FileDto {
+export function toFileDto(
+  f: Pick<
+    FileRow,
+    | 'id'
+    | 'path'
+    | 'size'
+    | 'sha256'
+    | 'crc32'
+    | 'last_modified'
+    | 'created_at'
+    | 'uploaded_by_owner'
+    | 'renamed_from'
+  >,
+  code: string
+): FileDto {
   return {
     id: f.id,
     path: f.path,
@@ -87,12 +109,13 @@ export function toFileDto(f: Pick<FileRow, "id" | "path" | "size" | "sha256" | "
     createdAt: f.created_at,
     uploadedByOwner: f.uploaded_by_owner === 1,
     renamedFrom: f.renamed_from,
-    downloadUrl: downloadUrl(code, f.id),
-  };
+    downloadUrl: downloadUrl(code, f.id)
+  }
 }
 
 /** Columns for `fileFromRaw` (keep in this order). */
-export const FILE_RAW_COLUMNS = "id, path, size, sha256, crc32, last_modified, created_at, uploaded_by_owner, renamed_from";
+export const FILE_RAW_COLUMNS =
+  'id, path, size, sha256, crc32, last_modified, created_at, uploaded_by_owner, renamed_from'
 
 /** A `.raw()` row selected with FILE_RAW_COLUMNS → FileDto (no intermediate object). */
 export function fileFromRaw(r: unknown[], code: string): FileDto {
@@ -106,13 +129,13 @@ export function fileFromRaw(r: unknown[], code: string): FileDto {
     createdAt: r[6] as number,
     uploadedByOwner: r[7] === 1,
     renamedFrom: (r[8] as string | null) ?? null,
-    downloadUrl: downloadUrl(code, r[0] as string),
-  };
+    downloadUrl: downloadUrl(code, r[0] as string)
+  }
 }
 
 /** Columns for `incompleteFromRaw`. */
 export const INCOMPLETE_RAW_COLUMNS =
-  "id, client_path, path, size, last_modified, part_size, part_count, done_parts, done_bytes, by_owner, created_at, updated_at";
+  'id, client_path, path, size, last_modified, part_size, part_count, done_parts, done_bytes, by_owner, created_at, updated_at'
 
 export function incompleteFromRaw(r: unknown[]): IncompleteUploadDto {
   return {
@@ -127,19 +150,24 @@ export function incompleteFromRaw(r: unknown[]): IncompleteUploadDto {
     doneBytes: r[8] as number,
     byOwner: r[9] === 1,
     createdAt: r[10] as number,
-    updatedAt: r[11] as number,
-  };
+    updatedAt: r[11] as number
+  }
 }
 
 /** UploadRow + `SELECT part_number, sha256 … state='done' ORDER BY part_number` (raw) → DTO. */
-export function toUploadSession(u: UploadRow, doneRaw: unknown[][]): UploadSessionDto {
-  const doneParts: number[] = new Array(doneRaw.length);
-  const donePartSha256: string[] = new Array(doneRaw.length);
+export function toUploadSession(
+  u: UploadRow,
+  doneRaw: unknown[][]
+): UploadSessionDto {
+  const doneParts: number[] = new Array(doneRaw.length)
+  const donePartSha256: string[] = new Array(doneRaw.length)
+
   for (let i = 0; i < doneRaw.length; i++) {
-    const r = doneRaw[i]!;
-    doneParts[i] = r[0] as number;
-    donePartSha256[i] = r[1] as string;
+    const r = doneRaw[i]!
+    doneParts[i] = r[0] as number
+    donePartSha256[i] = r[1] as string
   }
+
   return {
     id: u.id,
     clientPath: u.client_path,
@@ -153,6 +181,6 @@ export function toUploadSession(u: UploadRow, doneRaw: unknown[][]): UploadSessi
     donePartSha256,
     doneBytes: u.done_bytes,
     createdAt: u.created_at,
-    updatedAt: u.updated_at,
-  };
+    updatedAt: u.updated_at
+  }
 }

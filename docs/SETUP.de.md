@@ -37,7 +37,7 @@ wenn R2 eingeschaltet ist.
 5. Suche gegen Ende des Build-Logs die Zeile **`[r2-lifecycle] done.`** Fehlt sie, stelle die Regel
    einmal von Hand ein: **R2 → klappe-files → Settings → Object lifecycle rules**, die Regel
    **„Abort incomplete multipart uploads“** bearbeiten und auf **30 Tage** setzen. Sonst verwirft
-   Cloudflare einen unfertigen großen Upload 7 Tage nach seinem *Start*, auch wenn der Kunde noch
+   Cloudflare einen unfertigen großen Upload 7 Tage nach seinem _Start_, auch wenn der Kunde noch
    hochlädt.
 
 ## 3. Anmelden und den ersten Link schicken
@@ -126,18 +126,18 @@ Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
 
 ## 8. Wenn etwas schiefgeht
 
-| Was du siehst | Was du tust |
-|---|---|
-| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde). |
-| Das Deployment scheitert bei **migrations** oder der Datenbank | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen. |
-| **„Die Studio-Anmeldung ist noch nicht eingerichtet“** | Das Passwort fehlt: **OWNER_PASSWORD** wie in Schritt 5 als **Secret** anlegen (**Add** statt bearbeiten). |
-| **„Zu viele Versuche“** | Falsche Passwörter oder Links wurden zu oft probiert. 15 Minuten warten. |
-| Ein Kunde sieht **„abgelaufen oder der Link ist falsch“** | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde. |
-| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027** | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6. |
-| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher des Studios ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen. |
-| Eine Datei zeigt **„gespeichert als Name (2).ext“** | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben. |
-| Ein ZIP-Download bricht ab | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner). |
-| Cloudflare-Fehler **1102** oder eine andere Fehlerseite | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden. |
+| Was du siehst                                                                   | Was du tust                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket             | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde). |
+| Das Deployment scheitert bei **migrations** oder der Datenbank                  | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen.             |
+| **„Die Studio-Anmeldung ist noch nicht eingerichtet“**                          | Das Passwort fehlt: **OWNER_PASSWORD** wie in Schritt 5 als **Secret** anlegen (**Add** statt bearbeiten).                                                    |
+| **„Zu viele Versuche“**                                                         | Falsche Passwörter oder Links wurden zu oft probiert. 15 Minuten warten.                                                                                      |
+| Ein Kunde sieht **„abgelaufen oder der Link ist falsch“**                       | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                   |
+| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**                   | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                             |
+| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher des Studios ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                 |
+| Eine Datei zeigt **„gespeichert als Name (2).ext“**                             | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben.                                              |
+| Ein ZIP-Download bricht ab                                                      | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner).                                                      |
+| Cloudflare-Fehler **1102** oder eine andere Fehlerseite                         | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                     |
 
 **Updates:** Deine Kopie liegt in deinem GitHub-Konto, und jede Änderung dort wird automatisch
 deployt. Updates des Klappe-Projekts kommen nicht von selbst dazu.

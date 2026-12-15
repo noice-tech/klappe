@@ -11,8 +11,8 @@ one D1 database) and works on the Workers **Free** plan.
 > step-by-step guide for non-developers is in **[docs/SETUP.md](docs/SETUP.md)**
 > (German: **[docs/SETUP.de.md](docs/SETUP.de.md)**).
 
-| Shared folder (what your client sees) | Studio dashboard |
-|---|---|
+| Shared folder (what your client sees)                  | Studio dashboard                                    |
+| ------------------------------------------------------ | --------------------------------------------------- |
 | ![Shared folder page](docs/screenshots/share-page.png) | ![Studio dashboard](docs/screenshots/dashboard.png) |
 
 ## What it does

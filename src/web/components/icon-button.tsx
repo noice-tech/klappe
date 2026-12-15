@@ -5,63 +5,102 @@
  *
  * Pass `href` to render an <a> (e.g. `file-download` must stay an <a href download>).
  */
-import type { ButtonHTMLAttributes, JSX, Ref, TargetedMouseEvent } from "preact";
-import { Icon, type IconName } from "./icon";
-import { btn, touchTarget } from "./ui";
+import type { ButtonHTMLAttributes, JSX, Ref, TargetedMouseEvent } from 'preact'
+import { Icon, type IconName } from './icon'
+import { btn, touchTarget } from './ui'
 
 interface Common {
-  icon: IconName;
+  icon: IconName
   /** Accessible name and tooltip. */
-  label: string;
+  label: string
   /** Icon color class (default fill-current: muted at rest, ink on hover). */
-  iconClass?: string;
+  iconClass?: string
   /** Extra classes for the button itself. */
-  class?: string;
-  testid?: string;
+  class?: string
+  testid?: string
   /** Tone: default muted→ink; "danger" for delete actions. */
-  tone?: "default" | "danger";
+  tone?: 'default' | 'danger'
 }
 
-type ButtonProps = { href?: undefined; buttonRef?: Ref<HTMLButtonElement> } & Omit<
+type ButtonProps = {
+  href?: undefined
+  buttonRef?: Ref<HTMLButtonElement>
+} & Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  "icon" | "label" | "class" | "className" | "ref" | "title" | "aria-label" | "href"
->;
+  | 'icon'
+  | 'label'
+  | 'class'
+  | 'className'
+  | 'ref'
+  | 'title'
+  | 'aria-label'
+  | 'href'
+>
 
 interface LinkProps {
-  href: string;
-  download?: string | boolean;
-  target?: string;
-  rel?: string;
-  linkRef?: Ref<HTMLAnchorElement>;
-  onClick?: (e: TargetedMouseEvent<HTMLAnchorElement>) => void;
-  "aria-describedby"?: string;
+  href: string
+  download?: string | boolean
+  target?: string
+  rel?: string
+  linkRef?: Ref<HTMLAnchorElement>
+  onClick?: (e: TargetedMouseEvent<HTMLAnchorElement>) => void
+  'aria-describedby'?: string
 }
 
-export type IconButtonProps = Common & (ButtonProps | LinkProps);
+export type IconButtonProps = Common & (ButtonProps | LinkProps)
 
-const dangerTone = "text-danger hover:text-danger";
+const dangerTone = 'text-danger hover:text-danger'
 
 export function IconButton(props: IconButtonProps): JSX.Element {
-  const { icon, label, iconClass = "", class: cls = "", testid, tone = "default", ...rest } = props;
-  const classes = `${btn.icon} ${tone === "danger" ? dangerTone : ""} ${cls}`;
+  const {
+    icon,
+    label,
+    iconClass = '',
+    class: cls = '',
+    testid,
+    tone = 'default',
+    ...rest
+  } = props
+
+  const classes = `${btn.icon} ${tone === 'danger' ? dangerTone : ''} ${cls}`
+
   const inner = (
     <>
       <span class={touchTarget} aria-hidden="true" />
       <Icon name={icon} class={iconClass} />
     </>
-  );
+  )
+
   if (props.href !== undefined) {
-    const { linkRef, ...a } = rest as LinkProps;
+    const { linkRef, ...a } = rest as LinkProps
+
     return (
-      <a {...a} ref={linkRef} class={classes} aria-label={label} title={label} data-testid={testid}>
+      <a
+        {...a}
+        ref={linkRef}
+        class={classes}
+        aria-label={label}
+        title={label}
+        data-testid={testid}
+      >
         {inner}
       </a>
-    );
+    )
   }
-  const { buttonRef, type = "button", ...b } = rest as ButtonProps;
+
+  const { buttonRef, type = 'button', ...b } = rest as ButtonProps
+
   return (
-    <button {...b} type={type} ref={buttonRef} class={classes} aria-label={label} title={label} data-testid={testid}>
+    <button
+      {...b}
+      type={type}
+      ref={buttonRef}
+      class={classes}
+      aria-label={label}
+      title={label}
+      data-testid={testid}
+    >
       {inner}
     </button>
-  );
+  )
 }

@@ -2,35 +2,52 @@
  * Root component + tiny router. Routes are decided from the `pathname`
  * signal; share links are recognised with parseSharePath() (the code is the only credential).
  */
-import type { JSX } from "preact";
-import { parseSharePath } from "../shared/slug";
-import { t } from "./i18n";
-import { Header } from "./components/header";
-import { ToastHost } from "./components/toast";
-import { container, credit, focusRing } from "./components/ui";
-import { DashboardPage } from "./pages/dashboard-page";
-import { LandingPage } from "./pages/landing-page";
-import { LoginPage } from "./pages/login-page";
-import { SettingsPage } from "./pages/settings-page";
-import { SharePage } from "./pages/share-page";
-import { NotFoundPage } from "./pages/status-pages";
-import { pathname } from "./state/router";
+import type { JSX } from 'preact'
+import { parseSharePath } from '../shared/slug'
+import { t } from './i18n'
+import { Header } from './components/header'
+import { ToastHost } from './components/toast'
+import { container, credit, focusRing } from './components/ui'
+import { DashboardPage } from './pages/dashboard-page'
+import { LandingPage } from './pages/landing-page'
+import { LoginPage } from './pages/login-page'
+import { SettingsPage } from './pages/settings-page'
+import { SharePage } from './pages/share-page'
+import { NotFoundPage } from './pages/status-pages'
+import { pathname } from './state/router'
 
 function normalize(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
 }
 
 function Route(): JSX.Element {
-  const path = normalize(pathname.value);
-  if (path === "/") return <LandingPage />;
-  if (path === "/admin") return <DashboardPage />;
-  if (path === "/admin/login") return <LoginPage />;
-  if (path === "/admin/settings") return <SettingsPage />;
-  if (!path.startsWith("/admin/")) {
-    const share = parseSharePath(path);
-    if (share) return <SharePage key={share.code} code={share.code} />;
+  const path = normalize(pathname.value)
+
+  if (path === '/') {
+    return <LandingPage />
   }
-  return <NotFoundPage />;
+
+  if (path === '/admin') {
+    return <DashboardPage />
+  }
+
+  if (path === '/admin/login') {
+    return <LoginPage />
+  }
+
+  if (path === '/admin/settings') {
+    return <SettingsPage />
+  }
+
+  if (!path.startsWith('/admin/')) {
+    const share = parseSharePath(path)
+
+    if (share) {
+      return <SharePage key={share.code} code={share.code} />
+    }
+  }
+
+  return <NotFoundPage />
 }
 
 export function App(): JSX.Element {
@@ -40,7 +57,7 @@ export function App(): JSX.Element {
         href="#main"
         class={`sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink ${focusRing}`}
       >
-        {t("app.skipToContent")}
+        {t('app.skipToContent')}
       </a>
       <Header />
       <main id="main" class="flex-1 focus:outline-none" tabIndex={-1}>
@@ -48,10 +65,10 @@ export function App(): JSX.Element {
       </main>
       <footer class="border-t border-line">
         <div class={`${container} py-6`}>
-          <p class={credit}>{t("app.footer")}</p>
+          <p class={credit}>{t('app.footer')}</p>
         </div>
       </footer>
       <ToastHost />
     </div>
-  );
+  )
 }

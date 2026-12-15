@@ -9,14 +9,19 @@
  * `file-start` may carry an initial `maxPart` (absent = unlimited, i.e. plain contract behaviour).
  * The limit is absolute and may go down (pause sets it to the last hashed part).
  */
-import type { HashRequest } from "./hash-protocol";
+import type { HashRequest } from './hash-protocol'
 
 export interface FileCreditRequest {
-  type: "file-credit";
-  id: number;
-  maxPart: number;
+  type: 'file-credit'
+  id: number
+  maxPart: number
 }
 
-export type FileStartRequest = Extract<HashRequest, { type: "file-start" }> & { maxPart?: number };
+export type FileStartRequest = Extract<HashRequest, { type: 'file-start' }> & {
+  maxPart?: number
+}
 
-export type WorkerRequest = Exclude<HashRequest, { type: "file-start" }> | FileStartRequest | FileCreditRequest;
+export type WorkerRequest =
+  | Exclude<HashRequest, { type: 'file-start' }>
+  | FileStartRequest
+  | FileCreditRequest

@@ -1,21 +1,23 @@
-import path from "node:path";
-import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import path from 'node:path'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => ({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, "migrations")),
-          OWNER_PASSWORD: "test-owner-password",
-        },
-      },
-    })),
+          TEST_MIGRATIONS: await readD1Migrations(
+            path.join(import.meta.dirname, 'migrations')
+          ),
+          OWNER_PASSWORD: 'test-owner-password'
+        }
+      }
+    }))
   ],
   test: {
-    include: ["test/worker/**/*.test.ts", "test/unit/**/*.test.ts"],
-    setupFiles: ["./test/worker/setup/apply-migrations.ts"],
-  },
-});
+    include: ['test/worker/**/*.test.ts', 'test/unit/**/*.test.ts'],
+    setupFiles: ['./test/worker/setup/apply-migrations.ts']
+  }
+})

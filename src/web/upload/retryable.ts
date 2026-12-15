@@ -4,29 +4,37 @@
  * (quota or instance full, invalid path or name, file too large, link gone). For those the UI
  * names the next step instead of offering a retry.
  */
-import type { AnyErrorCode } from "../../shared/api";
+import type { AnyErrorCode } from '../../shared/api'
 
 const NOT_RETRYABLE: ReadonlySet<AnyErrorCode> = new Set<AnyErrorCode>([
-  "QUOTA_FOLDER",
-  "QUOTA_INSTANCE",
-  "INVALID_PATH",
-  "FILE_TOO_LARGE",
-  "PAYLOAD_TOO_LARGE",
-  "LINK_INVALID",
-  "NOT_IMPLEMENTED",
-  "FORBIDDEN_ORIGIN",
-  "METHOD_NOT_ALLOWED",
-]);
+  'QUOTA_FOLDER',
+  'QUOTA_INSTANCE',
+  'INVALID_PATH',
+  'FILE_TOO_LARGE',
+  'PAYLOAD_TOO_LARGE',
+  'LINK_INVALID',
+  'NOT_IMPLEMENTED',
+  'FORBIDDEN_ORIGIN',
+  'METHOD_NOT_ALLOWED'
+])
 
-export function isUserRetryable(error: AnyErrorCode | null | undefined): boolean {
-  return error != null && !NOT_RETRYABLE.has(error);
+export function isUserRetryable(
+  error: AnyErrorCode | null | undefined
+): boolean {
+  return error != null && !NOT_RETRYABLE.has(error)
 }
 
 /** The next step for a failure that a retry cannot fix (null when a retry is the next step). */
-export type NextStep = "rename" | "space" | null;
+export type NextStep = 'rename' | 'space' | null
 
 export function nextStepFor(error: AnyErrorCode | null | undefined): NextStep {
-  if (error === "INVALID_PATH") return "rename";
-  if (error === "QUOTA_FOLDER" || error === "QUOTA_INSTANCE") return "space";
-  return null;
+  if (error === 'INVALID_PATH') {
+    return 'rename'
+  }
+
+  if (error === 'QUOTA_FOLDER' || error === 'QUOTA_INSTANCE') {
+    return 'space'
+  }
+
+  return null
 }

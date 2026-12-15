@@ -33,7 +33,7 @@ Do this **before** step 2: on a new account the deploy cannot create the storage
 5. Near the end of the build log, look for **`[r2-lifecycle] done.`** If it is missing, set the
    rule by hand once: **R2 → klappe-files → Settings → Object lifecycle rules**, edit
    **"Abort incomplete multipart uploads"** and set it to **30 days**. Otherwise Cloudflare drops
-   an unfinished large upload 7 days after it *started*, even while the client is still uploading.
+   an unfinished large upload 7 days after it _started_, even while the client is still uploading.
 
 ## 3. Log in and send your first link
 
@@ -113,18 +113,18 @@ cost money; downloads are always free.
 
 ## 8. If something goes wrong
 
-| What you see | What to do |
-|---|---|
-| The deploy fails with an error about **R2** or the bucket | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created). |
-| The deploy fails at **migrations** or the database | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub. |
-| **"Studio sign-in is not set up yet"** | The password is missing: add **OWNER_PASSWORD** as a **Secret** as in step 5 (click **Add** instead of edit). |
-| **"Too many attempts"** | Wrong passwords or links were tried too often. Wait 15 minutes. |
-| A client sees **"expired or the link is wrong"** | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied. |
-| **Daily allowance is used up** / Cloudflare error **1027** | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6. |
-| **"This transfer folder is full"** / **"The studio's storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page. |
-| A file shows **"saved as name (2).ext"** | A different file with the same name existed, so the new one got a number. Nothing was overwritten. |
-| A ZIP download stops | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder). |
-| Cloudflare error **1102** or another error page | Reload once. If it keeps happening, note the error number and the time and report it. |
+| What you see                                                            | What to do                                                                                                                             |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy fails with an error about **R2** or the bucket               | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created). |
+| The deploy fails at **migrations** or the database                      | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub.     |
+| **"Studio sign-in is not set up yet"**                                  | The password is missing: add **OWNER_PASSWORD** as a **Secret** as in step 5 (click **Add** instead of edit).                          |
+| **"Too many attempts"**                                                 | Wrong passwords or links were tried too often. Wait 15 minutes.                                                                        |
+| A client sees **"expired or the link is wrong"**                        | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                 |
+| **Daily allowance is used up** / Cloudflare error **1027**              | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                           |
+| **"This transfer folder is full"** / **"The studio's storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                      |
+| A file shows **"saved as name (2).ext"**                                | A different file with the same name existed, so the new one got a number. Nothing was overwritten.                                     |
+| A ZIP download stops                                                    | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder).                               |
+| Cloudflare error **1102** or another error page                         | Reload once. If it keeps happening, note the error number and the time and report it.                                                  |
 
 **Updates:** your copy lives in your GitHub account and every change pushed there is deployed
 automatically. Updates from the Klappe project are not pulled in by themselves.
