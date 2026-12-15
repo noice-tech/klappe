@@ -11,8 +11,8 @@ one D1 database) and works on the Workers **Free** plan.
 > step-by-step guide for non-developers is in **[docs/SETUP.md](docs/SETUP.md)**
 > (German: **[docs/SETUP.de.md](docs/SETUP.de.md)**).
 
-| Shared folder (what your client sees) | Studio dashboard |
-|---|---|
+| Shared folder (what your client sees)                  | Studio dashboard                                    |
+| ------------------------------------------------------ | --------------------------------------------------- |
 | ![Shared folder page](docs/screenshots/share-page.png) | ![Studio dashboard](docs/screenshots/dashboard.png) |
 
 ## What it does
@@ -124,16 +124,7 @@ and Playwright).
 
 Klappe is released under the [MIT License](LICENSE).
 
-The production build bundles a few npm packages (Preact, @preact/signals, Hono, hash-wasm). Their
-license texts are collected in [`THIRD-PARTY-LICENSES.txt`](THIRD-PARTY-LICENSES.txt). The file is
-generated, not written by hand. After adding, removing or upgrading a production dependency,
-regenerate and commit it:
-
-```sh
-pnpm licenses:generate   # generate-license-file over package.json "dependencies" (production only)
-```
-
-The test suite checks that the committed file matches the current dependencies. The
+The bundled npm packages (Preact, @preact/signals, Hono, hash-wasm) are MIT-licensed. The
 [Inter](https://rsms.me/inter/) font is served from `public/fonts` under the SIL Open Font License
 ([`public/fonts/Inter-OFL.txt`](public/fonts/Inter-OFL.txt)); the icons are
 [Heroicons](https://heroicons.com) (MIT).

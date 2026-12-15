@@ -7,35 +7,42 @@
  * element (or the first control), Tab is trapped inside, Esc closes, and focus returns to the
  * element that opened it — or, when that element is gone (its row was deleted), to `fallbackFocus`.
  */
-import type { ComponentChildren, JSX, TargetedKeyboardEvent, TargetedMouseEvent } from "preact";
-import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
-import { body, dialogActions, dialogTitle, floating } from "./ui";
+import type {
+  ComponentChildren,
+  JSX,
+  TargetedKeyboardEvent,
+  TargetedMouseEvent
+} from 'preact'
+import { useEffect, useId, useLayoutEffect, useRef } from 'preact/hooks'
+import { body, dialogActions, dialogTitle, floating } from './ui'
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => el.offsetParent !== null || el === document.activeElement
+  )
 }
 
 export interface DialogProps {
-  title: string;
-  onClose: () => void;
-  children?: ComponentChildren;
+  title: string
+  onClose: () => void
+  children?: ComponentChildren
   /** Short text under the title (also used as aria-describedby). */
-  description?: string;
+  description?: string
   /** Close on Esc / backdrop click (default true). Set false while a request is running. */
-  dismissible?: boolean;
+  dismissible?: boolean
   /** Clicking the backdrop closes (default false: forms should not lose input by a stray click). */
-  closeOnBackdrop?: boolean;
-  size?: "sm" | "md" | "lg";
+  closeOnBackdrop?: boolean
+  size?: 'sm' | 'md' | 'lg'
   /** Action buttons, in DOM order Cancel … Primary. Rendered in the standard action row. */
-  actions?: ComponentChildren;
-  testid?: string;
+  actions?: ComponentChildren
+  testid?: string
   /** Alert dialogs (confirmations) get role="alertdialog". */
-  role?: "dialog" | "alertdialog";
+  role?: 'dialog' | 'alertdialog'
   /** Where focus goes on close when the opener no longer exists (e.g. a section heading). */
-  fallbackFocus?: () => HTMLElement | null | undefined;
+  fallbackFocus?: () => HTMLElement | null | undefined
 }
 
 /**
@@ -43,106 +50,181 @@ export interface DialogProps {
  * was removed with its row. Runs after the current render so removals of the same commit are seen.
  * Elements that are not focusable by default get tabIndex=-1.
  */
-export function restoreLostFocus(target: () => HTMLElement | null | undefined): void {
+export function restoreLostFocus(
+  target: () => HTMLElement | null | undefined
+): void {
   setTimeout(() => {
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const el = target();
-    if (!el || !el.isConnected) return;
-    if (el.tabIndex < 0 && !el.hasAttribute("tabindex")) el.tabIndex = -1;
-    el.focus();
-  }, 0);
+    const active = document.activeElement
+
+    if (active && active !== document.body && active.isConnected) {
+      return
+    }
+
+    const el = target()
+
+    if (!el || !el.isConnected) {
+      return
+    }
+
+    if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) {
+      el.tabIndex = -1
+    }
+
+    el.focus()
+  }, 0)
 }
 
 export function Dialog(props: DialogProps): JSX.Element {
-  const { title, onClose, children, description, dismissible = true, closeOnBackdrop = false, size = "md", testid, role = "dialog", actions } = props;
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const descId = useId();
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const dismissRef = useRef(dismissible);
-  dismissRef.current = dismissible;
-  const fallbackRef = useRef(props.fallbackFocus);
-  fallbackRef.current = props.fallbackFocus;
+  const {
+    title,
+    onClose,
+    children,
+    description,
+    dismissible = true,
+    closeOnBackdrop = false,
+    size = 'md',
+    testid,
+    role = 'dialog',
+    actions
+  } = props
+
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const descId = useId()
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const dismissRef = useRef(dismissible)
+  dismissRef.current = dismissible
+  const fallbackRef = useRef(props.fallbackFocus)
+  fallbackRef.current = props.fallbackFocus
   /** Set while unmounting: the "close" event that follows is ours, not the browser's. */
-  const unmounting = useRef(false);
+  const unmounting = useRef(false)
 
   useLayoutEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    const opener = document.activeElement as HTMLElement | null;
-    if (!d.open) d.showModal();
-    const target = d.querySelector<HTMLElement>("[data-autofocus]") ?? focusables(d)[0];
-    target?.focus();
+    const d = ref.current
+
+    if (!d) {
+      return
+    }
+
+    const opener = document.activeElement as HTMLElement | null
+
+    if (!d.open) {
+      d.showModal()
+    }
+
+    const target =
+      d.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(d)[0]
+
+    target?.focus()
+
     return () => {
-      unmounting.current = true;
-      if (d.open) d.close();
-      if (opener && opener.isConnected) opener.focus();
-      // The opener may be gone, or be removed in this same render (a deleted row): fall back.
-      restoreLostFocus(() => (opener && opener.isConnected ? opener : fallbackRef.current?.()));
-    };
-  }, []);
+      unmounting.current = true
+
+      if (d.open) {
+        d.close()
+      }
+
+      if (opener && opener.isConnected) {
+        opener.focus()
+      }
+
+      restoreLostFocus(() =>
+        opener && opener.isConnected ? opener : fallbackRef.current?.()
+      )
+    }
+  }, [])
 
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
+    const d = ref.current
+
+    if (!d) {
+      return
+    }
+
     const onCancel = (e: Event) => {
-      e.preventDefault();
-      if (dismissRef.current) closeRef.current();
-    };
-    // The browser can close a modal dialog without a cancelable "cancel" (Chromium close watchers:
-    // a second Esc without user activation in between). The component is still mounted, so keep
-    // state and DOM in step: report the close, or — while it must stay open — open it again.
-    const onNativeClose = () => {
-      if (unmounting.current || !d.isConnected) return;
+      e.preventDefault()
+
       if (dismissRef.current) {
-        closeRef.current();
-        return;
+        closeRef.current()
       }
+    }
+
+    // EXTERNAL: Chromium close watchers can close a modal dialog without a cancelable "cancel"
+    // (a second Esc without user activation), so re-sync state or reopen here.
+    const onNativeClose = () => {
+      if (unmounting.current || !d.isConnected) {
+        return
+      }
+
+      if (dismissRef.current) {
+        closeRef.current()
+
+        return
+      }
+
       try {
-        d.showModal();
-        const target = d.querySelector<HTMLElement>("[data-autofocus]") ?? focusables(d)[0];
-        target?.focus();
+        d.showModal()
+
+        const target =
+          d.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(d)[0]
+
+        target?.focus()
       } catch (err) {
-        console.error("could not reopen dialog", err);
+        console.error('could not reopen dialog', err)
       }
-    };
-    d.addEventListener("cancel", onCancel);
-    d.addEventListener("close", onNativeClose);
+    }
+
+    d.addEventListener('cancel', onCancel)
+    d.addEventListener('close', onNativeClose)
+
     return () => {
-      d.removeEventListener("cancel", onCancel);
-      d.removeEventListener("close", onNativeClose);
-    };
-  }, []);
+      d.removeEventListener('cancel', onCancel)
+      d.removeEventListener('close', onNativeClose)
+    }
+  }, [])
 
   const onKeyDown = (e: TargetedKeyboardEvent<HTMLDialogElement>) => {
-    if (e.key !== "Tab") return;
-    const d = ref.current;
-    if (!d) return;
-    const items = focusables(d);
+    if (e.key !== 'Tab') {
+      return
+    }
+
+    const d = ref.current
+
+    if (!d) {
+      return
+    }
+
+    const items = focusables(d)
+
     if (items.length === 0) {
-      e.preventDefault();
-      return;
+      e.preventDefault()
+
+      return
     }
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    const active = document.activeElement;
+
+    const first = items[0]!
+    const last = items[items.length - 1]!
+    const active = document.activeElement
+
     if (e.shiftKey && (active === first || !d.contains(active))) {
-      e.preventDefault();
-      last.focus();
+      e.preventDefault()
+      last.focus()
     } else if (!e.shiftKey && (active === last || !d.contains(active))) {
-      e.preventDefault();
-      first.focus();
+      e.preventDefault()
+      first.focus()
     }
-  };
+  }
 
   const onClick = (e: TargetedMouseEvent<HTMLDialogElement>) => {
-    // A click on the ::backdrop targets the <dialog> itself (the content wrapper covers the box).
-    if (e.target === ref.current && closeOnBackdrop && dismissible) onClose();
-  };
+    // EXTERNAL: a click on ::backdrop targets the <dialog> element itself.
+    if (e.target === ref.current && closeOnBackdrop && dismissible) {
+      onClose()
+    }
+  }
 
-  const width = size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : "max-w-md";
+  const width =
+    size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-md'
 
   return (
     <dialog
@@ -156,21 +238,22 @@ export function Dialog(props: DialogProps): JSX.Element {
       onKeyDown={onKeyDown}
       onClick={onClick}
     >
-      {/* The wrapper covers the whole box, so a click that targets <dialog> itself is the backdrop. */}
       <div class="p-5 sm:p-6">
-      <div class="flex flex-col gap-2">
-        <h2 id={titleId} class={dialogTitle}>
-          {title}
-        </h2>
-        {description && (
-          <p id={descId} class={`${body} text-muted text-pretty`}>
-            {description}
-          </p>
+        <div class="flex flex-col gap-2">
+          <h2 id={titleId} class={dialogTitle}>
+            {title}
+          </h2>
+          {description && (
+            <p id={descId} class={`${body} text-muted text-pretty`}>
+              {description}
+            </p>
+          )}
+        </div>
+        {children != null && children !== false && children !== '' && (
+          <div class="pt-4">{children}</div>
         )}
-      </div>
-      {children != null && children !== false && children !== "" && <div class="pt-4">{children}</div>}
-      {actions && <div class={dialogActions}>{actions}</div>}
+        {actions && <div class={dialogActions}>{actions}</div>}
       </div>
     </dialog>
-  );
+  )
 }

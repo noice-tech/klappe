@@ -3,33 +3,53 @@
  * variables on <html> (see applyAccent); the stylesheet picks the light or dark set by
  * prefers-color-scheme, so no JS is needed when the OS scheme changes.
  */
-import { effect, signal } from "@preact/signals";
-import type { BrandingDto } from "../../shared/api";
-import { lang, t } from "../i18n";
-import { api } from "../lib/api-client";
-import { contrastOnPaper, darkAccentFor, isHexColor, onAccentFor } from "../lib/color";
+import { effect, signal } from '@preact/signals'
+import type { BrandingDto } from '../../shared/api'
+import { lang, t } from '../i18n'
+import { api } from '../lib/api-client'
+import {
+  contrastOnPaper,
+  darkAccentFor,
+  isHexColor,
+  onAccentFor
+} from '../lib/color'
 
-export const DEFAULT_ACCENT = "#b4532a";
+export const DEFAULT_ACCENT = '#b4532a'
 
-export const branding = signal<BrandingDto>({ studioName: "", accentColor: DEFAULT_ACCENT, logoUrl: null });
+export const branding = signal<BrandingDto>({
+  studioName: '',
+  accentColor: DEFAULT_ACCENT,
+  logoUrl: null
+})
+
 /** Page-specific part of the document title (e.g. the folder name). */
-export const pageTitle = signal<string>("");
+export const pageTitle = signal<string>('')
 
 export async function loadBranding(): Promise<void> {
   try {
-    setBranding(await api.branding());
-  } catch {
-    /* keep defaults; branding is cosmetic */
-  }
+    setBranding(await api.branding())
+  } catch {}
 }
 
 export function setBranding(b: BrandingDto): void {
-  const cur = branding.value;
-  if (cur.studioName === b.studioName && cur.accentColor === b.accentColor && cur.logoUrl === b.logoUrl) return;
-  branding.value = { studioName: b.studioName, accentColor: b.accentColor, logoUrl: b.logoUrl };
+  const cur = branding.value
+
+  if (
+    cur.studioName === b.studioName &&
+    cur.accentColor === b.accentColor &&
+    cur.logoUrl === b.logoUrl
+  ) {
+    return
+  }
+
+  branding.value = {
+    studioName: b.studioName,
+    accentColor: b.accentColor,
+    logoUrl: b.logoUrl
+  }
 }
 
-export { isHexColor, accentHasLowContrast } from "../lib/color";
+export { isHexColor, accentHasLowContrast } from '../lib/color'
 
 /**
  * Sets the runtime accent variables on <html>:
@@ -39,26 +59,32 @@ export { isHexColor, accentHasLowContrast } from "../lib/color";
  * scheme, that scheme's ring uses ink only (WCAG 1.4.11).
  */
 export function applyAccent(accent: string): void {
-  const value = isHexColor(accent) ? accent.toLowerCase() : DEFAULT_ACCENT;
-  const dark = darkAccentFor(value);
-  const root = document.documentElement.style;
-  root.setProperty("--k-accent", value);
-  root.setProperty("--k-on-accent", onAccentFor(value));
-  root.setProperty("--k-accent-dk", dark);
-  root.setProperty("--k-on-accent-dk", onAccentFor(dark));
-  root.setProperty("--k-focus-src", contrastOnPaper(value, "light") < 3 ? "var(--k-ink)" : "var(--k-accent)");
-  root.setProperty("--k-focus-src-dk", contrastOnPaper(dark, "dark") < 3 ? "var(--k-ink)" : "var(--k-accent-dk)");
+  const value = isHexColor(accent) ? accent.toLowerCase() : DEFAULT_ACCENT
+  const dark = darkAccentFor(value)
+  const root = document.documentElement.style
+  root.setProperty('--k-accent', value)
+  root.setProperty('--k-on-accent', onAccentFor(value))
+  root.setProperty('--k-accent-dk', dark)
+  root.setProperty('--k-on-accent-dk', onAccentFor(dark))
+  root.setProperty(
+    '--k-focus-src',
+    contrastOnPaper(value, 'light') < 3 ? 'var(--k-ink)' : 'var(--k-accent)'
+  )
+  root.setProperty(
+    '--k-focus-src-dk',
+    contrastOnPaper(dark, 'dark') < 3 ? 'var(--k-ink)' : 'var(--k-accent-dk)'
+  )
 }
 
-effect(() => applyAccent(branding.value.accentColor));
+effect(() => applyAccent(branding.value.accentColor))
 
 effect(() => {
-  const studio = branding.value.studioName.trim() || t("app.name");
-  const page = pageTitle.value;
-  void lang.value;
-  document.title = page ? `${page} · ${studio}` : studio;
-});
+  const studio = branding.value.studioName.trim() || t('app.name')
+  const page = pageTitle.value
+  void lang.value
+  document.title = page ? `${page} · ${studio}` : studio
+})
 
 effect(() => {
-  document.documentElement.lang = lang.value;
-});
+  document.documentElement.lang = lang.value
+})
