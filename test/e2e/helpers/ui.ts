@@ -10,9 +10,17 @@ import {
   type Locator,
   type Page
 } from '@playwright/test'
-import type { FileUploadStatus } from '../../../src/web/upload/types'
 import { parseSharePath } from '../../../src/shared/slug'
 import { cssString, FatalPollError, pollUntil } from './util'
+
+/** data-status of an upload row (src/web/upload FileUploadStatus). */
+type FileUploadStatus =
+  | 'queued'
+  | 'uploading'
+  | 'paused'
+  | 'done'
+  | 'skipped'
+  | 'error'
 
 /** Logs in through /admin/login and waits for the dashboard. */
 export async function loginViaUi(page: Page, password: string): Promise<void> {
@@ -114,7 +122,7 @@ export async function uploadRows(page: Page): Promise<UploadRowState[]> {
 }
 
 const FINAL_OK: readonly string[] = ['done', 'skipped']
-const FINAL_BAD: readonly string[] = ['error', 'cancelled']
+const FINAL_BAD: readonly string[] = ['error']
 
 /**
  * Waits until the progress panel shows `paths` (client paths) and every one of them is final

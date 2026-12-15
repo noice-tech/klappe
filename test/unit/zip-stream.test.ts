@@ -1,10 +1,10 @@
-import { env } from 'cloudflare:test'
+import { createExecutionContext, env } from 'cloudflare:test'
 import { Hono } from 'hono'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { ZipManifestDto } from '../../src/shared/api'
 import type { AppEnv } from '../../src/worker/env'
 import { ApiError, errorResponse } from '../../src/worker/lib/errors'
-import type { FolderRow, ShareContext } from '../../src/worker/types'
+import { getDb, type Folder, type ShareContext } from '../../src/worker/db'
 import {
   handleZipDownload,
   handleZipManifest,
@@ -325,19 +325,19 @@ describe('streamZipRange', () => {
 })
 
 describe('zip handlers (local D1 + R2)', () => {
-  const folder: FolderRow = {
+  const folder: Folder = {
     id: 'zipfolder00000000001',
     code: 'zipcode23456',
     name: 'Nordlicht: Project/X',
     slug: 'jade-project-x',
-    show_slug: 1,
-    expires_at: null,
-    quota_bytes: 1e12,
-    used_bytes: 0,
-    reserved_bytes: 0,
-    file_count: 0,
-    created_at: 1,
-    last_activity_at: 1
+    showSlug: true,
+    expiresAt: null,
+    quotaBytes: 1e12,
+    usedBytes: 0,
+    reservedBytes: 0,
+    fileCount: 0,
+    createdAt: 1,
+    lastActivityAt: 1
   }
 
   const share: ShareContext = { code: folder.code, folder, isOwner: false }
@@ -357,9 +357,13 @@ describe('zip handlers (local D1 + R2)', () => {
   const app = new Hono<AppEnv>()
   app.use('*', async (c, next) => {
     c.set('now', Date.now())
+    c.set('db', getDb(c.env.DB))
     await next()
+    c.header('cache-control', c.res.headers.get('cache-control') ?? 'no-store')
   })
-  app.get('/api/s/:code/zip', (c) => handleZipManifest(c, share))
+  app.get('/api/s/:code/zip', async (c) =>
+    c.json(await handleZipManifest(c, share))
+  )
   app.get('/api/s/:code/zip/:index', (c) =>
     handleZipDownload(c, share, Number(c.req.param('index')))
   )
@@ -370,7 +374,12 @@ describe('zip handlers (local D1 + R2)', () => {
   )
 
   const call = (path: string, init?: RequestInit) =>
-    app.request(`https://klappe.test${path}`, init, env)
+    app.request(
+      `https://klappe.test${path}`,
+      init,
+      env,
+      createExecutionContext()
+    )
 
   async function insertFile(
     path: string,
@@ -387,11 +396,10 @@ describe('zip handlers (local D1 + R2)', () => {
       contents.set(path, data)
     }
 
-    const h = '0'.repeat(64)
     await env.DB.prepare(
-      `INSERT INTO files (id, folder_id, path, path_fold, size, sha256, crc32, last_modified, part_size,
-        first_part_sha256, last_part_sha256, r2_key, uploaded_by_owner, renamed_from, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`
+      `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
+        uploaded_by_owner, renamed_from, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`
     )
       .bind(
         id,
@@ -399,12 +407,8 @@ describe('zip handlers (local D1 + R2)', () => {
         path,
         path.normalize('NFC').toLowerCase(),
         size,
-        h,
         data ? crc32(data) : 0,
         1_690_000_000_000 + ids.size * 1000,
-        16 * 1024 * 1024,
-        h,
-        h,
         key,
         createdAt
       )
@@ -415,13 +419,7 @@ describe('zip handlers (local D1 + R2)', () => {
     await env.DB.prepare(
       'INSERT INTO folders (id, code, name, slug, show_slug, expires_at, quota_bytes, created_at, last_activity_at) VALUES (?, ?, ?, ?, 1, NULL, ?, 1, 1)'
     )
-      .bind(
-        folder.id,
-        folder.code,
-        folder.name,
-        folder.slug,
-        folder.quota_bytes
-      )
+      .bind(folder.id, folder.code, folder.name, folder.slug, folder.quotaBytes)
       .run()
     let i = 0
 

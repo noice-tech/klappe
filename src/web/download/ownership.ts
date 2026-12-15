@@ -4,7 +4,7 @@
  * IndexedDB `klappe-download-cache`:
  *   - store `roots`: `{ id, handle }` — the root directory handles we have written into. A root is
  *     matched with `FileSystemHandle.isSameEntry()`, never by name.
- *   - store `files`: key `[rootId, relDiskPath]` → `{ fileId, sha256, size }`.
+ *   - store `files`: key `[rootId, relDiskPath]` → `{ fileId, crc32, size }`.
  *
  * A record is written BEFORE the first byte of a file is written and is the only proof that an
  * existing file on disk was written by Klappe. Without a matching record an existing file is never
@@ -22,7 +22,7 @@ const FILES = 'files'
 
 export interface OwnershipRecord {
   fileId: string
-  sha256: string
+  crc32: number
   size: number
 }
 
@@ -126,7 +126,7 @@ function isRecord(v: unknown): v is OwnershipRecord {
 
   return (
     typeof r.fileId === 'string' &&
-    typeof r.sha256 === 'string' &&
+    typeof r.crc32 === 'number' &&
     typeof r.size === 'number'
   )
 }
@@ -170,7 +170,7 @@ class IdbStore implements OwnershipStore {
       )
 
       return isRecord(v)
-        ? { fileId: v.fileId, sha256: v.sha256, size: v.size }
+        ? { fileId: v.fileId, crc32: v.crc32, size: v.size }
         : null
     } catch {
       return null
@@ -183,7 +183,7 @@ class IdbStore implements OwnershipStore {
     try {
       const tx = this.db.transaction(FILES, 'readwrite')
       tx.objectStore(FILES).put(
-        { fileId: record.fileId, sha256: record.sha256, size: record.size },
+        { fileId: record.fileId, crc32: record.crc32, size: record.size },
         [this.rootId, relDiskPath]
       )
       await txDone(tx)

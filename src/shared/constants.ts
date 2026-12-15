@@ -28,16 +28,7 @@ export const MAX_PART_BYTES = 90 * MiB
 export const MAX_FILE_BYTES = MAX_PART_BYTES * MAX_PARTS
 
 /**
- * Protocol version of the upload/part-size algorithm. Bump it whenever MIN_PART_BYTES,
- * MAX_PART_BYTES or partSizeFor() change. Existing sessions keep their stored part_size: after init
- * the engine MUST use `upload.partSize` (never a recomputed value) for every partRange/partLength,
- * and init carries the `partSize` the fingerprints were computed with.
- */
-export const UPLOAD_PROTOCOL_VERSION = 1
-
-/**
- * Part size for a NEW session of a file of `size` bytes. Deterministic; the client computes it
- * before init and the server checks it (a new session is only created with this value).
+ * Part size for a NEW session of a file of `size` bytes.
  *   partSize = clamp(ceilToMiB(size / MAX_PARTS), MIN_PART_BYTES, MAX_PART_BYTES)
  * Throws RangeError for size < 0 or size > MAX_FILE_BYTES.
  */
@@ -96,35 +87,13 @@ export function partLength(
   return end - start
 }
 
-/** SHA-256 of the empty input (fingerprint of a 0-byte file). */
-export const SHA256_EMPTY =
-  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-
 export const UPLOAD_DEFAULTS = {
-  /** Files that are being hashed/uploaded at the same time. */
+  /** Files uploading at the same time. */
   fileConcurrency: 2,
   /** Part PUT requests in flight across all files. */
   partConcurrency: 4,
-  /** Retry backoff: min(maxDelayMs, baseDelayMs * 2^attempt) * random(0.5..1). */
-  baseDelayMs: 1_000,
-  maxDelayMs: 60_000,
-  /** Attempts per part for retryable HTTP errors (network errors retry without limit while online). */
-  maxAttemptsPerPart: 8,
-  /** Wait before retrying PART_IN_PROGRESS. */
-  inProgressRetryMs: 5_000,
-  /** XMLHttpRequest.timeout for one part PUT. MUST stay well below PART_CLAIM_TTL_MS. */
-  partRequestTimeoutMs: 60 * 60 * 1000,
-  /**
-   * A part PUT whose upload progress (or response) has not moved for this long is aborted and retried
-   * as a network error: after sleep or a network switch connections can stay half-open without error.
-   */
-  partStallTimeoutMs: 90_000,
-  /** Timeout of one JSON request (init/status/complete), including reading the body. */
-  jsonRequestTimeoutMs: 120_000,
-  /** Status refreshes after part network errors: at most one per file per this interval (D1 reads). */
-  statusRefreshMinIntervalMs: 15_000,
-  /** A gap this long between 1 s engine ticks means the machine slept: reset in-flight requests. */
-  sleepGapMs: 180_000
+  /** Automatic retries of a failed request (network, 5xx, 429) before the file shows an error. */
+  retries: 8
 } as const
 
 export const DOWNLOAD_DEFAULTS = {
@@ -151,17 +120,10 @@ export const SESSION_COOKIE = 'klappe_owner'
 export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
- * A 'pending' part claim older than this may be taken over by ANOTHER client (the same client,
- * identified by X-Upload-Client, may take over its own claim at once). Far above any plausible
- * part duration (90 MiB at 1 Mbit/s ≈ 13 min; 4 parallel parts ≈ 50 min).
+ * The cron only processes r2_deletions / folder_purges rows older than this, so a part that was
+ * still streaming when its session or folder was deleted lands before the delete.
  */
-export const PART_CLAIM_TTL_MS = 2 * 60 * 60 * 1000
-
-/**
- * The cron only processes r2_deletions / folder_purges rows older than this, so a write that was
- * already streaming when its session/folder was deleted lands before the delete.
- */
-export const R2_DELETION_GRACE_MS = PART_CLAIM_TTL_MS
+export const R2_DELETION_GRACE_MS = 2 * 60 * 60 * 1000
 
 export const MAX_LOGO_BYTES = 512 * KiB
 
@@ -171,20 +133,6 @@ export const LOGO_CONTENT_TYPES = [
   'image/jpeg',
   'image/webp'
 ] as const
-
-export const RATE_LIMITS = {
-  /** Owner login ATTEMPTS per client key (counted before the password check, atomically). */
-  loginPerIp: { limit: 10, windowMs: 15 * 60 * 1000 },
-  /**
-   * Failed owner logins instance-wide. Never a hard block: while it is exceeded, every client key
-   * is limited by loginStrictPerIp instead of loginPerIp.
-   */
-  loginGlobal: { limit: 200, windowMs: 60 * 60 * 1000 },
-  /** Per-client-key limit that applies while loginGlobal is exceeded. */
-  loginStrictPerIp: { limit: 3, windowMs: 15 * 60 * 1000 },
-  /** Unknown/expired link codes per client key. */
-  linkPerIp: { limit: 30, windowMs: 10 * 60 * 1000 }
-} as const
 
 /**
  * folders.last_activity_at is bumped at most this often (`… WHERE last_activity_at < now − this`),

@@ -6,7 +6,8 @@
  */
 import type { ComponentChildren, JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
-import type { SettingsDto, SettingsUpdateRequest } from '../../shared/api'
+import type { SettingsDto } from '../../shared/api'
+import type { SettingsUpdateRequest } from '../../shared/schemas'
 import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
 import { t } from '../i18n'
 import { api } from '../lib/api-client'

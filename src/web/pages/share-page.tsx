@@ -29,8 +29,7 @@ import { navigate, pathname, setLeaveGuard } from '../state/router'
 import { handleOwnerError, session } from '../state/session'
 import { createShareStore } from '../state/share'
 import { showToast } from '../state/toast'
-import { createUploadStore } from '../state/uploads'
-import type { FileUploadState } from '../upload'
+import { createUploadStore, type FileUploadState } from '../upload'
 import { ExpiredPage } from './status-pages'
 
 const VISIBLE_REFRESH_MIN_MS = 15_000
@@ -63,8 +62,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
           store.insertFile(file)
           store.scheduleRefresh()
         },
-        onLinkInvalid: () => store.markLinkInvalid(),
-        getIncompleteUploads: () => store.view.value?.incompleteUploads ?? null
+        onLinkInvalid: () => store.markLinkInvalid()
       }),
     [code, store]
   )
@@ -182,9 +180,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       return []
     }
 
-    const busy = snapshot.files.filter(
-      (f) => f.status !== 'error' && f.status !== 'cancelled'
-    )
+    const busy = snapshot.files.filter((f) => f.status !== 'error')
 
     if (busy.length === 0) {
       return view.incompleteUploads
@@ -344,7 +340,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             folderInput={folderInput}
             presentation={presentation}
             studio={studio}
-            disabled={uploads.failed.value}
             owner={isOwner}
           />
           <AttentionBanner
@@ -352,7 +347,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             onCancel={cancelIncomplete}
             onChooseFiles={() => filesInput.current?.click()}
             onChooseFolder={() => folderInput.current?.click()}
-            disabled={uploads.failed.value}
           />
           <ProgressPanel
             snapshot={snapshot}

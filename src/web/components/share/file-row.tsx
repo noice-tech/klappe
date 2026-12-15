@@ -89,21 +89,6 @@ function Details({
             </dd>
           </>
         )}
-        <dt class="font-medium text-ink">SHA-256</dt>
-        <dd class="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
-          <span class={`${monoData} min-w-0 text-muted`} data-field="sha256">
-            {file.sha256}
-          </span>
-          <CopyButton
-            text={() => file.sha256}
-            variant="ghost"
-            size="sm"
-            icon="document-duplicate"
-            label={t('common.copy')}
-            ariaLabel={t('files.copyChecksum')}
-            class="shrink-0 sm:-my-0.5"
-          />
-        </dd>
         <dt class="font-medium text-ink">CRC-32</dt>
         <dd class="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
           <span class={`${monoData} text-muted`} data-field="crc32">

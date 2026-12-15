@@ -7,7 +7,8 @@
  */
 import type { ComponentChildren, JSX } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
-import type { ExpiryInput, ShareViewDto } from '../../../shared/api'
+import type { ShareViewDto } from '../../../shared/api'
+import type { ExpiryInput } from '../../../shared/schemas'
 import { t, tn } from '../../i18n'
 import { api } from '../../lib/api-client'
 import { errorCodeOf, errorText } from '../../lib/errors'

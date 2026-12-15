@@ -1,0 +1,117 @@
+/**
+ * Request schemas shared by the Worker (validation) and the web app (request types). A failed check
+ * answers 400 BAD_REQUEST with details.field, or the code an issue names in `params.code`.
+ */
+import { z } from 'zod'
+import { MAX_FILE_BYTES } from './constants'
+import { validatePath } from './paths'
+
+export const MAX_EXPIRY_DAYS = 3650
+
+const bytes = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+const folderName = z.string().trim().min(1).max(200)
+const expiryDays = z.number().int().min(1).max(MAX_EXPIRY_DAYS)
+
+export const expirySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('days'), days: expiryDays }),
+  /** Absolute ms timestamp (the UI sends the end of the chosen local day). */
+  z.object({ kind: z.literal('date'), at: z.number().int().nonnegative() }),
+  z.object({ kind: z.literal('never') })
+])
+
+export const loginSchema = z.object({ password: z.string().min(1).max(1024) })
+
+export const createFolderSchema = z.object({
+  name: folderName,
+  /** Omitted → settings.defaultExpiryDays. */
+  expiry: expirySchema.optional(),
+  showSlug: z.boolean().default(true),
+  /** Omitted → settings.defaultQuotaBytes. */
+  quotaBytes: bytes.optional()
+})
+
+export const updateFolderSchema = z.object({
+  name: folderName.optional(),
+  showSlug: z.boolean().optional(),
+  expiry: expirySchema.optional(),
+  quotaBytes: bytes.optional()
+})
+
+function isTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz })
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const settingsUpdateSchema = z.object({
+  studioName: z.string().trim().max(100).optional(),
+  accentColor: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .transform((s) => s.toLowerCase())
+    .optional(),
+  /** null = never */
+  defaultExpiryDays: expiryDays.nullable().optional(),
+  defaultQuotaBytes: bytes.optional(),
+  instanceCapBytes: bytes.optional(),
+  /** IANA zone for DOS timestamps inside ZIP downloads. */
+  zipTimezone: z.string().min(1).max(64).refine(isTimeZone).optional()
+})
+
+export const initUploadSchema = z.object({
+  /** Canonical relative path (paths.ts canonicalizeClientPath). */
+  clientPath: z.string().superRefine((p, ctx) => {
+    const reason = validatePath(p)
+
+    if (reason) {
+      ctx.addIssue({ code: 'custom', params: { code: 'INVALID_PATH', reason } })
+    }
+  }),
+  size: z
+    .number()
+    .int()
+    .nonnegative()
+    .refine((n) => n <= MAX_FILE_BYTES, {
+      params: { code: 'FILE_TOO_LARGE', maxFileBytes: MAX_FILE_BYTES }
+    }),
+  /** File.lastModified (ms). */
+  lastModified: z.number().int()
+})
+
+const crc32 = z.number().int().min(0).max(0xffffffff)
+
+export const completeUploadSchema = z.object({ crc32 })
+
+const decimalCrc32 = z
+  .string()
+  .regex(/^\d{1,10}$/)
+  .transform(Number)
+  .pipe(crc32)
+
+/** Part PUT headers: MD5 of the part (R2's part ETag must equal it) and its CRC-32. */
+export const partHeadersSchema = z.object({
+  'x-part-md5': z
+    .string()
+    .regex(/^[0-9a-f]{32}$/i)
+    .transform((s) => s.toLowerCase()),
+  'x-part-crc32': decimalCrc32,
+  'content-length': z.string().regex(/^\d+$/).transform(Number)
+})
+
+export const zipQuerySchema = z.object({
+  prefix: z.string().max(4096).default('')
+})
+
+export type ExpiryInput = z.input<typeof expirySchema>
+
+export type CreateFolderRequest = z.input<typeof createFolderSchema>
+
+export type UpdateFolderRequest = z.input<typeof updateFolderSchema>
+
+export type SettingsUpdateRequest = z.input<typeof settingsUpdateSchema>
+
+export type InitUploadRequest = z.input<typeof initUploadSchema>

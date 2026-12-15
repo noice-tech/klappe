@@ -12,13 +12,11 @@
  *                         file costs ~4 rows), then its row is deleted.
  *   2. stale uploads    → DELETE uploads idle > UPLOAD_IDLE_TTL_MS (trigger queues the abort), bounded
  *                         by the number of part rows that cascade.
- *   3. stale claims     → DELETE pending part claims of uploads idle > PART_CLAIM_TTL_MS
- *   4. multipart aborts → (after the grace period) one by one; first among the R2 steps because an
+ *   3. multipart aborts → (after the grace period) one by one; first among the R2 steps because an
  *                         open multipart upload is billed storage
- *   5. folder purges    → list + delete the prefix f/<folderId>/ (after the grace period, and only once
+ *   4. folder purges    → list + delete the prefix f/<folderId>/ (after the grace period, and only once
  *                         the folder row is gone)
- *   6. object deletes   → queued single objects in batches (after the grace period)
- *   7. rate-limit rows  → DELETE windows older than 24 h
+ *   5. object deletes   → queued single objects in batches (after the grace period)
  *
  * Besides call counts, a run caps the R2 objects it lists/deletes (maxR2ObjectsPerRun) and the keys per
  * call: turning thousands of listed objects into JS values costs CPU, and the cron gets 10 ms on Free.
@@ -26,13 +24,12 @@
  * The caller (`scheduled()` in src/worker/index.ts) logs the returned report as one JSON line.
  */
 import {
-  PART_CLAIM_TTL_MS,
   R2_DELETION_GRACE_MS,
   UPLOAD_IDLE_TTL_MS
 } from '../../shared/constants'
 import type { Env } from '../env'
-import { isD1DailyLimitError, r2ErrorCode } from '../lib/errors'
-import { r2Keys } from '../types'
+import { errorMessage, isD1DailyLimitError, r2ErrorCode } from '../lib/errors'
+import { r2Keys } from '../db'
 
 export interface CleanupBudget {
   /** Max D1 queries/batches this run (Free plan: keep far below 50). */
@@ -69,8 +66,6 @@ export interface CleanupLimits {
   r2KeysPerCall: number
   /** Multipart aborts selected per D1 round trip. */
   abortsPerBatch: number
-  /** Rate-limit rows deleted per statement. */
-  rateLimitRowsPerStatement: number
 }
 
 export const DEFAULT_CLEANUP_BUDGET: CleanupBudget = {
@@ -86,15 +81,11 @@ export const DEFAULT_CLEANUP_LIMITS: CleanupLimits = {
   maxR2ObjectsPerRun: 2000,
   folderPurgesPerRun: 10,
   r2KeysPerCall: 250,
-  abortsPerBatch: 20,
-  rateLimitRowsPerStatement: 5000
+  abortsPerBatch: 20
 }
 
 /** Queue rows that failed this often are no longer retried (r2_deletions) and are logged. */
 export const CLEANUP_MAX_ATTEMPTS = 10
-
-/** Rate-limit windows older than this are deleted. */
-export const RATE_LIMIT_ROW_TTL_MS = 24 * 60 * 60 * 1000
 
 /** D1 allows 100 bound parameters per statement; chunk id lists well below that. */
 const D1_IN_CHUNK = 90
@@ -107,11 +98,9 @@ export interface CleanupReport {
   /** File rows of expired folders that are being emptied in chunks (not counted in a folder delete). */
   expiredFolderFilesDeleted: number
   staleUploadsAborted: number
-  staleClaimsReleased: number
   r2ObjectsDeleted: number
   r2MultipartAborted: number
   r2Failures: number
-  rateLimitRowsPurged: number
   /** True when the run stopped because a budget was exhausted (more work remains). */
   budgetExhausted: boolean
 }
@@ -197,11 +186,9 @@ function emptyReport(): CleanupReport {
     expiredFoldersDeleted: 0,
     expiredFolderFilesDeleted: 0,
     staleUploadsAborted: 0,
-    staleClaimsReleased: 0,
     r2ObjectsDeleted: 0,
     r2MultipartAborted: 0,
     r2Failures: 0,
-    rateLimitRowsPurged: 0,
     budgetExhausted: false
   }
 }
@@ -218,10 +205,6 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 
 function placeholders(n: number): string {
   return new Array<string>(n).fill('?').join(',')
-}
-
-function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
 }
 
 function logJson(
@@ -271,11 +254,9 @@ export async function runCleanup(
   const steps: ReadonlyArray<[string, (c: StepContext) => Promise<void>]> = [
     ['expiredFolders', deleteExpiredFolders],
     ['staleUploads', deleteStaleUploads],
-    ['staleClaims', releaseStaleClaims],
     ['multipartAborts', processMultipartAborts],
     ['folderPurges', processFolderPurges],
-    ['objectDeletes', processObjectQueue],
-    ['rateLimits', purgeRateLimits]
+    ['objectDeletes', processObjectQueue]
   ]
 
   try {
@@ -478,26 +459,6 @@ async function deleteStaleUploads({
   if (ids.length < rows.length || rows.length >= n) {
     meter.exhausted = true
   }
-}
-
-async function releaseStaleClaims({
-  env,
-  now,
-  meter,
-  report
-}: StepContext): Promise<void> {
-  meter.d1()
-  const cutoff = now - PART_CLAIM_TTL_MS
-
-  const res = await env.DB.prepare(
-    `DELETE FROM upload_parts
-     WHERE state = 'pending' AND claimed_at < ?
-       AND upload_id IN (SELECT id FROM uploads WHERE updated_at < ?)`
-  )
-    .bind(cutoff, cutoff)
-    .run()
-
-  report.staleClaimsReleased += res.meta.changes ?? 0
 }
 
 async function processFolderPurges({
@@ -788,39 +749,6 @@ async function processMultipartAborts({
     }
 
     if (stoppedEarly || rows.length < take) {
-      return
-    }
-  }
-}
-
-async function purgeRateLimits({
-  env,
-  now,
-  meter,
-  limits,
-  report
-}: StepContext): Promise<void> {
-  const n = limits.rateLimitRowsPerStatement
-
-  if (n <= 0) {
-    return
-  }
-
-  const cutoff = now - RATE_LIMIT_ROW_TTL_MS
-
-  for (;;) {
-    meter.d1()
-
-    const res = await env.DB.prepare(
-      `DELETE FROM rate_limits WHERE key IN (SELECT key FROM rate_limits WHERE window_start < ? LIMIT ?)`
-    )
-      .bind(cutoff, n)
-      .run()
-
-    const changes = res.meta.changes ?? 0
-    report.rateLimitRowsPurged += changes
-
-    if (changes < n) {
       return
     }
   }

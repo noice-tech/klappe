@@ -5,13 +5,11 @@ export const de: Record<MessageKey, string> = {
   'error.BAD_REQUEST':
     'Bei dieser Anfrage stimmt etwas nicht. Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.',
   'error.NOT_FOUND': 'Nicht gefunden.',
-  'error.METHOD_NOT_ALLOWED': 'Diese Aktion ist nicht erlaubt.',
   'error.FORBIDDEN_ORIGIN':
     'Diese Anfrage kam von einer anderen Website und wurde blockiert.',
   'error.PAYLOAD_TOO_LARGE': 'Das ist zu groß zum Senden.',
   'error.RATE_LIMITED':
     'Zu viele Versuche. Bitte warten Sie ein paar Minuten und versuchen Sie es dann erneut.',
-  'error.NOT_IMPLEMENTED': 'Diese Funktion ist noch nicht verfügbar.',
   'error.INTERNAL':
     'Auf dem Server ist etwas schiefgegangen. Bitte versuchen Sie es erneut.',
   'error.STORAGE_ERROR':
@@ -37,16 +35,8 @@ export const de: Record<MessageKey, string> = {
     'Dieser unfertige Upload war zu alt und muss neu starten.',
   'error.PART_OUT_OF_RANGE': 'Upload-Fehler (Teilnummer). Neuer Versuch …',
   'error.PART_SIZE_MISMATCH': 'Upload-Fehler (Teilgröße). Neuer Versuch …',
-  'error.PART_HASH_MISSING': 'Upload-Fehler (Prüfsumme fehlt). Neuer Versuch …',
   'error.PART_HASH_MISMATCH': 'Daten kamen beschädigt an. Neuer Versuch …',
-  'error.PART_IN_PROGRESS':
-    'Dieser Teil wird gerade in einem anderen Fenster hochgeladen. Bitte warten …',
-  'error.PART_CONFLICT':
-    'Diese Datei unterscheidet sich vom unfertigen Upload auf dem Server. Verwerfen Sie diesen Upload und versuchen Sie es erneut.',
-  'error.FINGERPRINT_MISMATCH':
-    'Das ist nicht dieselbe Datei wie beim unfertigen Upload.',
   'error.PARTS_MISSING': 'Einige Teile fehlen noch. Neuer Versuch …',
-  'error.HASH_REQUIRED': 'Prüfsumme fehlt. Neuer Versuch …',
   'error.FILE_NOT_FOUND': 'Diese Datei ist nicht mehr verfügbar.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'Dieser Download hat sich geändert. Bitte laden Sie die Seite neu.',

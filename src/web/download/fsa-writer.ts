@@ -387,7 +387,7 @@ async function resolveTarget(
 
     const rec = await ctx.store.get(relDiskPath)
 
-    if (rec && rec.fileId === job.file.id && rec.sha256 === job.file.sha256) {
+    if (rec && rec.fileId === job.file.id && rec.crc32 === job.file.crc32) {
       return { kind: 'owned', handle, relDiskPath, existing }
     }
 
@@ -464,7 +464,7 @@ export async function downloadFile(
   if (target.kind === 'new') {
     await ctx.store.put(target.relDiskPath, {
       fileId: file.id,
-      sha256: file.sha256,
+      crc32: file.crc32,
       size
     })
 
@@ -518,7 +518,7 @@ export async function downloadFile(
   let httpAttempts = 0
   let netAttempts = 0
   const url = file.downloadUrl
-  const etag = `"${file.sha256}"`
+  const etag = `"${file.id}"`
 
   const commit = async () => {
     if (!w) {
@@ -619,7 +619,8 @@ export async function downloadFile(
 
         if (
           err.code === 'DAILY_LIMIT' ||
-          (err.retryable && httpAttempts < MAX_HTTP_ATTEMPTS)
+          ((err.status === 429 || (err.status >= 500 && err.status !== 507)) &&
+            httpAttempts < MAX_HTTP_ATTEMPTS)
         ) {
           if (err.code !== 'DAILY_LIMIT') {
             httpAttempts++

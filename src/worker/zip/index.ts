@@ -8,10 +8,7 @@
  */
 import type { Context } from 'hono'
 import type { ZipArchiveDto, ZipManifestDto } from '../../shared/api'
-import {
-  ACTIVITY_DEBOUNCE_MS,
-  ZIP_MAX_FILES_PER_ARCHIVE
-} from '../../shared/constants'
+import { ZIP_MAX_FILES_PER_ARCHIVE } from '../../shared/constants'
 import {
   assignDiskPaths,
   baseName,
@@ -20,7 +17,7 @@ import {
   validatePath
 } from '../../shared/paths'
 import type { AppEnv } from '../env'
-import type { ShareContext } from '../types'
+import { activityBump, type ShareContext } from '../db'
 import { ApiError } from '../lib/errors'
 import {
   contentDisposition,
@@ -174,8 +171,8 @@ function cacheSelection(key: string, entry: CachedSelection): void {
   }
 }
 
-async function loadSelection(
-  c: Context<AppEnv>,
+async function loadSelection<E extends AppEnv>(
+  c: Context<E>,
   share: ShareContext
 ): Promise<Selection> {
   const prefix = parsePrefix(c.req.query('prefix'))
@@ -286,11 +283,11 @@ function archiveUrl(
   return `/api/s/${encodeURIComponent(code)}/zip/${index}?prefix=${encodeURIComponent(prefix)}&v=${version}`
 }
 
-/** GET /api/s/:code/zip?prefix= → ZipManifestDto (JSON). Touches no R2. */
-export async function handleZipManifest(
-  c: Context<AppEnv>,
+/** GET /api/s/:code/zip?prefix= → ZipManifestDto. Touches no R2. */
+export async function handleZipManifest<E extends AppEnv>(
+  c: Context<E>,
   share: ShareContext
-): Promise<Response> {
+): Promise<ZipManifestDto> {
   const sel = await loadSelection(c, share)
   const archives: ZipArchiveDto[] = []
 
@@ -306,54 +303,17 @@ export async function handleZipManifest(
     })
   }
 
-  const body: ZipManifestDto = {
+  return {
     prefix: sel.prefix,
     fileCount: sel.files.length,
     totalFileBytes: sel.totalFileBytes,
     archives
   }
-
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store'
-    }
-  })
-}
-
-function bumpActivity(c: Context<AppEnv>, share: ShareContext): void {
-  const now = c.get('now') ?? Date.now()
-
-  const task = c.env.DB.prepare(
-    'UPDATE folders SET last_activity_at = ? WHERE id = ? AND last_activity_at < ?'
-  )
-    .bind(now, share.folder.id, now - ACTIVITY_DEBOUNCE_MS)
-    .run()
-    .then(
-      () => undefined,
-      (e: unknown) => console.warn('zip activity bump failed', e)
-    )
-
-  waitUntil(c, task)
-}
-
-function waitUntil(c: Context<AppEnv>, p: Promise<unknown>): void {
-  let ctx: ExecutionContext | undefined
-
-  try {
-    ctx = c.executionCtx as ExecutionContext
-  } catch {
-    // EXTERNAL: Hono throws on c.executionCtx without an ExecutionContext (e.g. app.request in tests).
-    ctx = undefined
-  }
-
-  ctx?.waitUntil(p)
 }
 
 /** GET|HEAD /api/s/:code/zip/:index?prefix=&v= → archive bytes (200/206/416). */
-export async function handleZipDownload(
-  c: Context<AppEnv>,
+export async function handleZipDownload<E extends AppEnv>(
+  c: Context<E>,
   share: ShareContext,
   index: number
 ): Promise<Response> {
@@ -418,10 +378,13 @@ export async function handleZipDownload(
     return new Response(null, { status, headers })
   }
 
-  bumpActivity(c, share)
+  c.executionCtx.waitUntil(
+    activityBump(c.var.db, share.folder.id, c.var.now).catch((e: unknown) =>
+      console.warn('zip activity bump failed', e)
+    )
+  )
   const { readable, done } = streamZipRange(layout, c.env.FILES, start, end)
-  waitUntil(
-    c,
+  c.executionCtx.waitUntil(
     done.catch((e: unknown) =>
       console.warn('zip stream aborted', e instanceof Error ? e.message : e)
     )

@@ -111,6 +111,9 @@ Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
   Workers & Pages → Plans).
 - Einzelne Dateien dürfen bis etwa **879 GB** groß sein, soweit Ordner- und Gesamtlimit es
   erlauben.
+- **Anmeldeversuche** sind auf etwa 10 falsche Passwörter pro Minute und Netzwerk begrenzt.
+  Cloudflare zählt das pro Standort, daher kann es in der Praxis ein paar Versuche mehr dauern, bis
+  gesperrt wird.
 
 ## 7. Große Downloads
 
@@ -123,6 +126,15 @@ Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
   abschalten unter **Safari → Einstellungen → Allgemein → „Sichere“ Dateien nach dem Laden
   öffnen**.
 - Einzelne Dateien lassen sich in der Download-Liste des Browsers immer fortsetzen.
+- **Viele kleine Dateien im Free-Plan:** Ein ZIP kostet etwa 0,6 ms Rechenzeit pro Datei, daher
+  kann ein ZIP aus mehreren hundert kleinen Dateien im Free-Plan abbrechen. Setze es in der
+  Download-Liste fort oder lade die Unterordner einzeln. Chrome, Edge und Workers Paid sind nicht
+  betroffen.
+
+Noch nicht getestet: ein echtes Free-Plan-Konto (getestet wurde ein Paid-Konto, begrenzt auf die
+Rechenzeit des Free-Plans), eine 50-GB-Übertragung über Cloudflare, echtes Safari und Edge, das
+Hineinziehen eines echten Ordners aus Finder oder Explorer, das Fortsetzen in der Download-Liste des
+Browsers und ZIPs über 4 GiB in Windows Explorer, 7-Zip oder dem macOS-Archivierungsprogramm.
 
 ## 8. Wenn etwas schiefgeht
 

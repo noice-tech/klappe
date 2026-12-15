@@ -100,6 +100,8 @@ cost money; downloads are always free.
   day's allowance; letting it expire spreads the work. If you regularly need more, switch to
   **Workers Paid** ($5 per month, Workers & Pages → Plans).
 - Single files can be up to about **879 GB**, as far as the folder and total limits allow.
+- **Login attempts** are limited to about 10 wrong passwords a minute per network. Cloudflare counts
+  this per location, so in practice it can take a few more tries before it blocks.
 
 ## 7. Big downloads
 
@@ -110,6 +112,14 @@ cost money; downloads are always free.
   itself, which needs twice the disk space for a while; turn that off under **Safari → Settings →
   General → "Open 'safe' files after downloading"**.
 - Single files can always be resumed in the browser's download list.
+- **Many small files on the free plan:** building a ZIP costs about 0.6 ms of CPU per file, so a
+  ZIP of several hundred small files can be cut off on the free plan. Resume it in the download list
+  or download the subfolders one by one. Chrome, Edge and Workers Paid are not affected.
+
+Not tested yet: a real free-plan account (tests used a paid account limited to the free plan's CPU),
+a 50 GB transfer through Cloudflare, branded Safari and Edge, dragging a real folder from Finder or
+Explorer, resuming in the browser's download list, and ZIPs over 4 GiB in Windows Explorer, 7-Zip
+or macOS Archive Utility.
 
 ## 8. If something goes wrong
 

@@ -9,13 +9,11 @@ const errors = {
   'error.BAD_REQUEST':
     'Something about this request was not right. Please reload the page and try again.',
   'error.NOT_FOUND': 'Not found.',
-  'error.METHOD_NOT_ALLOWED': 'This action is not allowed.',
   'error.FORBIDDEN_ORIGIN':
     'This request came from another site and was blocked.',
   'error.PAYLOAD_TOO_LARGE': 'That is too large to send.',
   'error.RATE_LIMITED':
     'Too many attempts. Please wait a few minutes and try again.',
-  'error.NOT_IMPLEMENTED': 'This feature is not available yet.',
   'error.INTERNAL': 'Something went wrong on the server. Please try again.',
   'error.STORAGE_ERROR': 'The storage service did not respond. Retrying…',
   'error.DAILY_LIMIT':
@@ -38,16 +36,8 @@ const errors = {
     'This unfinished upload was too old and has to start again.',
   'error.PART_OUT_OF_RANGE': 'Upload error (part number). Retrying…',
   'error.PART_SIZE_MISMATCH': 'Upload error (part size). Retrying…',
-  'error.PART_HASH_MISSING': 'Upload error (checksum missing). Retrying…',
   'error.PART_HASH_MISMATCH': 'Data arrived damaged. Retrying…',
-  'error.PART_IN_PROGRESS':
-    'This part is being uploaded from another window. Waiting…',
-  'error.PART_CONFLICT':
-    'This file differs from the unfinished upload on the server. Discard that upload and try again.',
-  'error.FINGERPRINT_MISMATCH':
-    'This is not the same file as the unfinished upload.',
   'error.PARTS_MISSING': 'Some parts are still missing. Retrying…',
-  'error.HASH_REQUIRED': 'Checksum missing. Retrying…',
   'error.FILE_NOT_FOUND': 'This file is no longer available.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'This download changed. Please reload the page.',

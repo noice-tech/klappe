@@ -1,52 +1,297 @@
 /**
- * Upload engine entry. The UI imports the upload module only through this file.
+ * The upload queue of one share page: an Uppy instance with the Klappe uploader, mirrored into a
+ * signal at most every 200 ms (a 2,000-file camera card must not re-render on every progress event).
  */
+import { signal } from '@preact/signals'
+import Uppy from '@uppy/core'
+import { getDroppedFiles } from '@uppy/core/utils'
+import type { AnyErrorCode, FileDto } from '../../shared/api'
+import {
+  baseName,
+  canonicalizeClientPath,
+  isIgnoredFileName
+} from '../../shared/paths'
 import { api } from '../lib/api-client'
-import { createIndexedDbCache } from './cache'
-import { createEngine } from './engine'
-import { createHashClient } from './hash-client'
-import type { Connectivity } from './ports'
-import type { UploadEngine, UploadEngineOptions } from './types'
-import { putPartXhr } from './xhr'
-
-export type * from './types'
-
-export { collectFromDataTransfer, collectFromFileList } from './collect'
+import {
+  errorCode,
+  KlappeUploader,
+  type KlappeFile,
+  type UploadBody,
+  type UploadMeta
+} from './uploader'
 
 export { isUserRetryable, nextStepFor, type NextStep } from './retryable'
 
-function browserConnectivity(): Connectivity {
-  return {
-    isOnline: () =>
-      typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-    subscribe(listener) {
-      if (typeof window === 'undefined') {
-        return () => undefined
-      }
-
-      const on = () => listener(true)
-      const off = () => listener(false)
-      window.addEventListener('online', on)
-      window.addEventListener('offline', off)
-
-      return () => {
-        window.removeEventListener('online', on)
-        window.removeEventListener('offline', off)
-      }
-    }
-  }
+/** One file chosen by the user, with its canonical relative path (src/shared/paths.ts). */
+export interface UploadSource {
+  file: File
+  clientPath: string
 }
 
-/**
- * One engine per SharePage mount. It creates its hash Worker lazily (first file) and terminates it
- * on dispose(). Unfinished sessions are left on the server on dispose so they can be resumed.
- */
-export function createUploadEngine(opts: UploadEngineOptions): UploadEngine {
-  return createEngine(opts, {
-    api,
-    putPart: putPartXhr,
-    hasher: createHashClient(),
-    cache: createIndexedDbCache(),
-    connectivity: browserConnectivity()
+export type FileUploadStatus =
+  | 'queued'
+  | 'uploading'
+  | 'paused'
+  | 'done'
+  | 'skipped'
+  | 'error'
+
+export interface FileUploadState {
+  /** Uppy file id. */
+  key: string
+  clientPath: string
+  /** Server-assigned target path; differs from clientPath when renamed. */
+  targetPath: string | null
+  renamed: boolean
+  size: number
+  sentBytes: number
+  status: FileUploadStatus
+  error: AnyErrorCode | null
+  uploadId: string | null
+}
+
+export interface UploadSnapshot {
+  files: readonly FileUploadState[]
+  totalBytes: number
+  sentBytes: number
+  /** Smoothed over ~10 s. */
+  bytesPerSecond: number
+  etaSeconds: number | null
+  /** Any file not done, skipped or failed. */
+  active: boolean
+  paused: boolean
+  online: boolean
+}
+
+const MIRROR_INTERVAL_MS = 200
+const SPEED_WINDOW_MS = 10_000
+
+export const EMPTY_SNAPSHOT: UploadSnapshot = {
+  files: [],
+  totalBytes: 0,
+  sentBytes: 0,
+  bytesPerSecond: 0,
+  etaSeconds: null,
+  active: false,
+  paused: false,
+  online: true
+}
+
+function toSources(
+  files: Iterable<File & { relativePath?: string | null }>
+): UploadSource[] {
+  const out = new Map<string, UploadSource>()
+
+  for (const file of files) {
+    const clientPath = canonicalizeClientPath(
+      file.relativePath || file.webkitRelativePath || file.name
+    )
+
+    if (
+      clientPath &&
+      !isIgnoredFileName(baseName(clientPath)) &&
+      !out.has(clientPath)
+    ) {
+      out.set(clientPath, { file, clientPath })
+    }
+  }
+
+  return [...out.values()]
+}
+
+/** Files of a drop, folders walked. MUST be called inside the `drop` handler (the data is gone after it). */
+export async function collectFromDataTransfer(
+  dt: DataTransfer
+): Promise<UploadSource[]> {
+  return toSources(await getDroppedFiles(dt))
+}
+
+/** Files of an <input type=file> (with or without webkitdirectory). */
+export const collectFromFileList = (files: FileList) =>
+  toSources(Array.from(files))
+
+export type UploadStore = ReturnType<typeof createUploadStore>
+
+export function createUploadStore(
+  code: string,
+  handlers: { onFileReady: (file: FileDto) => void; onLinkInvalid: () => void }
+) {
+  const uppy = new Uppy<UploadMeta, UploadBody>({ autoProceed: true }).use(
+    KlappeUploader,
+    {
+      code
+    }
+  )
+
+  const snapshot = signal<UploadSnapshot>(EMPTY_SNAPSHOT)
+  let paused = false
+  let speed = 0
+  let last = { at: Date.now(), sent: 0 }
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  uppy.on('upload-success', (_file, res) => {
+    if (res.body) {
+      handlers.onFileReady(res.body.file)
+    }
   })
+
+  /** Uppy keeps only the message of a file's error; the code is kept here. */
+  const errors = new Map<string, AnyErrorCode>()
+
+  uppy.on('upload-error', (file, e) => {
+    if (file) {
+      errors.set(file.id, errorCode(e))
+    }
+
+    if (errorCode(e) === 'LINK_INVALID') {
+      handlers.onLinkInvalid()
+    }
+  })
+
+  const state = (f: KlappeFile): FileUploadState => {
+    const { progress } = f
+    const error = f.error ? (errors.get(f.id) ?? 'UNKNOWN') : null
+
+    const status: FileUploadStatus = progress.uploadComplete
+      ? f.response?.body?.skipped
+        ? 'skipped'
+        : 'done'
+      : f.error
+        ? 'error'
+        : paused
+          ? 'paused'
+          : progress.uploadStarted
+            ? 'uploading'
+            : 'queued'
+
+    return {
+      key: f.id,
+      clientPath: f.meta.clientPath,
+      targetPath: f.meta.targetPath ?? null,
+      renamed: f.meta.renamed ?? false,
+      size: f.size ?? 0,
+      sentBytes: progress.uploadComplete
+        ? (f.size ?? 0)
+        : progress.bytesUploaded || 0,
+      status,
+      error,
+      uploadId: f.meta.uploadId ?? null
+    }
+  }
+
+  const mirror = () => {
+    timer = null
+    const files = uppy.getFiles().map(state)
+    const totalBytes = files.reduce((a, f) => a + f.size, 0)
+    const sentBytes = files.reduce((a, f) => a + f.sentBytes, 0)
+
+    const active = files.some(
+      (f) =>
+        f.status === 'queued' ||
+        f.status === 'uploading' ||
+        f.status === 'paused'
+    )
+
+    const now = Date.now()
+    const dt = now - last.at
+
+    if (dt > 0 && !paused) {
+      const rate = (Math.max(0, sentBytes - last.sent) * 1000) / dt
+      const w = Math.min(1, dt / SPEED_WINDOW_MS)
+      speed = speed === 0 ? rate : speed * (1 - w) + rate * w
+    }
+
+    last = { at: now, sent: sentBytes }
+
+    snapshot.value = {
+      files,
+      totalBytes,
+      sentBytes,
+      bytesPerSecond: active && !paused ? speed : 0,
+      etaSeconds:
+        active && !paused && speed > 0
+          ? (totalBytes - sentBytes) / speed
+          : null,
+      active,
+      paused: paused && active,
+      online: navigator.onLine
+    }
+  }
+
+  const schedule = () => {
+    timer ??= setTimeout(mirror, MIRROR_INTERVAL_MS)
+  }
+
+  const unsubscribe = uppy.store.subscribe(schedule)
+  window.addEventListener('online', schedule)
+  window.addEventListener('offline', schedule)
+
+  const byKey = (key: string) => uppy.getFile(key) as KlappeFile | undefined
+
+  return {
+    snapshot,
+    add(sources: UploadSource[]) {
+      const fresh = sources.filter(
+        (s) =>
+          !uppy
+            .getFiles()
+            .some(
+              (f) =>
+                f.meta.clientPath === s.clientPath && f.size === s.file.size
+            )
+      )
+
+      uppy.addFiles(
+        fresh.map((s) => ({
+          name: baseName(s.clientPath),
+          type: s.file.type,
+          data: s.file,
+          meta: { clientPath: s.clientPath, relativePath: s.clientPath }
+        }))
+      )
+    },
+    pause() {
+      paused = true
+      uppy.pauseAll()
+      mirror()
+    },
+    resume() {
+      paused = false
+      uppy.resumeAll()
+      mirror()
+    },
+    /** Stop a file and discard its unfinished session on the server. */
+    async cancelFile(key: string) {
+      const uploadId = byKey(key)?.meta.uploadId
+      uppy.removeFile(key)
+
+      if (uploadId) {
+        await api
+          .abortUpload(code, uploadId)
+          .catch((e: unknown) => console.error(e))
+      }
+    },
+    retryFile(key: string) {
+      void uppy.retryUpload(key)
+    },
+    clearFinished() {
+      uppy.removeFiles(
+        uppy
+          .getFiles()
+          .filter((f) => f.progress.uploadComplete)
+          .map((f) => f.id)
+      )
+    },
+    dispose() {
+      unsubscribe()
+      window.removeEventListener('online', schedule)
+      window.removeEventListener('offline', schedule)
+
+      if (timer) {
+        clearTimeout(timer)
+      }
+
+      uppy.destroy()
+    }
+  }
 }

@@ -1,28 +1,16 @@
 /**
- * Typed JSON client for the Klappe API (browser). The upload and download engines may import it too.
- * Throws ApiClientError for HTTP errors (with the server's code) and for network failures (code NETWORK).
- * Part uploads do NOT use this (they use XHR for progress, see src/web/upload).
+ * Typed client for the Klappe API (Hono RPC: request and response types come from the Worker's
+ * routes). Throws ApiClientError for HTTP errors (with the server's code) and network failures (NETWORK).
  */
+import { hc, type ClientResponse } from 'hono/client'
+import type { AnyErrorCode, ApiErrorBody } from '../../shared/api'
 import type {
-  AnyErrorCode,
-  ApiErrorBody,
-  BrandingDto,
-  CompleteUploadRequest,
-  CompleteUploadResponse,
   CreateFolderRequest,
-  FolderListDto,
-  FolderSummaryDto,
   InitUploadRequest,
-  InitUploadResponse,
-  LoginRequest,
-  SessionDto,
-  SettingsDto,
   SettingsUpdateRequest,
-  ShareViewDto,
-  UpdateFolderRequest,
-  UploadSessionDto,
-  ZipManifestDto
-} from '../../shared/api'
+  UpdateFolderRequest
+} from '../../shared/schemas'
+import type { ApiType } from '../../worker'
 
 export class ApiClientError extends Error {
   constructor(
@@ -36,60 +24,32 @@ export class ApiClientError extends Error {
     super(message)
     this.name = 'ApiClientError'
   }
-  /** Worth retrying automatically (network, 5xx except 501/507, 429, in-progress). */
-  get retryable(): boolean {
-    if (this.status === 0 || this.status === 429) {
-      return true
-    }
-
-    if (
-      this.code === 'PART_IN_PROGRESS' ||
-      this.code === 'PART_HASH_MISMATCH' ||
-      this.code === 'PARTS_MISSING'
-    ) {
-      return true
-    }
-
-    return this.status >= 500 && this.status !== 501 && this.status !== 507
-  }
 }
 
 export async function toApiClientError(res: Response): Promise<ApiClientError> {
-  let body: ApiErrorBody | null = null
-
-  try {
-    body = (await res.json()) as ApiErrorBody
-  } catch {}
-
-  const ra = Number(res.headers.get('retry-after'))
+  const body = (await res.json().catch(() => null)) as ApiErrorBody | null
+  const retryAfter = Number(res.headers.get('retry-after'))
 
   return new ApiClientError(
     res.status,
     body?.error?.code ?? (res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
     body?.error?.message ?? res.statusText,
     body?.error?.details,
-    Number.isFinite(ra) && ra > 0 ? ra : undefined
+    retryAfter > 0 ? retryAfter : undefined
   )
 }
 
-async function request<T>(
-  method: string,
-  url: string,
-  body?: unknown,
-  signal?: AbortSignal
-): Promise<T> {
-  let res: Response
+const client = hc<ApiType>('/api')
+
+type AnyResponse = ClientResponse<any, any, any>
+
+async function call<R extends AnyResponse>(
+  request: Promise<R>
+): Promise<Awaited<ReturnType<R['json']>>> {
+  let res: R
 
   try {
-    res = await fetch(url, {
-      method,
-      headers:
-        body === undefined
-          ? { accept: 'application/json' }
-          : { accept: 'application/json', 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal
-    })
+    res = await request
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') {
       throw e
@@ -103,120 +63,71 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    throw await toApiClientError(res)
+    throw await toApiClientError(res as unknown as Response)
   }
 
-  if (res.status === 204) {
-    return undefined as T
-  }
-
-  try {
-    return (await res.json()) as T
-  } catch (e) {
-    if ((e as Error)?.name === 'AbortError') {
-      throw e
-    }
-
-    throw new ApiClientError(
-      0,
-      'NETWORK',
-      (e as Error)?.message ?? 'unreadable response'
-    )
-  }
+  return res.status === 204 ? (undefined as never) : res.json()
 }
 
-const enc = encodeURIComponent
+const share = (code: string) => ({ param: { code } })
+const folder = (folderId: string) => ({ param: { folderId } })
 
 export const api = {
-  branding: (s?: AbortSignal) =>
-    request<BrandingDto>('GET', '/api/branding', undefined, s),
-  session: (s?: AbortSignal) =>
-    request<SessionDto>('GET', '/api/owner/session', undefined, s),
-  login: (b: LoginRequest) => request<void>('POST', '/api/owner/login', b),
-  logout: () => request<void>('POST', '/api/owner/logout'),
+  branding: () => call(client.branding.$get()),
+  session: () => call(client.owner.session.$get()),
+  login: (json: { password: string }) =>
+    call(client.owner.login.$post({ json })),
+  logout: () => call(client.owner.logout.$post()),
 
-  settings: () => request<SettingsDto>('GET', '/api/admin/settings'),
-  updateSettings: (b: SettingsUpdateRequest) =>
-    request<SettingsDto>('PUT', '/api/admin/settings', b),
-  async uploadLogo(file: Blob): Promise<SettingsDto> {
-    let res: Response
-
-    try {
-      res = await fetch('/api/admin/settings/logo', {
-        method: 'PUT',
-        body: file,
-        headers: { 'content-type': file.type }
+  settings: () => call(client.admin.settings.$get()),
+  updateSettings: (json: SettingsUpdateRequest) =>
+    call(client.admin.settings.$put({ json })),
+  uploadLogo: (file: Blob) =>
+    call(
+      client.admin.settings.logo.$put(undefined, {
+        init: { body: file, headers: { 'content-type': file.type } }
       })
-    } catch (e) {
-      throw new ApiClientError(
-        0,
-        'NETWORK',
-        (e as Error)?.message ?? 'network error'
-      )
-    }
+    ),
+  deleteLogo: () => call(client.admin.settings.logo.$delete()),
 
-    if (!res.ok) {
-      throw await toApiClientError(res)
-    }
-
-    return (await res.json()) as SettingsDto
-  },
-  deleteLogo: () => request<SettingsDto>('DELETE', '/api/admin/settings/logo'),
-
-  folders: () => request<FolderListDto>('GET', '/api/admin/folders'),
-  createFolder: (b: CreateFolderRequest) =>
-    request<FolderSummaryDto>('POST', '/api/admin/folders', b),
-  folder: (id: string) =>
-    request<FolderSummaryDto>('GET', `/api/admin/folders/${enc(id)}`),
-  updateFolder: (id: string, b: UpdateFolderRequest) =>
-    request<FolderSummaryDto>('PATCH', `/api/admin/folders/${enc(id)}`, b),
+  folders: () => call(client.admin.folders.$get()),
+  createFolder: (json: CreateFolderRequest) =>
+    call(client.admin.folders.$post({ json })),
+  updateFolder: (id: string, json: UpdateFolderRequest) =>
+    call(client.admin.folders[':folderId'].$patch({ ...folder(id), json })),
   deleteFolder: (id: string) =>
-    request<void>('DELETE', `/api/admin/folders/${enc(id)}`),
+    call(client.admin.folders[':folderId'].$delete(folder(id))),
   regenerateCode: (id: string) =>
-    request<FolderSummaryDto>(
-      'POST',
-      `/api/admin/folders/${enc(id)}/regenerate-code`
+    call(
+      client.admin.folders[':folderId']['regenerate-code'].$post(folder(id))
     ),
   deleteFile: (folderId: string, fileId: string) =>
-    request<void>(
-      'DELETE',
-      `/api/admin/folders/${enc(folderId)}/files/${enc(fileId)}`
+    call(
+      client.admin.folders[':folderId'].files[':fileId'].$delete({
+        param: { folderId, fileId }
+      })
     ),
 
-  share: (code: string, s?: AbortSignal) =>
-    request<ShareViewDto>('GET', `/api/s/${enc(code)}`, undefined, s),
-  initUpload: (code: string, b: InitUploadRequest, s?: AbortSignal) =>
-    request<InitUploadResponse>('POST', `/api/s/${enc(code)}/uploads`, b, s),
-  uploadStatus: (code: string, id: string, s?: AbortSignal) =>
-    request<UploadSessionDto>(
-      'GET',
-      `/api/s/${enc(code)}/uploads/${enc(id)}`,
-      undefined,
-      s
+  share: (code: string, signal?: AbortSignal) =>
+    call(client.s[':code'].$get(share(code), { init: { signal } })),
+  initUpload: (code: string, json: InitUploadRequest) =>
+    call(client.s[':code'].uploads.$post({ param: { code }, json })),
+  completeUpload: (code: string, uploadId: string, crc32: number) =>
+    call(
+      client.s[':code'].uploads[':uploadId'].complete.$post({
+        param: { code, uploadId },
+        json: { crc32 }
+      })
     ),
-  completeUpload: (
-    code: string,
-    id: string,
-    b: CompleteUploadRequest,
-    s?: AbortSignal
-  ) =>
-    request<CompleteUploadResponse>(
-      'POST',
-      `/api/s/${enc(code)}/uploads/${enc(id)}/complete`,
-      b,
-      s
+  abortUpload: (code: string, uploadId: string) =>
+    call(
+      client.s[':code'].uploads[':uploadId'].$delete({
+        param: { code, uploadId }
+      })
     ),
-  abortUpload: (code: string, id: string) =>
-    request<void>('DELETE', `/api/s/${enc(code)}/uploads/${enc(id)}`),
   zipManifest: (code: string, prefix: string) =>
-    request<ZipManifestDto>(
-      'GET',
-      `/api/s/${enc(code)}/zip?prefix=${enc(prefix)}`
-    ),
+    call(client.s[':code'].zip.$get({ param: { code }, query: { prefix } })),
 
-  /** URL helpers (same-origin). */
-  partUrl: (code: string, id: string, n: number) =>
-    `/api/s/${enc(code)}/uploads/${enc(id)}/parts/${n}`
+  partUrl: (code: string, uploadId: string, n: number) =>
+    `/api/s/${encodeURIComponent(code)}/uploads/${encodeURIComponent(uploadId)}/parts/${n}`
 }
-
-export type Api = typeof api
