@@ -61,7 +61,7 @@ describe('format characters (bidi / invisible / C1)', () => {
     expect(validatePath('Final​.mov')).toBe('format_char')
     expect(validatePath('a\u0085b')).toBe('format_char')
     expect(validatePath('x⁧y⁩')).toBe('format_char')
-    expect(validatePath('Family \u{1F468}‍\u{1F469}.jpg')).toBeNull() // ZWJ stays allowed
+    expect(validatePath('Family \u{1F468}‍\u{1F469}.jpg')).toBeNull()
     expect(canonicalizeClientPath('/Card/Rechnung‮fdp.exe')).toBe(
       'Card/Rechnung_fdp.exe'
     )

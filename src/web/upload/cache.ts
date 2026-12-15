@@ -88,7 +88,7 @@ export function createIndexedDbCache(
 
       r.onsuccess = () => {
         const db = r.result
-        // Another tab upgrading the schema: step aside.
+        // EXTERNAL: an open connection blocks another tab's IndexedDB schema upgrade.
         db.onversionchange = () => {
           db.close()
           dbPromise = null
@@ -128,9 +128,7 @@ export function createIndexedDbCache(
       }
 
       await txDone(tx)
-    } catch {
-      /* best effort */
-    }
+    } catch {}
   }
 
   return {
@@ -178,9 +176,7 @@ export function createIndexedDbCache(
 
         tx.objectStore(STORE).put(value)
         await txDone(tx)
-      } catch {
-        /* best effort (quota, private mode) */
-      }
+      } catch {}
     },
     async remove(uploadId) {
       try {
@@ -193,9 +189,7 @@ export function createIndexedDbCache(
         const tx = db.transaction(STORE, 'readwrite')
         tx.objectStore(STORE).delete(uploadId)
         await txDone(tx)
-      } catch {
-        /* best effort */
-      }
+      } catch {}
     }
   }
 }

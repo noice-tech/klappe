@@ -10,64 +10,94 @@
  *  - JSON bodies only, except: part upload (raw bytes), logo upload (raw image), downloads (bytes).
  */
 
-// ------------------------------------------------------------------------------------------------
-// Errors
-// ------------------------------------------------------------------------------------------------
-
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
-  // generic
-  'BAD_REQUEST', // 400 malformed JSON / invalid field (details.field)
-  'NOT_FOUND', // 404 unknown API route or resource
-  'METHOD_NOT_ALLOWED', // 405
-  'FORBIDDEN_ORIGIN', // 403 state-changing request with a foreign Origin header
-  'PAYLOAD_TOO_LARGE', // 413 body larger than allowed for this route
-  'RATE_LIMITED', // 429 (Retry-After header + details.retryAfterSeconds)
-  'NOT_IMPLEMENTED', // 501 scaffold stub
-  'INTERNAL', // 500 unexpected
-  'STORAGE_ERROR', // 502 R2 failure that is worth retrying
-  'DAILY_LIMIT', // 503 D1 Free daily quota exhausted; Retry-After = seconds until 00:00 UTC. Pause, do not burn retries.
-  // owner auth
-  'UNAUTHORIZED', // 401 owner session required / invalid
-  'LOGIN_DISABLED', // 503 OWNER_PASSWORD secret not configured
-  'INVALID_PASSWORD', // 401 wrong password
-  // share links
-  'LINK_INVALID', // 404 unknown code OR expired folder (deliberately indistinguishable)
-  // uploads
-  'INVALID_PATH', // 400 path fails src/shared/paths.ts validation
-  'FILE_TOO_LARGE', // 400 size > MAX_FILE_BYTES
-  'QUOTA_FOLDER', // 507 folder quota (used + reserved) would be exceeded
-  'QUOTA_INSTANCE', // 507 instance cap would be exceeded
-  'UPLOAD_NOT_FOUND', // 404 upload session unknown/cancelled/cleaned up → client restarts the file
-  'UPLOAD_STORAGE_EXPIRED', // 410 R2 dropped the multipart upload (10024) → session deleted, restart file
-  'PART_OUT_OF_RANGE', // 400 part number not in 1..partCount
-  'PART_SIZE_MISMATCH', // 400 Content-Length != expected part size
-  'PART_HASH_MISSING', // 400 X-Part-Sha256 header missing/invalid
-  'PART_HASH_MISMATCH', // 422 bytes received do not hash to X-Part-Sha256 (not recorded)
-  'PART_IN_PROGRESS', // 409 another request is streaming this part right now (retry later)
-  'PART_CONFLICT', // 409 part already done with a DIFFERENT sha256 (never overwritten)
-  'FINGERPRINT_MISMATCH', // 409 part 1 / last part hash differs from the session fingerprint
-  'PARTS_MISSING', // 409 complete called before all parts are done (details.missing: number[])
-  'HASH_REQUIRED', // 400 complete called without sha256/crc32
-  // downloads
-  'FILE_NOT_FOUND', // 404
-  'ZIP_ARCHIVE_NOT_FOUND', // 404 archive index outside 1..archives.length
-  'ZIP_CHANGED', // 412 the archive's `v` (ETag) no longer matches: files were added/removed → re-fetch the manifest
-  // settings
-  'LOGO_INVALID', // 415 unsupported image type
-  'LOGO_TOO_LARGE' // 413 > MAX_LOGO_BYTES
+  /** 400 malformed JSON / invalid field (details.field) */
+  'BAD_REQUEST',
+  /** 404 unknown API route or resource */
+  'NOT_FOUND',
+  /** 405 */
+  'METHOD_NOT_ALLOWED',
+  /** 403 state-changing request with a foreign Origin header */
+  'FORBIDDEN_ORIGIN',
+  /** 413 body larger than allowed for this route */
+  'PAYLOAD_TOO_LARGE',
+  /** 429 (Retry-After header + details.retryAfterSeconds) */
+  'RATE_LIMITED',
+  /** 501 scaffold stub */
+  'NOT_IMPLEMENTED',
+  /** 500 unexpected */
+  'INTERNAL',
+  /** 502 R2 failure that is worth retrying */
+  'STORAGE_ERROR',
+  /** 503 D1 Free daily quota exhausted; Retry-After = seconds until 00:00 UTC. Pause, do not burn retries. */
+  'DAILY_LIMIT',
+  /** 401 owner session required / invalid */
+  'UNAUTHORIZED',
+  /** 503 OWNER_PASSWORD secret not configured */
+  'LOGIN_DISABLED',
+  /** 401 wrong password */
+  'INVALID_PASSWORD',
+  /** 404 unknown code OR expired folder (deliberately indistinguishable) */
+  'LINK_INVALID',
+  /** 400 path fails src/shared/paths.ts validation */
+  'INVALID_PATH',
+  /** 400 size > MAX_FILE_BYTES */
+  'FILE_TOO_LARGE',
+  /** 507 folder quota (used + reserved) would be exceeded */
+  'QUOTA_FOLDER',
+  /** 507 instance cap would be exceeded */
+  'QUOTA_INSTANCE',
+  /** 404 upload session unknown/cancelled/cleaned up → client restarts the file */
+  'UPLOAD_NOT_FOUND',
+  /** 410 R2 dropped the multipart upload (10024) → session deleted, restart file */
+  'UPLOAD_STORAGE_EXPIRED',
+  /** 400 part number not in 1..partCount */
+  'PART_OUT_OF_RANGE',
+  /** 400 Content-Length != expected part size */
+  'PART_SIZE_MISMATCH',
+  /** 400 X-Part-Sha256 header missing/invalid */
+  'PART_HASH_MISSING',
+  /** 422 bytes received do not hash to X-Part-Sha256 (not recorded) */
+  'PART_HASH_MISMATCH',
+  /** 409 another request is streaming this part right now (retry later) */
+  'PART_IN_PROGRESS',
+  /** 409 part already done with a DIFFERENT sha256 (never overwritten) */
+  'PART_CONFLICT',
+  /** 409 part 1 / last part hash differs from the session fingerprint */
+  'FINGERPRINT_MISMATCH',
+  /** 409 complete called before all parts are done (details.missing: number[]) */
+  'PARTS_MISSING',
+  /** 400 complete called without sha256/crc32 */
+  'HASH_REQUIRED',
+  /** 404 */
+  'FILE_NOT_FOUND',
+  /** 404 archive index outside 1..archives.length */
+  'ZIP_ARCHIVE_NOT_FOUND',
+  /** 412 the archive's `v` (ETag) no longer matches: files were added/removed → re-fetch the manifest */
+  'ZIP_CHANGED',
+  /** 415 unsupported image type */
+  'LOGO_INVALID',
+  /** 413 > MAX_LOGO_BYTES */
+  'LOGO_TOO_LARGE'
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
 /** Error codes produced only in the browser (never by the Worker). i18n key: `error.<CODE>`. */
 export const CLIENT_ERROR_CODES = [
-  'NETWORK', // request failed without an HTTP response (offline, connection reset)
-  'FILE_CHANGED', // the local file changed since selection (NotReadableError / hash mismatch twice)
-  'FILE_UNREADABLE', // the local file could not be read (permissions, broken entry)
-  'DISK_WRITE_FAILED', // File System Access write failed (disk full, permission revoked)
-  'PERMISSION_DENIED', // File System Access permission not granted
-  'UNKNOWN' // anything else
+  /** request failed without an HTTP response (offline, connection reset) */
+  'NETWORK',
+  /** the local file changed since selection (NotReadableError / hash mismatch twice) */
+  'FILE_CHANGED',
+  /** the local file could not be read (permissions, broken entry) */
+  'FILE_UNREADABLE',
+  /** File System Access write failed (disk full, permission revoked) */
+  'DISK_WRITE_FAILED',
+  /** File System Access permission not granted */
+  'PERMISSION_DENIED',
+  /** anything else */
+  'UNKNOWN'
 ] as const
 
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number]
@@ -82,10 +112,6 @@ export interface ApiErrorBody {
     details?: Record<string, unknown>
   }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Branding & owner session (public)
-// ------------------------------------------------------------------------------------------------
 
 /** GET /api/branding — public. */
 export interface BrandingDto {
@@ -108,10 +134,6 @@ export interface SessionDto {
   loginAvailable: boolean
 }
 
-// ------------------------------------------------------------------------------------------------
-// Settings (owner)
-// ------------------------------------------------------------------------------------------------
-
 /** GET /api/admin/settings, PUT /api/admin/settings, PUT|DELETE /api/admin/settings/logo */
 export interface SettingsDto extends BrandingDto {
   /** null = never */
@@ -129,26 +151,37 @@ export interface SettingsDto extends BrandingDto {
 
 /** PUT /api/admin/settings — every field optional; omitted = unchanged. */
 export interface SettingsUpdateRequest {
-  studioName?: string // 0..100 chars, trimmed
-  accentColor?: string // /^#[0-9a-f]{6}$/i, stored lowercase
-  defaultExpiryDays?: number | null // 1..3650 or null
-  defaultQuotaBytes?: number // > 0
-  instanceCapBytes?: number // > 0
-  zipTimezone?: string // must be accepted by Intl.DateTimeFormat
+  /** 0..100 chars, trimmed */
+  studioName?: string
+  /** /^#[0-9a-f]{6}$/i, stored lowercase */
+  accentColor?: string
+  /** 1..3650 or null */
+  defaultExpiryDays?: number | null
+  /** > 0 */
+  defaultQuotaBytes?: number
+  /** > 0 */
+  instanceCapBytes?: number
+  /** must be accepted by Intl.DateTimeFormat */
+  zipTimezone?: string
 }
 
-// ------------------------------------------------------------------------------------------------
-// Folders (owner)
-// ------------------------------------------------------------------------------------------------
-
 export type ExpiryInput =
-  | { kind: 'days'; days: number } // 1..3650, counted from now
-  | { kind: 'date'; at: number } // absolute ms timestamp (UI sends end of the chosen local day)
+  | {
+      kind: 'days'
+      /** 1..3650, counted from now */
+      days: number
+    }
+  | {
+      kind: 'date'
+      /** Absolute ms timestamp (UI sends end of the chosen local day). */
+      at: number
+    }
   | { kind: 'never' }
 
 /** POST /api/admin/folders */
 export interface CreateFolderRequest {
-  name: string // 1..200 chars, trimmed
+  /** 1..200 chars, trimmed */
+  name: string
   /** Omitted → settings.defaultExpiryDays. */
   expiry?: ExpiryInput
   /** Default true. */
@@ -159,7 +192,8 @@ export interface CreateFolderRequest {
 
 /** PATCH /api/admin/folders/:folderId — every field optional. */
 export interface UpdateFolderRequest {
-  name?: string // also re-derives slug
+  /** also re-derives slug */
+  name?: string
   showSlug?: boolean
   expiry?: ExpiryInput
   quotaBytes?: number
@@ -187,12 +221,9 @@ export interface FolderSummaryDto {
 
 /** GET /api/admin/folders */
 export interface FolderListDto {
-  folders: FolderSummaryDto[] // ordered by lastActivityAt desc
+  /** ordered by lastActivityAt desc */
+  folders: FolderSummaryDto[]
 }
-
-// ------------------------------------------------------------------------------------------------
-// Shared folder view (link holder = guest or owner)
-// ------------------------------------------------------------------------------------------------
 
 export interface FileDto {
   id: string
@@ -258,10 +289,6 @@ export interface ShareLimitsDto {
   zipMaxFilesPerArchive: number
   maxRequestBodyBytes: number
 }
-
-// ------------------------------------------------------------------------------------------------
-// Uploads (link holder)
-// ------------------------------------------------------------------------------------------------
 
 /** POST /api/s/:code/uploads */
 export interface InitUploadRequest {
@@ -365,10 +392,6 @@ export interface CompleteUploadResponse {
   file: FileDto
 }
 
-// ------------------------------------------------------------------------------------------------
-// ZIP downloads (link holder)
-// ------------------------------------------------------------------------------------------------
-
 export interface ZipArchiveDto {
   /** 1-based. */
   index: number
@@ -394,10 +417,6 @@ export interface ZipManifestDto {
   totalFileBytes: number
   archives: ZipArchiveDto[]
 }
-
-// ------------------------------------------------------------------------------------------------
-// Route table (documentation + client helpers). Paths use :params.
-// ------------------------------------------------------------------------------------------------
 
 export const API_ROUTES = {
   branding: 'GET /api/branding',

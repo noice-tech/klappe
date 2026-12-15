@@ -6,9 +6,7 @@ export async function copyText(text: string): Promise<boolean> {
 
       return true
     }
-  } catch {
-    /* fall through to the legacy path (e.g. permission denied in an insecure context) */
-  }
+  } catch {}
 
   const ta = document.createElement('textarea')
   ta.value = text

@@ -38,7 +38,6 @@ test.describe('incomplete uploads', () => {
     await seedFile(guestApi, folder.code, fx, ready)
     const url = new URL(folder.sharePath, base).toString()
 
-    // Guest A starts the upload, only part 1 gets through, then A leaves.
     const ctxA = await newContext()
     const traffic = UploadTraffic.attach(ctxA)
     await holdParts(ctxA, (n) => n === 1)
@@ -55,7 +54,6 @@ test.describe('incomplete uploads', () => {
     )
     await ctxA.close()
 
-    // Server: not a file, but an incomplete upload with its full size reserved.
     const view = await guestApi.share(folder.code)
     expect(view.files.map((x) => x.path)).toEqual([ready.uploadPath])
     expect(view.incompleteUploads).toHaveLength(1)
@@ -66,7 +64,6 @@ test.describe('incomplete uploads', () => {
       doneParts: 1
     })
     expect(view.folder.reservedBytes).toBe(f.size)
-    // Not reachable as a file, not in the ZIP.
     const manifest = await guestApi.zipManifest(folder.code, '')
     expect(manifest.fileCount).toBe(1)
     expect(manifest.totalFileBytes).toBe(ready.size)
@@ -79,7 +76,6 @@ test.describe('incomplete uploads', () => {
     expect(byUploadId.status).toBe(404)
     expect(errorCodeOf(byUploadId.body)).toBe('FILE_NOT_FOUND')
 
-    // Guest B (fresh browser): banner, no file row for it.
     const pb = await (await newContext()).newPage()
     await openShare(pb, url)
     const banner = pb.getByTestId('attention-banner')
@@ -93,7 +89,6 @@ test.describe('incomplete uploads', () => {
     await expectFileTree(pb, [ready.uploadPath])
     await expect(fileRow(pb, f.uploadPath)).toHaveCount(0)
 
-    // Guests may cancel unfinished uploads; the reservation is released.
     await item.getByTestId('attention-cancel').click()
     await expect(banner).toHaveCount(0)
     await expect
@@ -149,7 +144,7 @@ test.describe('incomplete uploads', () => {
   }) => {
     test.setTimeout(240_000)
     const camera = fx.files('camera')
-    const big = fx.byUploadPath('camera', 'Shoot_Day1/Camera-A/C0003.mov') // the only multipart file
+    const big = fx.byUploadPath('camera', 'Shoot_Day1/Camera-A/C0003.mov')
 
     const folder = await owner.createFolder({
       name: uniqueName('E2E partial folder'),
@@ -160,7 +155,7 @@ test.describe('incomplete uploads', () => {
 
     const ctx = await newContext()
     const traffic = UploadTraffic.attach(ctx)
-    await holdParts(ctx, (n) => n === 1) // single-part files pass (part 1); the big file stalls after part 1
+    await holdParts(ctx, (n) => n === 1)
     const page = await ctx.newPage()
     await openShare(page, url)
     await chooseFolder(page, fx.setDir('camera'))

@@ -102,7 +102,6 @@ export function NewFolderDialog({
   const id = useId()
   const formId = `${id}-form`
 
-  // The dialog stays mounted when it switches to "Link ready": move focus to Copy link.
   useLayoutEffect(() => {
     if (created) {
       copyRef.current?.focus()

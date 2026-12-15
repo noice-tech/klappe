@@ -71,7 +71,6 @@ export function createShareStore(code: string): ShareStore {
 
       const code = e instanceof ApiClientError ? e.code : 'UNKNOWN'
 
-      // Once the page is showing, transient refresh failures keep the last good view.
       if (
         code === 'LINK_INVALID' ||
         code === 'RATE_LIMITED' ||
@@ -120,7 +119,6 @@ export function createShareStore(code: string): ShareStore {
       }
 
       const files = v.files.filter((f) => f.path !== file.path)
-      // Binary search for the UTF-8 position (the list is server-sorted by path).
       let lo = 0
       let hi = files.length
 

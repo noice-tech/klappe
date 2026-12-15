@@ -26,7 +26,7 @@ test.describe('download resume', () => {
     fx
   }, testInfo) => {
     test.setTimeout(180_000)
-    const src = fx.byUploadPath('camera', 'Shoot_Day1/Camera-A/C0003.mov') // 40 MiB, multipart upload
+    const src = fx.byUploadPath('camera', 'Shoot_Day1/Camera-A/C0003.mov')
 
     const folder = await owner.createFolder({
       name: uniqueName('E2E download resume'),
@@ -40,7 +40,6 @@ test.describe('download resume', () => {
     const rssBefore = process.memoryUsage().rss
     let peakRss = rssBefore
 
-    // 1) Start the download and cut it off after ~13 MiB (not on a part boundary).
     const cutAt = 13 * MiB + 4321
     const ac = new AbortController()
     const first = await guestApi.fetch(file.downloadUrl, { signal: ac.signal })
@@ -71,7 +70,7 @@ test.describe('download resume', () => {
         peakRss = Math.max(peakRss, process.memoryUsage().rss)
       }
     } finally {
-      ac.abort() // the "network drops"
+      ac.abort()
       await reader.cancel().catch(() => undefined)
       out1.end()
       await finished(out1)
@@ -80,7 +79,6 @@ test.describe('download resume', () => {
     expect(received).toBe(cutAt)
     expect(statSync(target).size).toBe(cutAt)
 
-    // 2) Resume from the nonzero offset.
     const resumed = await guestApi.fetch(file.downloadUrl, {
       headers: { range: `bytes=${received}-`, 'if-range': etag! }
     })

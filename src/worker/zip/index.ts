@@ -112,13 +112,6 @@ function archiveBase(folderName: string, prefix: string): string {
   return diskSafeSegment(raw.replace(/\//g, '_').trim())
 }
 
-// ---- per-isolate selection cache ----------------------------------------------------------------
-// Entry names come from assignDiskPaths over the WHOLE selection, so every archive request
-// (GET, HEAD, each browser resume Range request) would otherwise redo the naming of every file in
-// the folder and rebuild/hash the layout — CPU that grows with the folder, not the archive. The D1
-// query still runs on every request (it is the source of truth); when its rows are identical to the
-// cached ones, the computed names, archive split and layouts are reused. Comparing the tuples is a
-// cheap allocation-free scan. Bounded by entry count and total files so memory stays small.
 const SELECTION_CACHE_MAX_ENTRIES = 8
 const SELECTION_CACHE_MAX_FILES = 150_000
 
@@ -129,6 +122,10 @@ interface CachedSelection {
   sel: Selection
 }
 
+/**
+ * Per-isolate cache of the disk names, archive split and layouts of a selection, reused while its D1
+ * rows are identical, so archive requests (GET, HEAD, each resume Range) do not redo per-folder work.
+ */
 const selectionCache = new Map<string, CachedSelection>()
 
 function sameTuples(a: readonly FileTuple[], b: readonly FileTuple[]): boolean {
@@ -172,7 +169,7 @@ function cacheSelection(key: string, entry: CachedSelection): void {
       break
     }
 
-    selectionCache.delete(k) // oldest first (Map keeps insertion order)
+    selectionCache.delete(k)
     total -= e.tuples.length
   }
 }
@@ -185,10 +182,6 @@ async function loadSelection(
   const db = c.env.DB
   const folderId = share.folder.id
 
-  // One D1 call: the file list as raw tuples, with the instance ZIP timezone as a scalar column
-  // (ShareContext carries no settings). Directory range on the exact (case-sensitive) path: "0"
-  // (0x30) is the byte after "/" (0x2F). Ordered by (needs ZIP64 size, UTF-8 path bytes), so
-  // no JS sort is needed.
   const cols =
     'id, path, size, crc32, last_modified, r2_key, created_at, (SELECT zip_timezone FROM settings WHERE id = 1)'
 
@@ -220,7 +213,7 @@ async function loadSelection(
     cached.maxFiles === maxFilesPerArchive &&
     sameTuples(cached.tuples, tuples)
   ) {
-    cacheSelection(cacheKey, cached) // mark as recently used
+    cacheSelection(cacheKey, cached)
 
     return cached.sel
   }
@@ -351,7 +344,8 @@ function waitUntil(c: Context<AppEnv>, p: Promise<unknown>): void {
   try {
     ctx = c.executionCtx as ExecutionContext
   } catch {
-    ctx = undefined // no execution context (e.g. app.request in tests): the promise still runs
+    // EXTERNAL: Hono throws on c.executionCtx without an ExecutionContext (e.g. app.request in tests).
+    ctx = undefined
   }
 
   ctx?.waitUntil(p)

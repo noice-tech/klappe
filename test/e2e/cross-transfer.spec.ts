@@ -68,7 +68,6 @@ test.describe('cross-transfer access', () => {
 
     const uploadB = partial.upload
 
-    // Files: B's id through A's link → 404 FILE_NOT_FOUND (GET and HEAD, with and without Range).
     for (const headers of [{}, { range: 'bytes=0-9' }] as Record<
       string,
       string
@@ -96,7 +95,6 @@ test.describe('cross-transfer access', () => {
     expect(head.status).toBe(404)
     note('HEAD /api/s/A/files/<B file>', head.status)
 
-    // Upload sessions: status, part PUT, complete, cancel — all scoped to the folder.
     const status = await guestApi.uploadStatus(a.code, uploadB.id)
     expect(status.status).toBe(404)
     expect(errorCodeOf(status.body)).toBe('UPLOAD_NOT_FOUND')
@@ -121,7 +119,6 @@ test.describe('cross-transfer access', () => {
       complete.status,
       complete.body
     )
-    // DELETE is idempotent (204 for unknown ids) but must not cancel B's session.
     expect(await guestApi.abortUpload(a.code, uploadB.id)).toBe(204)
     note(
       "DELETE /api/s/A/uploads/<B upload> (idempotent 204, B's session untouched)",
@@ -131,7 +128,6 @@ test.describe('cross-transfer access', () => {
     expect(viewB.incompleteUploads.map((u) => u.id)).toEqual([uploadB.id])
     expect(viewB.incompleteUploads[0]!.doneParts).toBe(1)
 
-    // ZIP of A never contains B's files.
     const zipA = await guestApi.zipManifest(a.code, '')
     expect(zipA.fileCount).toBe(1)
 
@@ -142,7 +138,6 @@ test.describe('cross-transfer access', () => {
 
     expect(sub.status).toBe(404)
     note('GET /api/s/A/zip?prefix=<B path>', sub.status, sub.body)
-    // The archive bytes of A contain only A's file.
     const archA = zipA.archives[0]!
     const zipRes = await guestApi.download(archA.url)
     expect(zipRes.status).toBe(200)
@@ -153,13 +148,12 @@ test.describe('cross-transfer access', () => {
       zipRes.status
     )
 
-    // Init in A with B's client path + fingerprints never resumes (or reveals) B's session.
     const initA = await guestApi.initUpload(
       a.code,
       KlappeApi.initRequestFor(big.uploadPath, bytes, big.mtimeMs, false)
     )
 
-    expect(initA.status).toBe(201) // a NEW session is created (201), not a resume (200)
+    expect(initA.status).toBe(201)
 
     const initBody = initA.body as {
       action: string
@@ -177,7 +171,6 @@ test.describe('cross-transfer access', () => {
     )
     expect(await guestApi.abortUpload(a.code, initBody.upload!.id)).toBe(204)
 
-    // A's view lists only A's file; B's file still downloads through B's link.
     const viewA = await guestApi.share(a.code)
     expect(viewA.files.map((f) => f.id)).toEqual([fileA.id])
     expect(viewA.incompleteUploads).toEqual([])
@@ -185,7 +178,6 @@ test.describe('cross-transfer access', () => {
     expect(viewA.ownerFolderId).toBeUndefined()
     expect((await guestApi.download(fileB.downloadUrl)).status).toBe(200)
 
-    // The owner's per-file delete is scoped to the folder id too.
     const crossDelete = await owner.json(
       'DELETE',
       `/api/admin/folders/${a.id}/files/${fileB.id}`
@@ -197,7 +189,6 @@ test.describe('cross-transfer access', () => {
       fileB.id
     ])
 
-    // The UI of A shows only A's file.
     await openShare(guestPage, new URL(a.sharePath, base).toString())
     await expectFileTree(guestPage, ['a.mov'])
     await recordEvidence(testInfo, 'scenario4-cross-transfer-a-vs-b', {
@@ -254,7 +245,6 @@ test.describe('cross-transfer access', () => {
       new URL(manifest.archives[0]!.url, 'http://x').pathname +
       new URL(manifest.archives[0]!.url, 'http://x').search
 
-    // A never-issued code (well-formed) and the folder's OLD code after "New link".
     let wrong = ''
 
     do {
@@ -345,7 +335,6 @@ test.describe('cross-transfer access', () => {
       }
     }
 
-    // Nothing changed for the real link: the unfinished upload is intact (DELETE was denied), file downloads.
     const view = await guestApi.share(renewed.body.code)
     expect(view.incompleteUploads.map((u) => [u.id, u.doneParts])).toEqual([
       [up.id, 1]
@@ -399,14 +388,12 @@ test.describe('cross-transfer access', () => {
       expect(errorCodeOf(r.body)).toBe('UNAUTHORIZED')
     }
 
-    // A forged cookie is not a session.
     const forged = await guestApi.json('GET', '/api/admin/folders', undefined, {
       cookie: 'klappe_owner=v1.1.0.9999999999999.AAAA'
     })
 
     expect(forged.status).toBe(401)
 
-    // No guest route deletes a completed file.
     const del = await guestApi.fetch(`/api/s/${a.code}/files/${file.id}`, {
       method: 'DELETE'
     })
@@ -417,11 +404,9 @@ test.describe('cross-transfer access', () => {
       file.id
     ])
 
-    // A share view never reveals owner data to a guest, even for the owner's own folder.
     const view = await guestApi.share(a.code)
     expect(view.isOwner).toBe(false)
     expect(view.ownerFolderId).toBeUndefined()
-    // … but does for the owner.
     const ownerView = await owner.share(a.code)
     expect(ownerView.isOwner).toBe(true)
     expect(ownerView.ownerFolderId).toBe(a.id)

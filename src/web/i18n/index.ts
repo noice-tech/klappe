@@ -21,9 +21,7 @@ function detect(): Lang {
     if (saved === 'en' || saved === 'de') {
       return saved
     }
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
 
   const langs =
     typeof navigator !== 'undefined'
@@ -40,9 +38,7 @@ export function setLang(l: Lang): void {
 
   try {
     localStorage.setItem(STORAGE_KEY, l)
-  } catch {
-    /* ignore */
-  }
+  } catch {}
 
   document.documentElement.lang = l
 }

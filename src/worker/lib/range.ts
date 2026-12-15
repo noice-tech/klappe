@@ -3,9 +3,12 @@
  * Only single ranges are supported; multi-range requests are answered with the full body (200).
  */
 export type RangeResult =
-  | { kind: 'full' } // no/ignored Range → 200 with the whole body
-  | { kind: 'partial'; start: number; end: number } // inclusive end → 206
-  | { kind: 'unsatisfiable' } // → 416 with Content-Range: bytes */size
+  /** No or ignored Range → 200 with the whole body. */
+  | { kind: 'full' }
+  /** Inclusive end → 206. */
+  | { kind: 'partial'; start: number; end: number }
+  /** → 416 with a Content-Range header naming the full size. */
+  | { kind: 'unsatisfiable' }
 
 export function parseRange(header: string | null, size: number): RangeResult {
   if (!header) {
@@ -14,9 +17,10 @@ export function parseRange(header: string | null, size: number): RangeResult {
 
   const m = /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/i.exec(header)
 
+  // EXTERNAL: RFC 9110 lets a server ignore a malformed or multi-range Range header.
   if (!m) {
     return { kind: 'full' }
-  } // malformed or multi-range: ignore (allowed by RFC 9110)
+  }
 
   const [, a, b] = m
 
@@ -25,10 +29,9 @@ export function parseRange(header: string | null, size: number): RangeResult {
   }
 
   if (a === '') {
-    // suffix range: last N bytes
-    const n = Number(b)
+    const suffixLength = Number(b)
 
-    if (n === 0) {
+    if (suffixLength === 0) {
       return { kind: 'unsatisfiable' }
     }
 
@@ -36,16 +39,16 @@ export function parseRange(header: string | null, size: number): RangeResult {
       return { kind: 'unsatisfiable' }
     }
 
-    const start = Math.max(0, size - n)
+    const start = Math.max(0, size - suffixLength)
 
     return { kind: 'partial', start, end: size - 1 }
   }
 
-  const start = Number(a) // digits only: a huge value is simply "past the end"
+  const start = Number(a)
   let end = b === '' ? Number.POSITIVE_INFINITY : Number(b)
 
-  // last-pos < first-pos makes the range-spec invalid (RFC 9110 §14.1.1): ignore the header, whatever
-  // first-pos is. Only a valid spec that starts past the end is unsatisfiable (416).
+  // EXTERNAL: last-pos < first-pos makes the range-spec invalid (RFC 9110 §14.1.1): ignore the header,
+  // whatever first-pos is. Only a valid spec that starts past the end is unsatisfiable (416).
   if (end < start) {
     return { kind: 'full' }
   }
@@ -76,9 +79,10 @@ export function ifRangeAllows(
 
   const v = ifRange.trim()
 
+  // EXTERNAL: If-Range requires a strong validator (RFC 9110 §13.1.5), so a weak ETag never matches.
   if (v.startsWith('"') || v.startsWith('W/')) {
     return v === etag
-  } // weak validators never match
+  }
 
   const t = Date.parse(v)
 

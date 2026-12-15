@@ -41,13 +41,11 @@ function isApiPath(pathname: string): boolean {
 
 const app = new Hono<AppEnv>()
 
-// 1. Request time.
 app.use('*', async (c, next) => {
   c.set('now', Date.now())
   await next()
 })
 
-// 2. CSRF / Origin for state-changing API requests (login included). A missing Origin is allowed.
 app.use('/api/*', async (c, next) => {
   if (STATE_CHANGING.has(c.req.method)) {
     const origin = c.req.header('origin')
@@ -99,7 +97,6 @@ app.all('/api/*', () => {
   throw new ApiError(404, 'NOT_FOUND', 'Unknown API route')
 })
 
-// 5. Non-API GET/HEAD: static files and the SPA shell (assets run Worker-first, see wrangler.jsonc).
 async function serveShell(
   c: Context<AppEnv>,
   status: number,
@@ -179,7 +176,6 @@ app.get('*', async (c) => {
   return serveShell(c, 200)
 })
 
-// 4. Errors.
 app.notFound((c) => {
   const kind = isApiPath(new URL(c.req.url).pathname)
     ? 'Unknown API route'
@@ -214,7 +210,6 @@ app.onError((err) => {
   return errorResponse(new ApiError(500, 'INTERNAL', 'Internal error'))
 })
 
-// 3. Security headers on every response.
 function finalize(req: Request, res: Response): Response {
   let kind: ResponseKind
 
@@ -240,9 +235,8 @@ export default {
   ): Promise<Response> {
     const res = await app.fetch(request, env, ctx)
 
-    // Some answers (part `already_done`, size/hash rejections) are sent without reading the request body,
-    // as specified. Vite's dev proxy (undici → miniflare) turns such an early answer to a still-streaming
-    // upload into "fetch failed" + an HTML 500, so in dev only, drain the unread body first.
+    // EXTERNAL: Vite's dev proxy (undici → miniflare) turns an answer sent before the request body is read
+    // into "fetch failed" + an HTML 500, so in dev drain the unread body first.
     if (IS_DEV && request.body && !request.bodyUsed) {
       await request.body.pipeTo(new WritableStream()).catch(() => undefined)
     }
@@ -254,7 +248,6 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ) {
-    // The CleanupReport is logged here as one JSON line (runCleanup only logs step errors).
     ctx.waitUntil(
       runCleanup(env, controller.scheduledTime).then(
         (report) =>

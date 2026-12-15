@@ -114,8 +114,10 @@ export function normalizeClientKey(ip: string | null | undefined): string {
     const groups = ipv6Groups(raw)
 
     if (groups) {
-      // IPv4-mapped (::ffff:a.b.c.d) → the IPv4 address itself.
-      if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+      const isIpv4Mapped =
+        groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff
+
+      if (isIpv4Mapped) {
         const hi = groups[6]!
         const lo = groups[7]!
 

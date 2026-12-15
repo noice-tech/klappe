@@ -69,21 +69,18 @@ test.describe('scheduled cleanup', () => {
     })
     await sleep(Math.max(0, expiresAt - Date.now()) + 300)
 
-    // The file's bytes are in local R2 under the folder prefix (null = explorer unavailable).
     const objectsBefore = await owner.localR2Keys(`f/${folder.id}/`)
 
     if (objectsBefore !== null) {
       expect(objectsBefore.length).toBeGreaterThanOrEqual(1)
     }
 
-    // Independent check straight from Miniflare's R2 database.
     const sqliteBefore = localR2Objects(`f/${folder.id}/`)
 
     if (sqliteBefore !== null) {
       expect(sqliteBefore.length).toBeGreaterThanOrEqual(1)
     }
 
-    // Expired but not yet cleaned: still in the owner's list, flagged.
     expect(
       (await owner.listFolders()).find((f) => f.id === folder.id)?.expired
     ).toBe(true)
@@ -103,7 +100,6 @@ test.describe('scheduled cleanup', () => {
     expect(dl.status).toBe(404)
     expect(errorCodeOf(dl.body)).toBe('LINK_INVALID')
 
-    // A run after the grace period processes the queued prefix purge of the folder's R2 objects.
     if (objectsBefore === null) {
       test.info().annotations.push({
         type: 'skipped-check',
@@ -189,12 +185,10 @@ test.describe('scheduled cleanup', () => {
     expect(view.incompleteUploads).toHaveLength(1)
     expect(view.folder.reservedBytes).toBe(big.size)
 
-    // Not yet stale one claim-TTL later: nothing happens.
     await owner.triggerScheduled(Date.now() + PART_CLAIM_TTL_MS + 60_000)
     view = await guestApi.share(folder.code)
     expect(view.incompleteUploads).toHaveLength(1)
 
-    // 7 days + 1 h later the session is aborted.
     await runCronUntil(
       owner,
       () => Date.now() + UPLOAD_IDLE_TTL_MS + 60 * 60_000,
@@ -214,18 +208,19 @@ test.describe('scheduled cleanup', () => {
       expect(errorCodeOf(status.body)).toBe('UPLOAD_NOT_FOUND')
     }
 
-    // The UI no longer asks anyone to finish it.
     const page = await (await newContext()).newPage()
     await openShare(page, new URL(folder.sharePath, base).toString())
     await expect(page.getByTestId('attention-banner')).toHaveCount(0)
 
-    // R2: the multipart upload is aborted and its stored part is gone (Miniflare state; 2 = aborted).
+    const MINIFLARE_MULTIPART_ABORTED = 2
     const mpAfter = r2UploadId ? localR2Multipart(r2UploadId) : null
 
     if (mpBefore) {
       expect(
         mpAfter === undefined ||
-          (mpAfter !== null && mpAfter.state === 2 && mpAfter.parts === 0),
+          (mpAfter !== null &&
+            mpAfter.state === MINIFLARE_MULTIPART_ABORTED &&
+            mpAfter.parts === 0),
         JSON.stringify(mpAfter)
       ).toBe(true)
     } else {

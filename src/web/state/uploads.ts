@@ -69,7 +69,6 @@ export function createUploadStore(
   const onSnapshot = (s: UploadSnapshot) => {
     pending = s
 
-    // State changes that matter for the leave guard / buttons are shown at once.
     const urgent =
       s.active !== lastActive ||
       s.paused !== snapshot.value.paused ||

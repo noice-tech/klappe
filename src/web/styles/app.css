@@ -6,7 +6,7 @@
  * --k-on-accent-dk and the focus-ring sources on <html>. Components use ONLY the semantic
  * utilities below (bg-paper, text-ink, border-line, bg-accent …), never raw palette colors.
  *
- * Font: self-hosted InterVariable (public/fonts, SIL OFL 1.1), preloaded in index.html, with the
+ * Font: self-hosted InterVariable (public/fonts, SIL OFL 1.1), preloaded in src/web/index.html, with the
  * system stack as fallback. No font CDN.
  */
 @import 'tailwindcss';

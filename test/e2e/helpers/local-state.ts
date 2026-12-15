@@ -19,7 +19,7 @@ function objectDb(
 ): string | null {
   if (process.env.KLAPPE_E2E_BASE_URL) {
     return null
-  } // remote instance: no local state
+  }
 
   const dir = path.join(STATE, kind)
 

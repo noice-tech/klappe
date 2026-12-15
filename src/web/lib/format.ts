@@ -43,7 +43,6 @@ export function formatBytes(bytes: number): string {
 
   let digits = value < 10 ? 2 : value < 100 ? 1 : 0
 
-  // 999.7 MB would round to "1,000 MB": move to the next unit instead.
   if (Number(value.toFixed(digits)) >= 1000 && unit < UNITS.length - 1) {
     value /= 1000
     unit++
@@ -81,8 +80,8 @@ export function formatPercent(fraction: number): string {
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 
 const DATE_OPTIONS = {
-  // Explicit fields instead of dateStyle "medium": German "medium" is numeric ("08.01.2027"),
-  // which would mix with the short-month list dates ("9. Dez."). Now: "8 Jan 2027" / "8. Jan. 2027".
+  // EXTERNAL: German dateStyle "medium" is numeric ("08.01.2027"); explicit fields match the
+  // short-month list dates ("9. Dez.").
   dateTime: {
     day: 'numeric',
     month: 'short',

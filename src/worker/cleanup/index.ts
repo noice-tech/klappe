@@ -295,7 +295,6 @@ export async function runCleanup(
           throw new StopRun()
         }
 
-        // One failing step must not block the others; the next run retries it.
         logJson('error', 'step_failed', {
           step: name,
           message: errorMessage(e)
@@ -322,8 +321,6 @@ interface StepContext {
   /** Queue rows created before this instant are past the grace period. */
   graceCutoff: number
 }
-
-// ---- 1. expired folders --------------------------------------------------------------------------
 
 async function deleteExpiredFolders({
   env,
@@ -352,8 +349,6 @@ async function deleteExpiredFolders({
     return
   }
 
-  // Oldest expiry first: whole folders while they fit the file budget, then (at most) one chunk of
-  // the next folder. A folder bigger than the budget is emptied over several runs.
   const whole: string[] = []
   let partial: string | null = null
 
@@ -378,9 +373,6 @@ async function deleteExpiredFolders({
     'EXISTS (SELECT 1 FROM folders WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?)'
 
   if (partial !== null) {
-    // Queue the prefix purge first, so the files_remove trigger writes no per-file queue rows. The
-    // purge itself waits until the folder row is gone (processFolderPurges). Both statements re-check
-    // the expiry: an owner may have extended the folder since the SELECT.
     stmts.push(
       db
         .prepare(
@@ -404,8 +396,6 @@ async function deleteExpiredFolders({
           `DELETE FROM folders WHERE id IN (${marks}) AND expires_at IS NOT NULL AND expires_at <= ? RETURNING id`
         )
         .bind(...whole, now),
-      // A folder emptied in chunks has an older purge row: restart its grace period now that the
-      // folder (and its unfinished uploads) are really gone.
       db
         .prepare(
           `UPDATE folder_purges SET created_at = ? WHERE folder_id IN (${marks})
@@ -431,13 +421,10 @@ async function deleteExpiredFolders({
       results[partial !== null ? 2 : 0]!.results.length
   }
 
-  // More expired folders (or the rest of a big one) may be waiting for the next run.
   if (partial !== null || rows.length >= n) {
     meter.exhausted = true
   }
 }
-
-// ---- 2. stale uploads ----------------------------------------------------------------------------
 
 async function deleteStaleUploads({
   env,
@@ -454,7 +441,6 @@ async function deleteStaleUploads({
 
   meter.needD1(2)
   meter.d1()
-  // `status = 'active'` is defensive: completed rows are deleted in the same transaction that marks them.
   const cutoff = now - UPLOAD_IDLE_TTL_MS
 
   const rows = await env.DB.prepare(
@@ -467,7 +453,6 @@ async function deleteStaleUploads({
     return
   }
 
-  // Each session cascades its part rows: stop at the per-run part budget (one session always goes).
   let parts = 0
   const ids: string[] = []
 
@@ -482,7 +467,6 @@ async function deleteStaleUploads({
 
   meter.d1()
 
-  // Re-check idleness: a resume may have touched a session since the SELECT.
   const res = await env.DB.prepare(
     `DELETE FROM uploads WHERE id IN (${placeholders(ids.length)}) AND updated_at < ? AND status = 'active' RETURNING id`
   )
@@ -495,8 +479,6 @@ async function deleteStaleUploads({
     meter.exhausted = true
   }
 }
-
-// ---- 3. stale claims -----------------------------------------------------------------------------
 
 async function releaseStaleClaims({
   env,
@@ -518,8 +500,6 @@ async function releaseStaleClaims({
   report.staleClaimsReleased += res.meta.changes ?? 0
 }
 
-// ---- 4. folder purges ----------------------------------------------------------------------------
-
 async function processFolderPurges({
   env,
   meter,
@@ -531,11 +511,9 @@ async function processFolderPurges({
     return
   }
 
-  // Select + the final bookkeeping batch.
   meter.needD1(2)
   meter.d1()
 
-  // Rows that keep failing go last, so one broken prefix cannot block the others.
   const rows = await env.DB.prepare(
     `SELECT folder_id, attempts FROM folder_purges p WHERE created_at < ?
        AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.id = p.folder_id)
@@ -548,7 +526,6 @@ async function processFolderPurges({
     return
   }
 
-  // Work is waiting; it needs at least one list call.
   meter.needR2(1)
 
   const finished: string[] = []
@@ -559,7 +536,6 @@ async function processFolderPurges({
       const prefix = r2Keys.folderPrefix(folderId)
 
       try {
-        // Purge until a list comes back empty; every round costs list (+ delete).
         for (;;) {
           const limit = meter.takeObjects(limits.r2KeysPerCall)
           meter.r2()
@@ -579,7 +555,6 @@ async function processFolderPurges({
           meter.r2()
           await env.FILES.delete(keys)
           report.r2ObjectsDeleted += keys.length
-          // Ensure the confirming (empty) list fits; otherwise the next run continues this prefix.
           meter.needR2(1)
         }
       } catch (e) {
@@ -600,7 +575,6 @@ async function processFolderPurges({
       }
     }
   } finally {
-    // Reserved above, so this batch always fits the D1 budget.
     const stmts: D1PreparedStatement[] = []
 
     for (const ids of chunk(finished, D1_IN_CHUNK)) {
@@ -629,11 +603,8 @@ async function processFolderPurges({
   }
 }
 
-// ---- 5. R2 deletion queue ------------------------------------------------------------------------
-
 async function processObjectQueue(c: StepContext): Promise<void> {
   const { env, meter } = c
-  // Never delete an object that a live file references (a completed race).
   meter.d1()
   await env.DB.prepare(
     `DELETE FROM r2_deletions WHERE r2_upload_id IS NULL AND r2_key IN (SELECT r2_key FROM files)`
@@ -651,7 +622,6 @@ async function processObjectDeletes({
 }: StepContext): Promise<void> {
   for (;;) {
     const n = meter.takeObjects(limits.r2KeysPerCall)
-    // select + bookkeeping batch, then one R2 delete call
     meter.needD1(2)
     meter.d1()
 
@@ -672,7 +642,6 @@ async function processObjectDeletes({
 
     meter.countObjects(rows.length)
     const ids = rows.map((r) => r[0])
-    // Duplicate keys (e.g. an inline delete plus its queued retry) are fine for R2 but send each once.
     const keys = [...new Set(rows.map((r) => r[1]))]
     let ok = true
 
@@ -711,7 +680,7 @@ async function processObjectDeletes({
       report.r2ObjectsDeleted += keys.length
     } else {
       return
-    } // R2 is failing right now; leave the rest for the next run.
+    }
 
     if (rows.length < n) {
       return
@@ -728,8 +697,6 @@ async function processMultipartAborts({
 }: StepContext): Promise<void> {
   for (;;) {
     meter.needD1(2)
-    // Select no more rows than the R2 budget can possibly handle (≥ 1 call each). With no R2
-    // budget left, one row is still selected to find out whether work remains.
     const take = Math.max(1, Math.min(limits.abortsPerBatch, meter.r2Left))
     meter.d1()
 
@@ -770,15 +737,13 @@ async function processMultipartAborts({
             await env.FILES.resumeMultipartUpload(key, uploadId).abort()
             report.r2MultipartAborted++
           } catch (e) {
-            // Already aborted, completed or expired by R2's lifecycle rule: nothing left to abort.
+            // EXTERNAL: R2 reports NoSuchUpload once the upload was aborted, completed or expired by its lifecycle rule.
             if (r2ErrorCode(e) !== R2_NO_SUCH_UPLOAD) {
               throw e
             }
           }
 
           if (!hasFile) {
-            // An upload that R2 completed but whose file row was never written (cancelled meanwhile)
-            // leaves an orphan object; a key referenced by a file row is never deleted.
             meter.r2()
             await env.FILES.delete(key)
           }
@@ -827,8 +792,6 @@ async function processMultipartAborts({
     }
   }
 }
-
-// ---- 6. rate-limit rows --------------------------------------------------------------------------
 
 async function purgeRateLimits({
   env,

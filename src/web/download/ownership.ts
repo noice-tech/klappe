@@ -77,7 +77,7 @@ function openDb(): Promise<IDBDatabase> {
 
     open.onsuccess = () => {
       const db = open.result
-      // Another tab upgrading the schema must not be blocked by us.
+      // EXTERNAL: an open connection blocks another tab's IndexedDB schema upgrade.
       db.onversionchange = () => db.close()
       resolve(db)
     }
@@ -103,9 +103,7 @@ async function findOrCreateRoot(
       if (row.id !== undefined && (await row.handle.isSameEntry(root))) {
         return row.id
       }
-    } catch {
-      // A stale handle (directory deleted, permission gone) simply does not match.
-    }
+    } catch {}
   }
 
   const tx = db.transaction(ROOTS, 'readwrite')
@@ -189,9 +187,7 @@ class IdbStore implements OwnershipStore {
         [this.rootId, relDiskPath]
       )
       await txDone(tx)
-    } catch {
-      // Best effort: the in-memory mirror still protects this run.
-    }
+    } catch {}
   }
 
   close(): void {

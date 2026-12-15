@@ -78,8 +78,7 @@ export async function isZipArchiveCurrent(
     return true
   }
 
-  // 412 ZIP_CHANGED. A HEAD 404 has no body to tell ZIP_ARCHIVE_NOT_FOUND, FILE_NOT_FOUND and
-  // LINK_INVALID apart: re-fetching the manifest surfaces the exact error.
+  // EXTERNAL: a HEAD 404 has no body to tell the error codes apart; the manifest refetch does.
   if (res.status === 412 || res.status === 404) {
     return false
   }

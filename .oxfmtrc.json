@@ -5,10 +5,5 @@
   "semi": false,
   "trailingComma": "none",
   "sortPackageJson": false,
-  "ignorePatterns": [
-    "public/fonts/**",
-    "pnpm-lock.yaml",
-    "THIRD-PARTY-LICENSES.txt",
-    ".agents/skills/**"
-  ]
+  "ignorePatterns": ["public/fonts/**", "pnpm-lock.yaml", ".agents/skills/**"]
 }

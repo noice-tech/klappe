@@ -4,8 +4,6 @@
  * Compose with template strings: `${btnSm.secondary} max-sm:w-full`.
  */
 
-/* ── Focus ─────────────────────────────────────────────────────────────────────────────── */
-
 /** Focus ring for buttons, links and other non-input controls. */
 export const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
@@ -14,12 +12,9 @@ export const focusRing =
 export const focusRingInset =
   'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus'
 
-/* ── Buttons: two heights, 36px (md) and 28px (sm), on every breakpoint ──────────────── */
-
 const base =
   'relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50'
 
-// Tone parts (no size).
 const primaryTone =
   'bg-accent text-on-accent hover:bg-[color-mix(in_oklch,var(--color-accent)_88%,black)]'
 
@@ -74,8 +69,6 @@ export const btnSmLead = {
 export const touchTarget =
   'absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden'
 
-/* ── Form controls ─────────────────────────────────────────────────────────────────────── */
-
 const inputBase =
   'w-full rounded-control bg-surface px-3 py-1.5 text-base/6 sm:text-sm/6 text-ink ring-1 ring-inset ring-line-strong placeholder:text-muted focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus aria-invalid:ring-danger disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/5'
 
@@ -94,8 +87,6 @@ export const field = {
   /** Error under a control (pair with <Icon name="exclamation-triangle" class="fill-danger" />). */
   error: 'flex items-start gap-1.5 text-base/6 sm:text-sm/6 text-danger'
 } as const
-
-/* ── Type roles ────────────────────────────────────────────────────────────────────────── */
 
 /** Mono uppercase eyebrow above a page title (the film "slate"). Typed in sentence case; CSS uppercases. */
 export const slate =
@@ -131,8 +122,6 @@ export const link = `rounded-sm text-ink underline decoration-line-strong underl
 /** Header/nav text link; add `aria-current="page"` + `text-ink` for the current page (no weight change). */
 export const navLink = `rounded-sm text-sm font-medium text-muted hover:text-ink aria-[current=page]:text-ink ${focusRing}`
 
-/* ── Layout and surfaces ───────────────────────────────────────────────────────────────── */
-
 /** The one container (header, owner strip, main, footer). Inner element of the two-element pattern. */
 export const container = 'mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8'
 
@@ -165,8 +154,6 @@ export const floating =
 export const dialogActions =
   'flex flex-col-reverse gap-3 pt-6 sm:flex-row sm:justify-end'
 
-/* ── Badge; prefer the <Badge> component ───────────────────────────────────────────────── */
-
 export const badge = {
   base: 'inline-flex items-center gap-1 rounded-sm py-0.5 text-sm/5 sm:text-xs/5 font-medium whitespace-nowrap',
   neutral: 'bg-hover text-muted',
@@ -174,8 +161,6 @@ export const badge = {
   danger: 'bg-danger/10 text-danger',
   success: 'bg-success/10 text-success'
 } as const
-
-/* ── Deprecated (no longer part of the design; kept until the pages stop importing them) ── */
 
 /** @deprecated No cards on the canvas. Use whitespace, `divided`, `panel` or `well`. */
 export const card = 'rounded-card bg-surface ring-1 ring-line'

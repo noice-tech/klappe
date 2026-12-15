@@ -34,7 +34,7 @@ export function registerShareRoutes(app: Hono<AppEnv>): void {
 
     const [settings, files, uploads] = await Promise.all([
       maybeSettings ?? loadSettings(db),
-      // ORDER BY path: SQLite BINARY collation on UTF-8 = UTF-8 byte order; never sort in JS.
+      // EXTERNAL: SQLite BINARY collation on UTF-8 text is UTF-8 byte order, so ORDER BY path needs no JS sort.
       db
         .prepare(
           `SELECT ${FILE_RAW_COLUMNS} FROM files WHERE folder_id = ? ORDER BY path`

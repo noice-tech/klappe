@@ -198,8 +198,6 @@ export class KlappeApi {
     return r.body as T
   }
 
-  // ---- owner -----------------------------------------------------------------------------------
-
   session(): Promise<SessionDto> {
     return this.ok<SessionDto>('GET', '/api/owner/session')
   }
@@ -314,8 +312,6 @@ export class KlappeApi {
 
     return keys
   }
-
-  // ---- link holder -----------------------------------------------------------------------------
 
   share(code: string): Promise<ShareViewDto> {
     return this.ok<ShareViewDto>('GET', `/api/s/${code}`)

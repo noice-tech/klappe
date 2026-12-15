@@ -114,8 +114,6 @@ export function AttentionBanner({
 
     try {
       await onCancel(u)
-      // The focused button left with its row: move focus to the next row's button (or the
-      // previous one), else to the banner heading, else to the folder title.
       restoreLostFocus(() => {
         const buttons = listRef.current?.querySelectorAll<HTMLElement>(
           '[data-testid="attention-cancel"]'
@@ -215,7 +213,7 @@ export function AttentionBanner({
               type="button"
               class={btnSm.ghost}
               onClick={() => void cancel(u)}
-              // aria-disabled, not disabled: disabling the focused button would drop focus to <body>.
+              // EXTERNAL: aria-disabled, not disabled: disabling the focused button drops focus to <body>.
               aria-disabled={busy.has(u.id)}
               data-testid="attention-cancel"
               aria-label={t('attention.cancelLabel', { name: u.clientPath })}

@@ -173,7 +173,7 @@ export function createDownloadStore(
     }
 
     const rootName = rootNameFor(prefix, context.folderName())
-    // pickDirectory() must run before the first await so the click still counts as a user gesture.
+    // EXTERNAL: showDirectoryPicker() needs transient user activation, so it runs before the first await.
     const picking = pickDirectory()
     let dir: FileSystemDirectoryHandle | null
 
@@ -182,7 +182,7 @@ export function createDownloadStore(
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') {
         return
-      } // user closed the picker
+      }
 
       job.value = {
         mode: 'directory',
@@ -361,13 +361,12 @@ export function createDownloadStore(
           return
         }
 
-        // The check itself failed (network, 5xx): let the browser's download manager try the link.
         current = true
       }
 
       if (req !== zipRequest) {
         return
-      } // closed or replaced meanwhile
+      }
 
       if (current) {
         triggerDownload(archive.url)

@@ -14,7 +14,6 @@ export async function loadSession(): Promise<SessionDto> {
 
     return s
   } catch {
-    // Unknown state (offline, server error): behave like a guest; login will tell the truth.
     const s: SessionDto = { authenticated: false, loginAvailable: true }
     session.value = s
 

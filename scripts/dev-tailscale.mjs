@@ -1,10 +1,13 @@
-// Starts `vite dev` on a free local port and shares it on the tailnet with a foreground
-// `tailscale serve` session on the same HTTPS port. Ending this process (Ctrl+C, terminal closed)
-// stops both, and Tailscale drops the mapping with its foreground session. Never uses --bg or Funnel.
+/**
+ * Starts `vite dev` on a free local port and shares it on the tailnet with a foreground
+ * `tailscale serve` session on the same HTTPS port. Ending this process (Ctrl+C, terminal closed)
+ * stops both, and Tailscale drops the mapping with its foreground session. Never uses --bg or Funnel.
+ */
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 
-const FIRST_PORT = 5200 // 5199 stays reserved for `pnpm dev` and the Playwright suite.
+/** 5199 stays reserved for `pnpm dev` and the Playwright suite. */
+const FIRST_PORT = 5200
 
 function tailscaleJson(args) {
   try {
@@ -21,7 +24,7 @@ function tailscaleJson(args) {
   }
 }
 
-// Ports already claimed by Serve, including other foreground sessions.
+/** Ports already claimed by Serve, including other foreground sessions. */
 function servedPorts(config, ports = new Set()) {
   for (const port of Object.keys(config?.TCP ?? {})) {
     ports.add(Number(port))

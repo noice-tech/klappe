@@ -19,7 +19,7 @@ import {
 import { requireShare } from '../lib/share-access'
 
 export function registerFileRoutes(app: Hono<AppEnv>): void {
-  // Hono routes HEAD to GET handlers (and drops the body); the handler skips R2 for HEAD.
+  // EXTERNAL: Hono routes HEAD to GET handlers and drops the body; the handler skips R2 for HEAD.
   app.get('/api/s/:code/files/:fileId', async (c) => {
     const { share } = await requireShare(c)
     const db = c.env.DB
@@ -52,7 +52,6 @@ export function registerFileRoutes(app: Hono<AppEnv>): void {
     const range = resolveRange(c.req.raw, file.size, etag, file.created_at)
 
     if (range.kind === 'unsatisfiable') {
-      // No R2 call. No error code exists for 416 in the contract, so the body is empty.
       return new Response(null, {
         status: 416,
         headers: {

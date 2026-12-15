@@ -134,7 +134,6 @@ export function LoginPage(): JSX.Element {
             : errorText(code)
       )
       setBusy(false)
-      // Clear and refocus: no wrong password stays selected.
       setPassword('')
       queueMicrotask(() => inputRef.current?.focus())
     }

@@ -106,7 +106,6 @@ test.describe('directory download (Chromium)', () => {
     const page = await ctx.newPage()
     await openShare(page, new URL(folder.sharePath, base).toString())
 
-    // A foreign file already sits where Klappe would write C0002.mov.
     const foreignPath = `${root}/Shoot_Day1/Camera-A/C0002.mov`
     const foreignText = 'not from klappe — must survive\n'
     await writeOpfsFile(page, foreignPath, foreignText)
@@ -116,7 +115,6 @@ test.describe('directory download (Chromium)', () => {
     await expect(page.getByTestId('download-panel')).toBeVisible()
     expect(await pickerCalls(page)).toBe(1)
 
-    // Klappe's C0002.mov goes to "C0002 (1).mov"; everything else to its own path.
     const c0002 = layout.get(foreignPath)!
     const expectedSizes = new Map<string, number>()
 
@@ -145,14 +143,12 @@ test.describe('directory download (Chromium)', () => {
       expect(await sha256Opfs(page, p), p).toBe(f.sha256)
     }
 
-    // 0-byte files are created too.
     expect(
       listing.find(
         (f) => f.path === `${root}/Shoot_Day1/A001/GENERAL/INDEX.BIN`
       )?.size
     ).toBe(0)
 
-    // Interrupt: truncate the 40 MiB clip mid-way and delete another file, then run again.
     const bigPath = `${root}/Shoot_Day1/Camera-A/C0003.mov`
     const big = layout.get(bigPath)!
     const keep = 10 * 1024 * 1024 + 7
@@ -170,7 +166,6 @@ test.describe('directory download (Chromium)', () => {
     await traffic.settle()
     const secondRun = traffic.requests.slice(firstRunRequests)
 
-    // The truncated file resumed from the bytes already on disk, validated by the ETag.
     const bigReqs = secondRun.filter(
       (r) => r.fileId === big.id && r.method === 'GET'
     )
@@ -180,11 +175,9 @@ test.describe('directory download (Chromium)', () => {
     expect(bigReqs[0]!.ifRange).toBe(`"${big.sha256}"`)
     expect(bigReqs[0]!.httpStatus).toBe(206)
     expect(await sha256Opfs(page, bigPath)).toBe(big.sha256)
-    // The deleted file came back.
     expect(secondRun.some((r) => r.fileId === gone.id)).toBe(true)
     expect(await sha256Opfs(page, gonePath)).toBe(gone.sha256)
 
-    // Complete files were skipped (no request at all).
     const untouched = [...layout.entries()]
       .filter(([p]) => p !== bigPath && p !== gonePath && p !== foreignPath)
       .map(([, f]) => f.id)
@@ -196,7 +189,6 @@ test.describe('directory download (Chromium)', () => {
       ).toEqual([])
     }
 
-    // The foreign file is still untouched.
     expect(await sha256Opfs(page, foreignPath)).toBe(foreignSha)
     await recordEvidence(testInfo, 'scenario5-directory-download-skip-resume', {
       picker:
@@ -262,7 +254,6 @@ test.describe('directory download (Chromium)', () => {
     const ctx = await newContext()
     await installOpfsDirectoryPicker(ctx)
     const traffic = DownloadTraffic.attach(ctx)
-    // Run 1: the 40 MiB file's response never arrives (held), everything else downloads; then the tab is closed.
     const bigUrl = new RegExp(`/api/s/${folder.code}/files/${big.id}(\\?|$)`)
     const held: import('@playwright/test').Route[] = []
     await ctx.route(bigUrl, (route) => {
@@ -281,12 +272,11 @@ test.describe('directory download (Chromium)', () => {
       timeout: 30_000,
       message: 'big file request issued'
     })
-    await page1.close() // tab closed mid-download
+    await page1.close()
     await ctx.unroute(bigUrl)
     await traffic.settle()
     const run1Count = traffic.requests.length
 
-    // Run 2 in a new tab of the same profile (same OPFS + IndexedDB ownership records).
     const page2 = await ctx.newPage()
     await openShare(page2, new URL(folder.sharePath, base).toString())
 
@@ -303,7 +293,6 @@ test.describe('directory download (Chromium)', () => {
       expect(await sha256Opfs(page2, p), p).toBe(f.sha256)
     }
 
-    // Only the interrupted file is fetched again; every completed file is skipped.
     expect([...new Set(run2.map((r) => r.fileId))]).toEqual([big.id])
     await recordEvidence(
       testInfo,

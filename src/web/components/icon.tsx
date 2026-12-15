@@ -1,4 +1,4 @@
-/*! Heroicons, MIT, (c) Tailwind Labs */
+/*! Heroicons, MIT License, Copyright (c) Tailwind Labs */
 /**
  * Heroicons Micro (16×16, solid), path data copied verbatim. Decorative: hidden from
  * assistive tech. Never scaled (any size-* in `class` is ignored) and never put in a circle.

@@ -58,10 +58,6 @@ import type {
   UploadSource
 } from './types'
 
-// ------------------------------------------------------------------------------------------------
-// Small async helpers
-// ------------------------------------------------------------------------------------------------
-
 function abortError(): DOMException {
   return new DOMException('aborted', 'AbortError')
 }
@@ -242,10 +238,6 @@ class Semaphore {
   }
 }
 
-// ------------------------------------------------------------------------------------------------
-// Control-flow errors inside a file run
-// ------------------------------------------------------------------------------------------------
-
 /** Give up on this file with a user-facing code. */
 class FatalError extends Error {
   constructor(
@@ -268,10 +260,6 @@ class PartsMissingError extends Error {}
 
 /** LINK_INVALID: the whole engine stops. */
 class LinkInvalidError extends Error {}
-
-// ------------------------------------------------------------------------------------------------
-// Engine state
-// ------------------------------------------------------------------------------------------------
 
 type Phase = 'hashing' | 'init' | 'uploading' | 'finishing'
 
@@ -378,10 +366,6 @@ function validPartSize(size: number, ps: unknown): ps is number {
   )
 }
 
-// ------------------------------------------------------------------------------------------------
-// Engine
-// ------------------------------------------------------------------------------------------------
-
 export function createEngine(
   opts: UploadEngineOptions,
   deps: EngineDeps
@@ -478,8 +462,6 @@ export function createEngine(
     pulse.fire()
     schedulePublish()
   })
-
-  // ---- snapshot ---------------------------------------------------------------------------------
 
   function deriveRunning(
     task: Task,
@@ -620,7 +602,7 @@ export function createEngine(
       tickTimer = setInterval(() => {
         const t = now()
 
-        // Timers stop while the machine sleeps: a long gap means connections may be half-open.
+        // EXTERNAL: timers stop while the machine sleeps, and connections may be half-open afterwards.
         if (t - lastTickAt > timing.sleepGapMs) {
           resetConnections()
         }
@@ -635,8 +617,6 @@ export function createEngine(
       speed.reset()
     }
   }
-
-  // ---- task bookkeeping -------------------------------------------------------------------------
 
   function newState(source: UploadSource, key: string): FileUploadState {
     return {
@@ -797,8 +777,6 @@ export function createEngine(
     }
   }
 
-  // ---- waiting ----------------------------------------------------------------------------------
-
   /**
    * Block while paused, offline or over the D1 daily limit. `signal` is the run's signal, or a
    * narrower one (a file's upload loop) that also ends the wait when that loop stops.
@@ -894,11 +872,11 @@ export function createEngine(
             throw e
           }
 
-          f = { status: 0, code: 'NETWORK' } // timed out or reset
+          f = { status: 0, code: 'NETWORK' }
         } else if (isApiFailure(e)) {
           f = e
         } else if (e instanceof TypeError || e instanceof SyntaxError) {
-          // Connection lost while a body was read (fetch rejects with these): a network failure.
+          // EXTERNAL: fetch rejects with these when the connection drops while a body is read.
           f = { status: 0, code: 'NETWORK' }
         } else {
           throw e
@@ -957,8 +935,6 @@ export function createEngine(
     }
   }
 
-  // ---- hashing ----------------------------------------------------------------------------------
-
   async function hashSlice(
     run: Run,
     blob: Blob,
@@ -1008,7 +984,6 @@ export function createEngine(
             haltLinkInvalid()
           }
 
-          // Unknown → the default part size; resume still works whenever it equals partSizeFor().
           incompletePromise = null
 
           return new Map<string, number>()
@@ -1123,8 +1098,6 @@ export function createEngine(
     }
   }
 
-  // ---- part PUT -----------------------------------------------------------------------------------
-
   interface PartContext {
     task: Task
     run: Run
@@ -1183,7 +1156,6 @@ export function createEngine(
 
       const release = await partSlots.acquire(signal)
 
-      // The wait for a slot can be long (other files hold them): re-check before sending.
       if (ctx.stopped() || signal.aborted) {
         release()
         throw abortError()
@@ -1239,7 +1211,6 @@ export function createEngine(
         return res
       } catch (e) {
         run.inflight.delete(n)
-        // Free the request slot before any backoff/status refresh so other parts keep flowing.
         release()
         touch(task)
 
@@ -1248,8 +1219,6 @@ export function createEngine(
         }
 
         if (isAbortError(e)) {
-          // Aborted by pause() (the gate holds the loop until resume(), then the part is resent) or by
-          // resetConnections() (resent at once on a fresh connection).
           continue
         }
 
@@ -1266,9 +1235,7 @@ export function createEngine(
               sleep(backoffDelay(network - 1, random(), timing), signal)
             )
 
-            // The lost response may have been a success (already_done is answered without reading the body).
             try {
-              // Shared with other parts; this part stops waiting for it as soon as the file stops.
               await abortable(ctx.refresh(), signal)
             } catch (re) {
               if (
@@ -1284,7 +1251,6 @@ export function createEngine(
               return null
             }
 
-            // A file that changed or vanished on disk also fails as a network error: re-read it.
             if (network % 3 === 0 && online) {
               const again = await rehash(run, file, start, end)
 
@@ -1363,8 +1329,6 @@ export function createEngine(
   ): Promise<string> {
     return (await hashSlice(run, file.slice(start, end), false)).sha256
   }
-
-  // ---- per-file flow ----------------------------------------------------------------------------
 
   async function runTask(task: Task, run: Run): Promise<void> {
     let restarts = 0
@@ -1455,8 +1419,6 @@ export function createEngine(
     try {
       resp = await initUpload(task, run, initBody)
     } catch (e) {
-      // A listed unfinished session with a non-default part size disappeared meanwhile: a new session
-      // needs partSizeFor(size) at init, so fingerprint again with that size.
       if (
         e instanceof FatalError &&
         e.code === 'BAD_REQUEST' &&
@@ -1520,7 +1482,6 @@ export function createEngine(
     } satisfies Partial<FileUploadState>)
 
     if (upload.partSize !== fp.partSize) {
-      // Never happens with a consistent server; the hashes of the pass would not line up.
       passHashes = null
 
       if (upload.partCount === 1) {
@@ -1545,8 +1506,6 @@ export function createEngine(
   ): Promise<InitUploadResponse> {
     const resp = await callApi(task, run, (sig) => {
       const p = api.initUpload(code, body, sig)
-      // The request is not aborted mid-flight: if the user cancels while it runs, the session it
-      // creates must be aborted as soon as its id is known.
       p.then(
         (r) => {
           if (
@@ -1599,7 +1558,6 @@ export function createEngine(
         run.doneBytes = upload.size
         touch(task)
       },
-      // Single-part sessions have no part rows: nothing to refresh, the PUT is idempotent.
       refresh: async () => undefined,
       stopped: () => false,
       signal: run.signal
@@ -1614,7 +1572,6 @@ export function createEngine(
       return
     }
 
-    // The PUT succeeded but did not return the file (should not happen): init again resolves to skip.
     throw new RestartError('UPLOAD_NOT_FOUND')
   }
 
@@ -1640,7 +1597,6 @@ export function createEngine(
     const queue: number[] = []
     let donePrefix = 0
 
-    // Hash-state cache bookkeeping.
     let bestState: PartHashEvent | null = null
     const heldStates = new Map<number, PartHashEvent>()
     let lastSavedBytes = 0
@@ -1746,8 +1702,6 @@ export function createEngine(
       touch(task)
     }
 
-    // Status refreshes read every done-part row on the server: share one in-flight request between
-    // all parts of this file, and after part network errors refresh at most once per interval.
     let refreshing: Promise<void> | null = null
     let lastRefreshAt = Number.NEGATIVE_INFINITY
 
@@ -1785,7 +1739,6 @@ export function createEngine(
     task.state.skippedBytes = run.doneBytes
     touch(task)
 
-    // ---- hash pass (unless the hash_required pass already produced every part hash) ----
     let passResult: { sha256: string; crc32: number } | null =
       passHashes && knownWhole ? knownWhole : null
 
@@ -1926,12 +1879,10 @@ export function createEngine(
       refillCredit()
     }
 
-    // ---- upload loop + complete ----
     const active = new Map<number, Promise<void>>()
 
     try {
       for (;;) {
-        // Upload every part, until the pass is finished and the server has them all.
         for (;;) {
           run.throwIfAborted()
 
@@ -1991,7 +1942,6 @@ export function createEngine(
           }
 
           if (passResult && queue.length === 0 && active.size === 0) {
-            // Every hashed part was sent but the server still misses some: re-sync.
             await refresh()
             const missing: number[] = []
 
@@ -2065,7 +2015,6 @@ export function createEngine(
           }
 
           if (!queued) {
-            // The server now lists every part: complete again after a short pause.
             await sleep(backoffDelay(0, random(), timing), run.signal)
           }
         }
@@ -2073,7 +2022,6 @@ export function createEngine(
     } finally {
       stopped = true
 
-      // Paused/disposed (not cancelled, not failed): keep the hash state for the next resume.
       if (run.signal.aborted && !run.cancelled && fatal === null) {
         saveState()
       }
@@ -2095,8 +2043,6 @@ export function createEngine(
     }
   }
 
-  // ---- public API -------------------------------------------------------------------------------
-
   const engine: UploadEngine = {
     add(sources) {
       if (disposed) {
@@ -2109,7 +2055,6 @@ export function createEngine(
         const existing = tasks.get(key)
 
         if (existing) {
-          // Same file again: a cancelled or failed row starts over with the new selection.
           if (
             existing.state.status === 'cancelled' ||
             (existing.state.status === 'error' && !existing.run)
@@ -2229,7 +2174,6 @@ export function createEngine(
           if (isApiFailure(e) && e.code === 'LINK_INVALID') {
             haltLinkInvalid()
           }
-          // Otherwise best effort: the session stays listed as unfinished and the cron removes it.
         }
       }
 

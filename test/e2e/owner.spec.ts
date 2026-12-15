@@ -14,7 +14,6 @@ test.describe('owner', () => {
   }) => {
     const page = await (await newContext()).newPage()
     await page.goto('/admin')
-    // Not logged in → the dashboard sends us to the login page.
     await page.waitForURL((u) => u.pathname === '/admin/login')
     await page.getByTestId('login-password').fill('definitely-not-the-password')
     await page.getByTestId('login-submit').click()
@@ -98,11 +97,9 @@ test.describe('owner', () => {
     expect(f7.expiresAt!).toBeLessThanOrEqual(Date.now() + 7 * DAY + 60_000)
     expect(byCode(never.code).expiresAt).toBeNull()
     const fc = byCode(custom.code)
-    // The UI sends the end of the chosen local day.
     expect(fc.expiresAt!).toBeGreaterThan(target.getTime() - DAY)
     expect(fc.expiresAt!).toBeLessThan(target.getTime() + 2 * DAY)
 
-    // Every new folder has a row with its id.
     await ownerPage.reload()
 
     for (const code of [seven.code, never.code, custom.code]) {

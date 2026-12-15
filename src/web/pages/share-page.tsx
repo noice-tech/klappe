@@ -91,7 +91,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const downloadingToDisk =
     job?.mode === 'directory' && job.snapshot.active && !job.snapshot.paused
 
-  // Lifecycle: first load, focus refresh, cleanup.
   useEffect(() => {
     void store.refresh()
 
@@ -111,7 +110,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     }
   }, [store, uploads, downloads])
 
-  // Login/logout in the header changes what this page shows (owner bar, delete buttons).
   const authenticated = session.value?.authenticated
   const firstAuth = useRef(authenticated)
   useEffect(() => {
@@ -123,7 +121,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     void store.refresh()
   }, [authenticated, store])
 
-  // One full sync when a batch of uploads finishes (stats, banner, files from other people).
   const wasActive = useRef(false)
   useEffect(() => {
     if (wasActive.current && !snapshot.active) {
@@ -133,7 +130,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     wasActive.current = snapshot.active
   }, [snapshot.active, store])
 
-  // A ZIP manifest goes stale when files are added or removed (its links would answer 412).
   const fileListVersion = view?.files
   const firstFiles = useRef(fileListVersion)
   useEffect(() => {
@@ -148,7 +144,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     }
   }, [fileListVersion, downloads])
 
-  // Canonical URL (the server redirects navigations; this covers in-app links) and title.
   useEffect(() => {
     if (view && view.folder.sharePath !== pathname.value) {
       navigate(view.folder.sharePath, { replace: true, force: true })
@@ -258,7 +253,6 @@ export function SharePage({ code }: { code: string }): JSX.Element {
 
   const studio = studioName || t('share.studioFallback')
 
-  // Drop zone presentation: large only for the true empty state.
   const quota = view.folder.quotaBytes
 
   const folderFull =

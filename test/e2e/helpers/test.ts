@@ -109,7 +109,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           ownerPassword(),
           randomClientIp()
         ).then((api) => api.ownerCookie!)
-        // A failed login must not poison later tests of this worker.
         pending.catch(() => {
           pending = undefined
         })
@@ -123,7 +122,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     async ({ browser, workerBaseURL, ownerCookie }, use) => {
       await warmUpDevServer(browser, workerBaseURL, ownerCookie).catch(
         (err: unknown) => {
-          // Never fail the run here: the tests report real problems with better context.
           console.warn(
             `E2E warm-up failed: ${err instanceof Error ? err.message : String(err)}`
           )
@@ -217,7 +215,7 @@ async function warmUpDevServer(
       Date.now() < deadline &&
       (await api.share(folder.code)).files.length === 0
     ) {
-      // A dependency-optimisation reload drops the selection: select again after it.
+      // EXTERNAL: Vite's dependency-optimisation reload drops the selection: select again after it.
       await page.waitForTimeout(1_000)
 
       if ((await page.getByTestId('upload-row').count()) === 0) {

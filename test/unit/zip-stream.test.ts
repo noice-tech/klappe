@@ -23,8 +23,6 @@ import {
   type ZipObjectSource
 } from '../../src/worker/zip/stream'
 
-// ---- helpers -------------------------------------------------------------------------------------
-
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
 
@@ -165,8 +163,6 @@ function parseZip(bytes: Uint8Array): ParsedEntry[] {
 
   return out
 }
-
-// ---- streamZipRange ---------------------------------------------------------------------------
 
 describe('streamZipRange', () => {
   const files: [string, number][] = [
@@ -328,8 +324,6 @@ describe('streamZipRange', () => {
   })
 })
 
-// ---- handlers against local D1 + R2 ------------------------------------------------------------
-
 describe('zip handlers (local D1 + R2)', () => {
   const folder: FolderRow = {
     id: 'zipfolder00000000001',
@@ -347,8 +341,8 @@ describe('zip handlers (local D1 + R2)', () => {
   }
 
   const share: ShareContext = { code: folder.code, folder, isOwner: false }
-  const contents = new Map<string, Uint8Array>() // path → bytes
-  const ids = new Map<string, string>() // path → id
+  const contents = new Map<string, Uint8Array>()
+  const ids = new Map<string, string>()
 
   const paths = [
     'A001/CLIP/A001C001.MXF',
@@ -487,8 +481,8 @@ describe('zip handlers (local D1 + R2)', () => {
     expect(parsed.map((p) => p.name)).toEqual([
       'A001/CLIP/A001C001.MXF',
       'A001/CLIP/A001C002.MXF',
-      'A001/CLIP/a_b.txt', // "a:b.txt" sanitised, first in path order
-      `A001/CLIP/a_b (${id8}).txt`, // the real "a_b.txt" collides with it
+      'A001/CLIP/a_b.txt',
+      `A001/CLIP/a_b (${id8}).txt`,
       'A001/empty.txt',
       'A001X/other.txt',
       'Übersicht.pdf'
@@ -512,9 +506,7 @@ describe('zip handlers (local D1 + R2)', () => {
       'CLIP',
       'CLIP'
     ])
-    // "A001" must not match "A001X"
     expect((await manifest('A001')).fileCount).toBe(5)
-    // leading/trailing slashes are canonicalised
     expect((await manifest('/A001/')).prefix).toBe('A001')
   })
 
@@ -572,7 +564,6 @@ describe('zip handlers (local D1 + R2)', () => {
     const a = (await manifest()).archives[0]!
     const full = new Uint8Array(await (await call(a.url)).arrayBuffer())
 
-    // ranges stitched together == full body
     const cuts = [0, 17, 1500, 1501, 4000, a.size - 100, a.size]
     const parts: Uint8Array[] = []
 
@@ -593,12 +584,10 @@ describe('zip handlers (local D1 + R2)', () => {
 
     expect(concat(parts)).toEqual(full)
 
-    // open-ended resume
     let res = await call(a.url, { headers: { range: 'bytes=1234-' } })
     expect(res.status).toBe(206)
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(full.subarray(1234))
 
-    // If-Range: a date never validates, a foreign ETag neither → 200 full
     res = await call(a.url, {
       headers: {
         range: 'bytes=10-20',
@@ -616,12 +605,10 @@ describe('zip handlers (local D1 + R2)', () => {
     expect(res.status).toBe(200)
     await res.arrayBuffer()
 
-    // 416
     res = await call(a.url, { headers: { range: `bytes=${a.size}-` } })
     expect(res.status).toBe(416)
     expect(res.headers.get('content-range')).toBe(`bytes */${a.size}`)
 
-    // HEAD: headers only
     res = await call(a.url, { method: 'HEAD' })
     expect(res.status).toBe(200)
     expect(res.headers.get('etag')).toBe(a.etag)
@@ -630,7 +617,6 @@ describe('zip handlers (local D1 + R2)', () => {
     expect(res.status).toBe(206)
     expect(res.headers.get('content-range')).toBe(`bytes 0-9/${a.size}`)
 
-    // hand-made URL without v is allowed; a stale v → 412 before any byte
     res = await call(`/api/s/${folder.code}/zip/1`)
     expect(res.status).toBe(200)
     await res.arrayBuffer()
@@ -661,7 +647,6 @@ describe('zip handlers (local D1 + R2)', () => {
   })
 
   it('>4 GiB rows: ordered last, ZIP64 layout, CD served without touching their data', async () => {
-    // Rows only (no 5 GiB objects): the manifest and CD/tail ranges never read file data.
     await insertFile('big/a-huge.mov', null, 5 * 1024 ** 3)
     await insertFile('big/b-small.txt', randomBytes(20))
     await insertFile('big/c-huge.mov', null, 4 * 1024 ** 3 + 1)
@@ -705,7 +690,6 @@ describe('zip handlers (local D1 + R2)', () => {
     expect(res.status).toBe(206)
     const tail = new Uint8Array(await res.arrayBuffer())
     expect(tail.length).toBe(expected.total - expected.cdOffset)
-    // names in CD order: the small (non-ZIP64) entry comes first
     const cd = concat([...cdChunks(expected, 0, expected.cdSize)])
     const dec = new TextDecoder()
 
@@ -719,7 +703,6 @@ describe('zip handlers (local D1 + R2)', () => {
 
     expect(nameAt(tail, 0)).toBe('big/b-small.txt')
     expect(nameAt(cd, 0)).toBe('big/b-small.txt')
-    // ZIP64 EOCD present
     expect(new DataView(tail.buffer).getUint32(tail.length - 98, true)).toBe(
       0x06064b50
     )

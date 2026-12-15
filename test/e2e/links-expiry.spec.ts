@@ -30,7 +30,6 @@ test.describe('links and expiry', () => {
     const guest = await (await newContext()).newPage()
     await openShare(guest, url)
 
-    // Owner sets the expiry a few seconds ahead and we wait (PATCH also accepts a past date; creation does not).
     const expiresAt = Date.now() + 3_000
 
     const patched = await owner.updateFolder(folder.id, {
@@ -40,12 +39,10 @@ test.describe('links and expiry', () => {
     expect(patched.expiresAt).toBe(expiresAt)
     await sleep(Math.max(0, expiresAt - Date.now()) + 500)
 
-    // Guest: expired page right away, with 404 on the navigation.
     const nav = await guest.goto(url)
     expect(nav?.status()).toBe(404)
     await expect(guest.getByTestId('expired-page')).toBeVisible()
     await expect(guest.getByTestId('drop-zone')).toHaveCount(0)
-    // API and file URLs: indistinguishable from a wrong link.
     const api = await guestApi.json('GET', `/api/s/${folder.code}`)
     expect(api.status).toBe(404)
     expect(errorCodeOf(api.body)).toBe('LINK_INVALID')
@@ -53,11 +50,9 @@ test.describe('links and expiry', () => {
     expect(dl.status).toBe(404)
     expect(errorCodeOf(dl.body)).toBe('LINK_INVALID')
 
-    // The owner cannot open it through the link either …
     const ownerPage = await (await newContext({ owner: true })).newPage()
     await ownerPage.goto(url)
     await expect(ownerPage.getByTestId('expired-page')).toBeVisible()
-    // … but sees it in the dashboard as expired, and can extend it.
     const listed = (await owner.listFolders()).find((f) => f.id === folder.id)
     expect(listed?.expired).toBe(true)
     await owner.updateFolder(folder.id, { expiry: { kind: 'days', days: 7 } })
@@ -101,7 +96,6 @@ test.describe('links and expiry', () => {
       expect(new URL(guestPage.url()).pathname).toBe(folder.sharePath)
     }
 
-    // Query strings survive the redirect.
     const res = await fetch(new URL(`/wrong-${folder.code}?x=1`, base), {
       redirect: 'manual',
       headers: { 'sec-fetch-mode': 'navigate', accept: 'text/html' }
@@ -132,7 +126,6 @@ test.describe('links and expiry', () => {
     await expect(bar).toBeVisible()
     await expect(bar.getByTestId('owner-expiry')).toBeVisible()
 
-    // New link (with confirmation).
     await bar.getByTestId('owner-new-link').click()
     await ownerPage.getByTestId('confirm-ok').click()
     await expect
@@ -147,7 +140,6 @@ test.describe('links and expiry', () => {
     )
     await openShare(guest, new URL(renewed.sharePath, base).toString())
 
-    // Delete folder (cancel first, then confirm).
     const newUrl = new URL(renewed.sharePath, base).toString()
     await openShare(ownerPage, newUrl)
     await ownerPage.getByTestId('owner-delete-folder').click()

@@ -82,7 +82,7 @@ window.addEventListener('popstate', () => {
       new URL(currentUrl, location.href).pathname &&
     !confirmLeave()
   ) {
-    // Undo the browser's history move: put the page we are staying on back on top.
+    // EXTERNAL: popstate cannot be cancelled; push the page we stay on back on top.
     history.pushState(null, '', currentUrl)
 
     return

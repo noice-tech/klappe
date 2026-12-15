@@ -292,10 +292,6 @@ export async function uploadFile(
   return (await jsonOf<{ file: FileDto }>(done)).file
 }
 
-// ------------------------------------------------------------------------------------------------
-// Direct worker calls with an instrumented D1 binding (D1 call count + meta.rows_written)
-// ------------------------------------------------------------------------------------------------
-
 export interface Meter {
   calls: number
   rowsWritten: number
@@ -403,7 +399,7 @@ export async function direct(
     props: {}
   } as unknown as ExecutionContext
 
-  // In-process Requests with a buffer body carry no Content-Length header; real clients always send it.
+  // EXTERNAL: in-process Requests with a buffer body carry no Content-Length header; real clients always send it.
   const headers = new Headers(init.headers)
 
   if (init.body instanceof Uint8Array && !headers.has('content-length')) {

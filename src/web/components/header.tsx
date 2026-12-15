@@ -55,7 +55,6 @@ export function Header(): JSX.Element {
   const name = b.studioName.trim()
   const path = pathname.value
 
-  // Close the mobile menu on navigation.
   useEffect(() => setOpen(false), [path])
 
   const onLogout = async () => {
@@ -64,7 +63,6 @@ export function Header(): JSX.Element {
     try {
       await logout()
     } catch {
-      /* the cookie is cleared server-side on the next valid request anyway */
     } finally {
       setBusy(false)
       setOpen(false)

@@ -18,8 +18,6 @@ import {
 const GiB = 1024 ** 3
 const enc = new TextEncoder()
 
-// ---- helpers -------------------------------------------------------------------------------------
-
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
 
@@ -133,7 +131,6 @@ function parseZip(
     count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff
 
   if (zip64Eocd) {
-    // frozen choice: all markers when the ZIP64 EOCD exists
     expect([count, eocd.getUint16(8, true), cdSize, cdOffset]).toEqual([
       0xffff, 0xffff, 0xffffffff, 0xffffffff
     ])
@@ -215,7 +212,7 @@ function parseZip(
           q += 8
         }
 
-        expect(q).toBe(x + 4 + size) // no extra fields beyond the markers
+        expect(q).toBe(x + 4 + size)
       } else if (tag === 0x5455) {
         expect(size).toBe(5)
         expect(v.getUint8(q)).toBe(1)
@@ -228,9 +225,8 @@ function parseZip(
     expect(x).toBe(xend)
     expect(usize).toBe(csize)
     expect(versionNeeded).toBe(had64 ? 45 : 20)
-    expect(lfhOffset).toBe(expectedLfh) // contiguous, no gaps
+    expect(lfhOffset).toBe(expectedLfh)
 
-    // local header must agree with the central one
     const l = dv(read(lfhOffset, 30))
     expect(l.getUint32(0, true)).toBe(0x04034b50)
     expect(l.getUint16(4, true)).toBe(versionNeeded)
@@ -254,7 +250,7 @@ function parseZip(
       const size = lv.getUint16(y + 2, true)
 
       if (tag === 0x0001) {
-        expect(size).toBe(16) // both sizes, never an offset in the LFH
+        expect(size).toBe(16)
         lsize = Number(lv.getBigUint64(y + 4, true))
         lcsize = Number(lv.getBigUint64(y + 12, true))
       } else if (tag === 0x5455) {
@@ -309,8 +305,6 @@ function headerBytesTotal(layout: ZipLayoutCore): number {
 
   return n
 }
-
-// ---- tests -----------------------------------------------------------------------------------
 
 describe('zip layout: worked example', () => {
   const entries = [
@@ -370,7 +364,7 @@ describe('zip layout: worked example', () => {
     ).toEqual([
       ['first.txt', 6, 0, 20],
       ['A001/huge.mov', 4 * GiB + 5, 54, 45],
-      ['after.txt', 18, 4_294_967_427, 45] // offset-only ZIP64: version 45 in both headers
+      ['after.txt', 18, 4_294_967_427, 45]
     ])
   })
 })
@@ -379,12 +373,12 @@ describe('zip layout: thresholds', () => {
   it('size 0xFFFFFFFF needs ZIP64, 0xFFFFFFFE does not', () => {
     const a = computeLayout([entry('a', 0xfffffffe)], { timezone: 'UTC' })
     expect(a.entries[0]!.needSize).toBe(false)
-    expect(a.zip64Eocd).toBe(true) // only because the CD starts beyond 4 GiB
+    expect(a.zip64Eocd).toBe(true)
     expect(a.total).toBe(30 + 1 + 9 + 0xfffffffe + 46 + 1 + 9 + 56 + 20 + 22)
     parseZip(layoutReader(a), a.total)
     const b = computeLayout([entry('a', 0xffffffff)], { timezone: 'UTC' })
     expect(b.entries[0]!.needSize).toBe(true)
-    expect(b.zip64Eocd).toBe(true) // cdOffset ≥ 0xFFFFFFFF
+    expect(b.zip64Eocd).toBe(true)
     expect(b.total).toBe(
       30 + 1 + 20 + 9 + 0xffffffff + 46 + 1 + 20 + 9 + 56 + 20 + 22
     )
@@ -392,7 +386,6 @@ describe('zip layout: thresholds', () => {
   })
 
   it('an LFH offset of exactly 0xFFFFFFFF needs ZIP64', () => {
-    // first entry ends exactly at 0xFFFFFFFF: LFH(30+1+9) + data
     const first = 0xffffffff - 40
 
     const l = computeLayout([entry('a', first), entry('b', 1)], {
@@ -484,7 +477,7 @@ describe('zip layout: real bytes', () => {
     })
 
     const l = computeLayout(es, { timezone: 'Europe/Berlin' })
-    expect(l.segments.filter((s) => s.kind === 'data').length).toBe(3) // 0-byte entry has none
+    expect(l.segments.filter((s) => s.kind === 'data').length).toBe(3)
     const bytes = materialize(l, data)
     expect(bytes.length).toBe(l.total)
     const parsed = parseZip((o, n) => bytes.subarray(o, o + n), bytes.length)
@@ -498,7 +491,6 @@ describe('zip layout: real bytes', () => {
         e.crc32
       )
       expect(p.utMtime).toBe(Math.floor(e.lastModified / 1000))
-      // 10:30:41 UTC in January = 11:30:40 in Berlin (2-second resolution)
       expect(p.dosTime).toBe((11 << 11) | (30 << 5) | 20)
       expect(p.dosDate).toBe(((2025 - 1980) << 9) | (1 << 5) | (15 + i))
     })
@@ -521,7 +513,7 @@ describe('zip layout: real bytes', () => {
     const l = computeLayout(es, { timezone: 'UTC' })
     const full = concat(cdChunks(l, 0, l.cdSize))
     expect(full.length).toBe(l.cdSize)
-    expect([...cdChunks(l, 0, l.cdSize)].length).toBeGreaterThan(1) // chunked
+    expect([...cdChunks(l, 0, l.cdSize)].length).toBeGreaterThan(1)
 
     for (const [a, b] of [
       [0, 1],
@@ -547,7 +539,6 @@ describe('zip layout: real bytes', () => {
 
 describe('zip layout: DOS time', () => {
   it('converts to the archive timezone including DST', () => {
-    // 2026-07-01 12:00:00Z → 14:00 CEST; 2026-01-01 12:00:00Z → 13:00 CET
     expect(
       dosDateTime(Date.UTC(2026, 6, 1, 12, 0, 0), 'Europe/Berlin')
     ).toEqual({
@@ -560,7 +551,6 @@ describe('zip layout: DOS time', () => {
     expect(dosDateTime(Date.UTC(2026, 0, 1, 12, 0, 0), 'UTC').time).toBe(
       12 << 11
     )
-    // day rollover: 23:30Z → 00:30 next day in Berlin
     expect(
       dosDateTime(Date.UTC(2026, 11, 31, 23, 30, 0), 'Europe/Berlin')
     ).toEqual({
@@ -638,7 +628,6 @@ describe('zip layout: ETag and planning', () => {
     const tags = new Set((await Promise.all(variants)).map((l) => l.etag))
     expect(tags.size).toBe(variants.length)
     expect(tags.has(base.etag)).toBe(false)
-    // the R2 key is not part of the bytes, so it is not part of the ETag either
     expect(
       (
         await buildLayout([{ ...es[0]!, key: 'other' }, es[1]!], {

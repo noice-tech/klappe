@@ -25,9 +25,7 @@ function errorFromXhr(xhr: XMLHttpRequest): ApiClientError {
 
   try {
     body = JSON.parse(xhr.responseText) as ErrorBody
-  } catch {
-    /* not JSON */
-  }
+  } catch {}
 
   const ra = Number(xhr.getResponseHeader('retry-after'))
 
@@ -70,9 +68,8 @@ export function putPartXhr(req: PartPutRequest): Promise<PartUploadResponse> {
       fn()
     }
 
-    // Progress-stall watchdog: after sleep or a network switch a connection can stay half-open and
-    // fire neither error nor timeout for a long time. No progress (upload or response) for
-    // stallTimeoutMs → abort and report a network error so the engine re-syncs and resends.
+    // EXTERNAL: after sleep or a network switch a connection can stay half-open and fire neither
+    // error nor timeout, so a progress stall aborts and reports a network error.
     let lastActivity = Date.now()
 
     const bump = () => {
@@ -138,15 +135,13 @@ export function putPartXhr(req: PartPutRequest): Promise<PartUploadResponse> {
           try {
             resolve(JSON.parse(xhr.responseText) as PartUploadResponse)
           } catch {
-            // A cut-off or mangled success body: the part may well be stored. Report a network error
-            // so the engine refreshes the session status instead of failing the file.
             reject(new ApiClientError(0, 'NETWORK', 'unreadable part response'))
           }
 
           return
         }
 
-        // Status 0 on load can happen when the connection drops mid-response.
+        // EXTERNAL: XHR can fire load with status 0 when the connection drops mid-response.
         reject(
           xhr.status === 0
             ? new ApiClientError(0, 'NETWORK', 'network error')

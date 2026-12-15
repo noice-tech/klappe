@@ -72,7 +72,7 @@ const repoRoot = path.resolve(
 
 const SELF = fileURLToPath(import.meta.url)
 
-// Protocol constants (mirrors src/shared/constants.ts; kept in sync by the E2E/unit suites).
+/** Mirrors src/shared/constants.ts; kept in sync by the E2E/unit suites. */
 const MIN_PART_BYTES = 16 * MiB
 const MAX_PART_BYTES = 90 * MiB
 const MAX_PARTS = 10_000
@@ -95,8 +95,6 @@ function partRange(size, n, partSize) {
 
   return { start, end: Math.min(size, start + partSize) }
 }
-
-// ---- small utils ----------------------------------------------------------------------------------
 
 function parseSize(text) {
   const m = /^(\d+(?:\.\d+)?)\s*([kmgt]?)(i?b?)$/i.exec(String(text).trim())
@@ -199,8 +197,6 @@ function randomClientIp() {
   return `198.${18 + (b[0] & 1)}.${b[1]}.${Math.max(1, b[2])}`
 }
 
-// ---- HTTP client ------------------------------------------------------------------------------------
-
 function isLocal(baseURL) {
   const host = new URL(baseURL).hostname
 
@@ -216,8 +212,8 @@ class Api {
   async fetch(p, init = {}) {
     const headers = new Headers(init.headers)
 
-    // A per-run client key keeps the local rate limiter apart from other runs. Cloudflare's edge
-    // refuses requests that set this header (error 1000), so it is only sent to a local server.
+    // EXTERNAL: Cloudflare's edge refuses requests that set this header (error 1000), so the per-run
+    // client key that keeps the local rate limiter apart from other runs only goes to a local server.
     if (isLocal(this.baseURL)) {
       headers.set('CF-Connecting-IP', this.clientIp)
     }
@@ -301,8 +297,6 @@ async function healthy(baseURL) {
   }
 }
 
-// ---- process / memory / disk sampling ---------------------------------------------------------------
-
 /** pid → { ppid, rssKb } for every process (Linux /proc, else `ps`). */
 function processTable() {
   const table = new Map()
@@ -319,9 +313,7 @@ function processTable() {
         const rssKb = Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1] ?? 0)
         const hwmKb = Number(/^VmHWM:\s+(\d+)/m.exec(status)?.[1] ?? 0)
         table.set(Number(name), { ppid, rssKb, hwmKb })
-      } catch {
-        // process vanished
-      }
+      } catch {}
     }
 
     return table
@@ -399,8 +391,8 @@ function freeBytes(dir) {
 
 class Sampler {
   constructor({ serverRoots, clientRoots, diskDirs }) {
-    this.serverRoots = serverRoots // () => pid[]
-    this.clientRoots = clientRoots // () => pid[]
+    this.serverRoots = serverRoots
+    this.clientRoots = clientRoots
     this.diskDirs = diskDirs
     this.peakServerRss = 0
     this.peakClientRss = 0
@@ -438,9 +430,7 @@ class Sampler {
     for (const d of this.diskDirs) {
       try {
         this.minFree.set(d, Math.min(this.minFree.get(d), freeBytes(d)))
-      } catch {
-        // dir removed
-      }
+      } catch {}
     }
   }
   start(intervalMs = 1000) {
@@ -456,8 +446,6 @@ class Sampler {
     this.sample()
   }
 }
-
-// ---- dev server management ----------------------------------------------------------------------------
 
 function startServer(baseURL) {
   const port = new URL(baseURL).port || '80'
@@ -506,13 +494,9 @@ async function stopServer(child) {
   if (child.exitCode === null) {
     try {
       process.kill(-child.pid, 'SIGKILL')
-    } catch {
-      // gone
-    }
+    } catch {}
   }
 }
-
-// ---- generation -------------------------------------------------------------------------------------
 
 async function generateFile(file, size, seed) {
   const key = createHash('sha256').update(`key:${seed}`).digest()
@@ -589,8 +573,6 @@ async function readPart(fh, size, n, partSize, buf) {
 
   return buf.subarray(0, len)
 }
-
-// ---- upload child ---------------------------------------------------------------------------------------
 
 /**
  * Child process: init (resume-aware) and upload the missing parts with `parallel` PUTs in flight,
@@ -822,8 +804,6 @@ function runUploadChild(stateFile, onEvent, run = 0) {
   return { pid: child.pid, done }
 }
 
-// ---- download -------------------------------------------------------------------------------------------
-
 /**
  * Downloads [0, size) in Range chunks and hashes the stream. One chunk is cut off at `interruptAt`
  * and resumed from the exact offset. Returns { sha256, ms, interruptedAt, requests }.
@@ -892,7 +872,7 @@ async function rangedDownload(
           hash.update(chunk)
           pos += chunk.length
           interrupted = pos
-          ac.abort() // simulate the connection dropping mid-body
+          ac.abort()
           break
         }
 
@@ -910,7 +890,7 @@ async function rangedDownload(
       )
     }
 
-    offset = pos // resume from exactly what we have
+    offset = pos
   }
 
   return {
@@ -920,8 +900,6 @@ async function rangedDownload(
     requests: requests.length
   }
 }
-
-// ---- main -----------------------------------------------------------------------------------------------
 
 function parseArgs(argv) {
   const o = {
@@ -1068,7 +1046,7 @@ async function main() {
   }
 
   const stateDir = o.stateDir
-  const stateDisk = existsSync(stateDir) ? stateDir : repoRoot // where local R2 writes its copy
+  const stateDisk = existsSync(stateDir) ? stateDir : repoRoot
 
   const report = {
     startedAt: new Date().toISOString(),
@@ -1076,7 +1054,6 @@ async function main() {
     checks
   }
 
-  // Server
   let server = null
 
   if (!(await healthy(o.baseURL))) {
@@ -1112,7 +1089,6 @@ async function main() {
     )
   }
 
-  // Disk pre-check: the generated file + the local R2 copy (if .wrangler is on the same device).
   const free0 = freeBytes(o.dir)
   const sameDevice = (await stat(o.dir)).dev === (await stat(stateDisk)).dev
   const needed = o.size * (sameDevice ? 2 : 1) + 2 * GiB
@@ -1151,7 +1127,6 @@ async function main() {
   let owner = null
 
   try {
-    // 1. Generate
     log(`generating ${fmtBytes(o.size)} → ${file}`)
     const gen = await generateFile(file, o.size, o.seed)
     const lastModified = Math.floor((await stat(file)).mtimeMs)
@@ -1166,7 +1141,6 @@ async function main() {
       `generated in ${(gen.ms / 1000).toFixed(1)} s (${fmtRate(o.size, gen.ms)}), sha256 ${gen.sha256}`
     )
 
-    // 2. Folder
     const clientIp = randomClientIp()
     owner = await login(o.baseURL, clientIp)
     const settings = await owner.ok('GET', '/api/admin/settings')
@@ -1199,7 +1173,7 @@ async function main() {
         size: o.size,
         lastModified,
         clientPath,
-        clientId: `large-transfer-${randomBytes(6).toString('hex')}`, // same id across restarts → own claims can be taken over
+        clientId: `large-transfer-${randomBytes(6).toString('hex')}`,
         parallel: o.parallel,
         sha256: gen.sha256,
         crc32: gen.crc32
@@ -1209,7 +1183,6 @@ async function main() {
       `upload: ${partCount} parts × ${fmtBytes(partSize)}, ${o.parallel} in flight; kill at ${Math.round(o.killAt * 100)}%`
     )
 
-    // 3a. Upload until kill
     const killAfter = Math.max(1, Math.floor(partCount * o.killAt))
     const stored1 = new Set()
     let lastLog = Date.now()
@@ -1262,7 +1235,6 @@ async function main() {
       throughput: fmtRate(storedBytes1, ms1)
     }
 
-    // 3b. Optional server restart while the client is down
     if (o.restartServer && server) {
       log('restarting the dev server')
       await stopServer(server)
@@ -1283,7 +1255,6 @@ async function main() {
       inc ? `${inc.doneParts} parts done` : 'missing'
     )
 
-    // 3c. Restart the client: must resume
     const t2 = Date.now()
     let stored2 = 0
     lastLog = Date.now()
@@ -1350,10 +1321,9 @@ async function main() {
         : `${sent2.size} parts sent in run 2`
     )
 
-    // A part whose PUT was still in flight when the client was SIGKILLed may be finished by the server
-    // after the resumed init read doneParts (the kernel had already delivered the body). Run 2 then sends
-    // it once more and gets "already_done". That is not a retransmission of a confirmed part, so only
-    // parts confirmed before the kill count as a failure here; the in-flight ones are reported.
+    // EXTERNAL: a part whose PUT was in flight at SIGKILL may still be finished by the server (the kernel
+    // had delivered the body), so run 2 can get "already_done" for it. Only parts confirmed before the
+    // kill count as a failure; the in-flight ones are reported.
     const inflightAtKill = new Set(
       run1.events
         .filter((e) => e.type === 'sending' && !stored1.has(e.n))
@@ -1409,7 +1379,6 @@ async function main() {
       )
     }
 
-    // 4. Download with Range chunks + one mid-body interruption
     const fileDto = done2.file
 
     const head = await new Api(o.baseURL, clientIp).fetch(fileDto.downloadUrl, {
@@ -1495,7 +1464,6 @@ async function main() {
           204
         )
 
-        // Run the cron past the R2 deletion grace period (2 h) so the local R2 copy is purged.
         for (let i = 0; i < 3; i++) {
           const r = await fetch(
             new URL(

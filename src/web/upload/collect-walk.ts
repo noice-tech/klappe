@@ -120,7 +120,6 @@ export async function walkEntries(
     out.push(s)
   }
 
-  // Explicit stack instead of recursion: camera cards can nest deep and hold thousands of entries.
   const stack: WalkEntry[] = [...roots].reverse()
 
   while (stack.length > 0) {

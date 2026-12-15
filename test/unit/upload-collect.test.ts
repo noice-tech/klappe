@@ -102,7 +102,7 @@ describe('collect: drag & drop walking', () => {
     const dir = dirEntry('/big', children, { batch: 100 })
     const out = await walkEntries([dir])
     expect(out).toHaveLength(250)
-    expect(dir.reads).toBe(4) // 100 + 100 + 50 + []
+    expect(dir.reads).toBe(4)
   })
 
   it('reports unreadable files and directories instead of dropping them', async () => {

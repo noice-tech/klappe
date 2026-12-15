@@ -137,11 +137,9 @@ describe('owner auth', () => {
     expect(statuses.filter((s) => s === 429).length).toBe(4)
     const limited = results.find((r) => r.status === 429)!
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
-    // Even the right password is refused while limited.
     const right = await loginReq(PASSWORD, ip)
     expect(right.status).toBe(429)
     expect(await errorCode(right)).toBe('RATE_LIMITED')
-    // Another key is unaffected.
     expect((await loginReq(PASSWORD, '203.0.113.51')).status).toBe(204)
   })
 

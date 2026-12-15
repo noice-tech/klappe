@@ -115,9 +115,7 @@ async function streamInto(
   } finally {
     try {
       reader.releaseLock()
-    } catch {
-      /* already released */
-    }
+    } catch {}
   }
 
   if (total !== blob.size) {
@@ -223,7 +221,7 @@ export function createHashCore(
           crc.load(st.crc32)
           from = st.partsHashed + 1
         } catch {
-          // Incompatible/corrupt state (other hash-wasm build): start over, the result is the same.
+          // EXTERNAL: hash-wasm rejects a saved state from another build; starting over gives the same result.
           whole.init()
           crc.init()
           from = 1

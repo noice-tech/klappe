@@ -28,8 +28,6 @@ const HASH = 'a'.repeat(64)
 /** Past the grace period of every queue row the triggers stamp with the real clock. */
 const afterGrace = () => Date.now() + R2_DELETION_GRACE_MS + HOUR
 
-// ---- fixtures ------------------------------------------------------------------------------------
-
 async function insertFolder(
   opts: { expiresAt?: number | null; name?: string } = {}
 ): Promise<string> {
@@ -229,8 +227,6 @@ beforeEach(async () => {
   }
 })
 
-// ---- tests ---------------------------------------------------------------------------------------
-
 describe('cleanup: expired folders', () => {
   it('deletes expired folders only, and purges their objects after the grace period', async () => {
     const now = Date.now()
@@ -254,7 +250,6 @@ describe('cleanup: expired folders', () => {
     expect(
       await count('SELECT COUNT(*) AS n FROM folders WHERE id = ?', expired)
     ).toBe(0)
-    // One prefix purge plus one multipart abort; no per-file rows.
     expect(
       await count(
         'SELECT COUNT(*) AS n FROM folder_purges WHERE folder_id = ?',
@@ -262,7 +257,6 @@ describe('cleanup: expired folders', () => {
       )
     ).toBe(1)
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(1)
-    // Still inside the grace period: nothing touched in R2.
     expect(first.r2ObjectsDeleted).toBe(0)
     expect(first.r2MultipartAborted).toBe(0)
     expect(await r2Exists(expiredFile.key)).toBe(true)
@@ -278,7 +272,6 @@ describe('cleanup: expired folders', () => {
     ).toBe(false)
     expect(await count('SELECT COUNT(*) AS n FROM folder_purges')).toBe(0)
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(0)
-    // Other folders are untouched.
     expect(await r2Exists(keptFile.key)).toBe(true)
     expect(await r2Exists(neverFile.key)).toBe(true)
     expect(await count('SELECT COUNT(*) AS n FROM files')).toBe(2)
@@ -340,7 +333,6 @@ describe('cleanup: big expired folders (D1 row budget)', () => {
     expect(
       await count('SELECT file_count AS n FROM folders WHERE id = ?', big)
     ).toBe(4)
-    // One prefix purge row, no per-file queue rows; nothing purged while the folder row exists.
     expect(await count('SELECT COUNT(*) AS n FROM folder_purges')).toBe(1)
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(0)
     expect(
@@ -353,7 +345,6 @@ describe('cleanup: big expired folders (D1 row budget)', () => {
       ).r2ObjectsDeleted
     ).toBe(0)
 
-    // An owner extending the folder stops the chunked deletion.
     await env.DB.prepare('UPDATE folders SET expires_at = ? WHERE id = ?')
       .bind(now + DAY, big)
       .run()
@@ -423,14 +414,12 @@ describe('cleanup: stale uploads and claims', () => {
         staleMulti.id
       )
     ).toBe(0)
-    // Reservation released by the trigger.
     expect(
       await count(
         'SELECT reserved_bytes AS n FROM folders WHERE id = ?',
         folder
       )
     ).toBe(reservedBefore - 40 * 1024 * 1024 - 10)
-    // Queued, but the grace period keeps R2 untouched for now.
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(2)
     expect(await multipartOpen(staleMulti.key, staleMulti.r2UploadId!)).toBe(
       true
@@ -444,7 +433,6 @@ describe('cleanup: stale uploads and claims', () => {
     )
     expect(await r2Exists(staleSingle.key)).toBe(false)
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(0)
-    // The active upload is untouched.
     expect(await multipartOpen(active.key, active.r2UploadId!)).toBe(true)
   })
 
@@ -493,7 +481,6 @@ describe('cleanup: stale uploads and claims', () => {
     await insertPart(idle.id, 1, 'done', now - PART_CLAIM_TTL_MS - 2 * HOUR)
     await insertPart(idle.id, 2, 'pending', now - PART_CLAIM_TTL_MS - HOUR)
 
-    // A slow but live upload: its claim is old, but another part finished recently.
     const live = await insertUpload(folder, 'live.mov', {
       updatedAt: now - 10 * 60 * 1000,
       multipart: true
@@ -501,7 +488,6 @@ describe('cleanup: stale uploads and claims', () => {
 
     await insertPart(live.id, 1, 'pending', now - PART_CLAIM_TTL_MS - HOUR)
 
-    // Fresh claim on an idle upload.
     const idle2 = await insertUpload(folder, 'idle2.mov', {
       updatedAt: now - PART_CLAIM_TTL_MS - HOUR,
       multipart: true
@@ -525,7 +511,6 @@ describe('cleanup: stale uploads and claims', () => {
       ])
     )
     expect(parts.results).toHaveLength(3)
-    // Done parts never change the upload's counters back.
     expect(
       await count('SELECT done_parts AS n FROM uploads WHERE id = ?', idle.id)
     ).toBe(1)
@@ -552,10 +537,10 @@ describe('cleanup: R2 deletion queue', () => {
     const live = await insertFile(folder, 'live.mov')
     await env.DB.prepare('DELETE FROM files WHERE id = ?')
       .bind(deleted.id)
-      .run() // trigger queues the key
+      .run()
     await env.FILES.put('branding/logo-old', 'png')
     await queueDeletion('branding/logo-old', null)
-    await queueDeletion(live.key, null) // impossible row: must be dropped, object kept
+    await queueDeletion(live.key, null)
 
     const report = await runCleanup(env, afterGrace())
     expect(report.r2ObjectsDeleted).toBe(2)
@@ -568,17 +553,14 @@ describe('cleanup: R2 deletion queue', () => {
 
   it("multipart abort: deletes an orphan object of a completed-then-cancelled upload, keeps a file's object", async () => {
     const folder = await insertFolder()
-    // Completed in R2, but the session was cancelled before the file row was written → orphan.
     const orphanKey = r2Keys.file(folder, newId())
     const orphanMpu = await env.FILES.createMultipartUpload(orphanKey)
     const p1 = await orphanMpu.uploadPart(1, 'only part')
     await orphanMpu.complete([p1])
     await queueDeletion(orphanKey, orphanMpu.uploadId)
-    // Completed and referenced by a file row: only the (already finished) multipart upload is aborted.
     const file = await insertFile(folder, 'done.mov')
     const fileMpu = await env.FILES.createMultipartUpload(file.key)
     await queueDeletion(file.key, fileMpu.uploadId)
-    // An open multipart upload whose object never existed.
     const openKey = r2Keys.file(folder, newId())
     const openMpu = await env.FILES.createMultipartUpload(openKey)
     await openMpu.uploadPart(1, 'bytes')
@@ -607,7 +589,6 @@ describe('cleanup: R2 deletion queue', () => {
     expect(first.budgetExhausted).toBe(true)
     expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(1)
 
-    // Oldest rows (lowest id) first.
     for (const k of keys.slice(0, 6)) {
       expect(await r2Exists(k)).toBe(false)
     }
@@ -631,7 +612,6 @@ describe('cleanup: R2 deletion queue', () => {
       await queueDeletion(key, mpu.uploadId)
     }
 
-    // Each row needs abort + object delete = 2 calls; 5 calls fit two rows.
     const first = await runCleanup(env, afterGrace(), budget({ maxR2Calls: 5 }))
     expect(first.r2MultipartAborted).toBe(2)
     expect(first.budgetExhausted).toBe(true)
@@ -700,8 +680,8 @@ describe('cleanup: R2 deletion queue', () => {
         .bind(CLEANUP_MAX_ATTEMPTS)
         .run()
       const stuck = await runCleanup(brokenEnv, afterGrace())
-      expect(stuck.r2Failures).toBe(0) // no longer retried
-      expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(2) // and kept for inspection
+      expect(stuck.r2Failures).toBe(0)
+      expect(await count('SELECT COUNT(*) AS n FROM r2_deletions')).toBe(2)
       expect(await r2Exists('f/fail/a')).toBe(true)
     } finally {
       error.mockRestore()
@@ -716,10 +696,9 @@ describe('cleanup: folder purges', () => {
     const neighbour = await insertFolder()
     const purgeKeys = await putObjects(r2Keys.folderPrefix(folder), 5)
     const neighbourFile = await insertFile(neighbour, 'keep.mov')
-    // A sibling id that shares the folder id as a string prefix must survive ("f/<id>/" has a slash).
     await env.FILES.put(`f/${folder}x/other`, 'x')
 
-    await runCleanup(env, Date.now()) // deletes the folder, queues the purge
+    await runCleanup(env, Date.now())
     expect(await count('SELECT COUNT(*) AS n FROM folder_purges')).toBe(1)
 
     const small = budget({ maxR2Calls: 3, limits: { r2KeysPerCall: 2 } })
@@ -938,10 +917,9 @@ describe('cleanup: rate limits and budgets', () => {
         budget({ maxD1Queries, limits: { r2KeysPerCall: 1 } })
       )
       expect(calls).toBeLessThanOrEqual(maxD1Queries)
-      expect(calls).toBeGreaterThan(0) // the counting proxy really sees the calls
+      expect(calls).toBeGreaterThan(0)
     }
 
-    // Repeated runs with a tiny budget eventually drain the queue (resumable).
     for (
       let i = 0;
       i < 10 && (await count('SELECT COUNT(*) AS n FROM r2_deletions')) > 0;

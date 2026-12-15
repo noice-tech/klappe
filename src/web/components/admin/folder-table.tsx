@@ -121,7 +121,6 @@ export function FolderTable({
               data-folder-id={f.id}
               data-expired={f.expired ? 'true' : undefined}
             >
-              {/* Folder */}
               <div class="flex min-w-0 flex-col">
                 <p
                   class={`${cellText} font-medium text-ink [overflow-wrap:anywhere]`}
@@ -157,7 +156,6 @@ export function FolderTable({
                     })}
                   </time>
                 </p>
-                {/* Mobile: size and expiry as a second credit line. */}
                 <p
                   class={`${credit} flex flex-wrap items-center gap-x-2 sm:hidden`}
                 >
@@ -174,7 +172,6 @@ export function FolderTable({
                 </p>
               </div>
 
-              {/* Size */}
               <div class="flex flex-col gap-1.5 max-sm:hidden">
                 <p
                   class={`${cellText} flex flex-wrap items-center gap-2 text-ink tabular-nums`}
@@ -205,7 +202,6 @@ export function FolderTable({
                 )}
               </div>
 
-              {/* Expires */}
               <p
                 class={`${cellText} flex flex-wrap items-center gap-2 text-ink max-sm:hidden`}
               >
@@ -223,7 +219,6 @@ export function FolderTable({
                 <ExpiryBadge e={e} />
               </p>
 
-              {/* Actions */}
               <div
                 class={`relative z-10 flex items-center gap-2 sm:justify-end sm:gap-1 ${f.expired ? 'max-sm:col-span-full max-sm:pt-2' : 'justify-end'}`}
               >

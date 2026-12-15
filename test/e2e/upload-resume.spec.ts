@@ -49,7 +49,6 @@ async function interruptedFirstRun(
     { timeout: 120_000, message: `parts 1..${k} stored` }
   )
   await traffic.settle()
-  // Give the engine a moment to issue (held) requests for the next parts, so the log shows them.
   await new Promise((r) => setTimeout(r, 1_000))
 
   return {
@@ -98,7 +97,6 @@ async function resumeAndVerify(
   const page = context.pages()[0] ?? (await context.newPage())
   await openShare(page, shareUrl)
 
-  // "N files didn't finish … select X again"
   const banner = page.getByTestId('attention-banner')
   await expect(banner).toBeVisible()
   await expect(
@@ -112,7 +110,6 @@ async function resumeAndVerify(
   expect(rows.get(f.uploadPath)!.status).toBe('done')
   await traffic.settle()
 
-  // init resumed the server session with parts 1..k already done
   const init = traffic.initResponses.find((r) => r.action === 'upload')
   expect(init, 'init answered upload').toBeDefined()
 
@@ -124,7 +121,6 @@ async function resumeAndVerify(
   expect(init.upload.doneParts).toEqual(range1(k))
   expect(init.upload.partCount).toBe(partCount)
 
-  // No retransmission: the parts completed in run 1 never left the browser again …
   const sent = traffic.sentParts()
 
   for (const n of range1(k)) {
@@ -132,7 +128,6 @@ async function resumeAndVerify(
   }
 
   expect(sent).toEqual(range1(partCount).filter((n) => n > k))
-  // … and the server never had to answer "already_done" for a part.
   expect(
     traffic.partResponses.filter((r) => r.result === 'already_done')
   ).toEqual([])
@@ -141,10 +136,8 @@ async function resumeAndVerify(
       (r) => r.httpStatus === 200 && r.result === 'stored'
     )
   ).toBe(true)
-  // Run 1 stored exactly parts 1..k.
   expect(firstRun.storedParts()).toEqual(range1(k))
 
-  // Checksum: server-recorded SHA-256 and the downloaded bytes equal the original.
   const view = await guestApi.share(code)
   expect(view.incompleteUploads).toEqual([])
   const dto = view.files.find((x) => x.path === f.uploadPath)
@@ -230,7 +223,7 @@ test.describe('interrupted multipart upload', () => {
     })
 
     const shareUrl = new URL(folder.sharePath, base).toString()
-    const profile = testInfo.outputPath('browser-profile') // persists across the two launches
+    const profile = testInfo.outputPath('browser-profile')
 
     const launch = () =>
       playwright[browserName].launchPersistentContext(profile, {
@@ -238,7 +231,6 @@ test.describe('interrupted multipart upload', () => {
         headless: testInfo.project.use.headless ?? true
       })
 
-    // Run 1, then "quit the browser".
     const first = await launch()
     let run1: FirstRun
 
@@ -253,7 +245,6 @@ test.describe('interrupted multipart upload', () => {
     expect(firstRun.sentParts().filter((n) => n <= K)).toEqual(range1(K))
     const inc = await expectUnfinished(guestApi, folder.code, f, K)
 
-    // Run 2: relaunch the same profile and reselect the file.
     const second = await launch()
     let run2: Record<string, unknown>
 

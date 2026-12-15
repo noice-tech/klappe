@@ -104,7 +104,6 @@ function DirRow({
           ) : (
             <span class="size-10 sm:size-7" aria-hidden="true" />
           )}
-          {/* The ⓘ slot of file rows stays empty, so right edges line up. */}
           <span class="size-10 sm:size-7" aria-hidden="true" />
         </div>
       </div>
@@ -256,9 +255,7 @@ export function DownloadAll({
 
       try {
         localStorage.setItem(HINT_KEY, '1')
-      } catch {
-        /* storage unavailable */
-      }
+      } catch {}
     }
 
     onDownload('', zip)
@@ -335,7 +332,6 @@ export function FileTree({
   }
 
   return (
-    // Hidden (not removed) while the folder is empty: the large drop zone is the empty state.
     <section
       data-testid="file-tree"
       aria-labelledby="file-tree-title"

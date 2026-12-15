@@ -336,7 +336,6 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
     return { done, skipped, errors, cancelled, dailyLimit }
   }, [snapshot.files])
 
-  // Selection order while anything runs (rows never jump); failures pin to the top once settled.
   const ordered = useMemo(() => {
     if (snapshot.active) {
       return snapshot.files
@@ -393,7 +392,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
     summary
   )
 
-  // Always mounted (also while empty), so the first "Sending" state is announced too.
+  // EXTERNAL: a live region must already be mounted for screen readers to announce its first update.
   const live = (
     <div
       class="sr-only"

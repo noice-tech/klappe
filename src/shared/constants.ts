@@ -100,7 +100,6 @@ export function partLength(
 export const SHA256_EMPTY =
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
-// ---- upload engine defaults (browser) -----------------------------------------------------------
 export const UPLOAD_DEFAULTS = {
   /** Files that are being hashed/uploaded at the same time. */
   fileConcurrency: 2,
@@ -128,7 +127,6 @@ export const UPLOAD_DEFAULTS = {
   sleepGapMs: 180_000
 } as const
 
-// ---- download engine defaults (browser, File System Access) ------------------------------------
 export const DOWNLOAD_DEFAULTS = {
   fileConcurrency: 2,
   /** Commit (close + reopen) a writable when uncommitted bytes ≥ max(minCheckpointBytes, committedBytes). */
@@ -137,7 +135,6 @@ export const DOWNLOAD_DEFAULTS = {
   maxDelayMs: 60_000
 } as const
 
-// ---- server-side limits ---------------------------------------------------------------------------
 /**
  * Max files per ZIP archive. Each file in a response costs one R2 subrequest. Workers Free allows
  * 1,000 "subrequests to internal services" per invocation (50 is the limit for EXTERNAL fetches;

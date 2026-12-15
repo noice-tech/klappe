@@ -22,7 +22,7 @@ import {
 
 type SummaryRow = FolderRow & { incomplete_count: number }
 
-const CODE_ATTEMPTS = 4 // first try + 3 retries on a UNIQUE collision
+const CODE_ATTEMPTS = 4
 
 function folderNotFound(): ApiError {
   return new ApiError(404, 'NOT_FOUND', 'Folder not found')
@@ -182,7 +182,6 @@ export function registerFolderRoutes(app: Hono<AppEnv>): void {
   app.delete('/api/admin/folders/:folderId', async (c) => {
     await requireOwner(c)
 
-    // The folders_purge trigger queues the R2 prefix purge; cascades remove files/uploads/parts.
     const res = await c.env.DB.prepare('DELETE FROM folders WHERE id = ?')
       .bind(c.req.param('folderId'))
       .run()
@@ -245,7 +244,6 @@ export function registerFolderRoutes(app: Hono<AppEnv>): void {
       throw new ApiError(404, 'FILE_NOT_FOUND', 'File not found')
     }
 
-    // The files_remove trigger queued the object delete; also try it now (the cron repeats it).
     background(c, c.env.FILES.delete(row.r2_key))
 
     return noContent()

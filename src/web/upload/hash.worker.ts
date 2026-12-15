@@ -8,7 +8,7 @@ import type { HashResponse } from './hash-protocol'
 import type { WorkerRequest } from './hash-flow'
 import { createHashCore } from './hash-core'
 
-// Typed minimally so this file compiles under the DOM lib (no "webworker" lib conflicts).
+// EXTERNAL: typed minimally so this file compiles under the DOM lib without the conflicting "webworker" lib.
 const scope = self as unknown as {
   onmessage: ((ev: MessageEvent<WorkerRequest>) => void) | null
   postMessage(msg: HashResponse, transfer?: Transferable[]): void
@@ -20,8 +20,6 @@ const core = createHashCore(
     crc32: () => createCRC32(),
     md5: () => createMD5()
   },
-  // Messages carry only hex strings and saved states of a few hundred bytes, so cloning is cheap.
-  // Part bytes never cross the worker boundary: the worker reads Blob slices itself.
   (msg) => scope.postMessage(msg)
 )
 

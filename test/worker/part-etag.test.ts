@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkPartEtag } from '../../src/worker/api/uploads'
 import { ApiError } from '../../src/worker/lib/errors'
 
-// Real R2 returns the MD5 of a stored multipart part as its ETag (checked on R2 on 2026-12-13).
+// EXTERNAL: real R2 returns the MD5 of a stored multipart part as its ETag (checked on R2 on 2026-12-13).
 describe('checkPartEtag', () => {
   const md5 = '1cedc7d4e5e5e650301c1d7ff24cee84'
 

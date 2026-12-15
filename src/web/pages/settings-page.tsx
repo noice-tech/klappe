@@ -8,7 +8,7 @@ import type { ComponentChildren, JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import type { SettingsDto, SettingsUpdateRequest } from '../../shared/api'
 import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
-import { t, tn } from '../i18n'
+import { t } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
@@ -43,7 +43,8 @@ const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
 interface Form {
   studioName: string
   accentColor: string
-  expiry: string // days as string, or "never"
+  /** Days as a string, or "never" */
+  expiry: string
   quotaGb: string
   capGb: string
   zipTimezone: string

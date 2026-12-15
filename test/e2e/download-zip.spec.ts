@@ -96,7 +96,7 @@ test.describe('ZIP download', () => {
     await downloads[0]!.saveAs(zipFile)
     expect(await downloads[0]!.failure()).toBeNull()
 
-    // Manifest agrees with what the browser got. (WebKit's download layer turns spaces into "_".)
+    // EXTERNAL: WebKit's download layer turns spaces in the suggested filename into "_".
     const manifest = await guestApi.zipManifest(folder.code, '')
     expect(manifest.archives).toHaveLength(1)
     expect(manifest.archives[0]!.filename).toBe(`${folder.name}.zip`)
@@ -107,16 +107,14 @@ test.describe('ZIP download', () => {
     expect(buf.length).toBe(manifest.archives[0]!.size)
     expect(manifest.fileCount).toBe(view.files.length)
 
-    // Extract with Node and compare.
     const zip = readZip(buf)
     const expected = expectedEntries(view.files, '')
-    expect(zip.entries.map((e) => e.name)).toEqual([...expected.keys()]) // UTF-8 path order (all < 4 GiB)
+    expect(zip.entries.map((e) => e.name)).toEqual([...expected.keys()])
 
     for (const e of zip.entries) {
       expect(sha256Hex(e.data), e.name).toBe(expected.get(e.name))
     }
 
-    // Duplicate basenames in different folders stay distinct; the NFD fixture arrives as NFC.
     expect(zip.entries.map((e) => e.name)).toEqual(
       expect.arrayContaining([
         'Shoot_Day1/Camera-A/C0001.mov',
@@ -127,7 +125,6 @@ test.describe('ZIP download', () => {
       zip.entries.some((e) => e.name === 'Shoot_Day1/Audio/Szene_Ü_Straße.wav')
     ).toBe(true)
 
-    // Extract with the system unzip as an independent implementation.
     let unzipEvidence: Record<string, unknown> = { available: false }
 
     if (systemUnzip()) {
@@ -258,7 +255,6 @@ test.describe('ZIP download', () => {
     expect(full.body.length).toBe(archive.size)
     readZip(full.body)
 
-    // Resume an "interrupted" ZIP download at awkward offsets (inside headers, inside data, in the CD).
     const cuts = [
       0,
       37,
@@ -288,7 +284,6 @@ test.describe('ZIP download', () => {
 
     expect(sha256Hex(Buffer.concat(pieces))).toBe(sha256Hex(full.body))
 
-    // A date never validates an archive resume (If-Range accepts only the ETag) → full 200.
     const dated = await guestApi.download(archive.url, {
       range: 'bytes=10-',
       'if-range': new Date().toUTCString()
@@ -297,7 +292,6 @@ test.describe('ZIP download', () => {
     expect(dated.status).toBe(200)
     expect(dated.body.length).toBe(archive.size)
 
-    // A stale versioned URL never splices two different archives.
     const stale = archive.url.replace(
       /([?&]v=)[0-9a-f]{32}/,
       `$1${'0'.repeat(32)}`
@@ -308,7 +302,6 @@ test.describe('ZIP download', () => {
     expect(r412.status).toBe(412)
     expect(errorCodeOf(r412.body)).toBe('ZIP_CHANGED')
 
-    // Adding a file changes the archive (new ETag) and invalidates the old versioned URL.
     await guestApi.uploadBytes(
       folder.code,
       'late-addition.txt',

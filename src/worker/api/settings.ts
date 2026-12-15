@@ -28,6 +28,9 @@ async function settingsDto(db: D1Database) {
   return toSettings(settings, u!.results[0] as UsageRow)
 }
 
+const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46]
+const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50]
+
 /** Does `bytes` start with the magic number of `type`? */
 export function logoMagicMatches(type: LogoType, bytes: Uint8Array): boolean {
   const at = (i: number) => bytes[i] ?? -1
@@ -41,14 +44,8 @@ export function logoMagicMatches(type: LogoType, bytes: Uint8Array): boolean {
       return at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff
     case 'image/webp':
       return (
-        at(0) === 0x52 &&
-        at(1) === 0x49 &&
-        at(2) === 0x46 &&
-        at(3) === 0x46 && // RIFF
-        at(8) === 0x57 &&
-        at(9) === 0x45 &&
-        at(10) === 0x42 &&
-        at(11) === 0x50 // WEBP
+        RIFF_MAGIC.every((b, i) => at(i) === b) &&
+        WEBP_MAGIC.every((b, i) => at(8 + i) === b)
       )
   }
 }
@@ -245,7 +242,6 @@ export function registerSettingsRoutes(app: Hono<AppEnv>): void {
     const now = c.get('now')
     const db = c.env.DB
 
-    // Queue the previous logo (read inside the same transaction, so two racing uploads cannot leak one).
     try {
       await db.batch([
         db

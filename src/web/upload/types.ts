@@ -15,17 +15,21 @@ export interface UploadSource {
   clientPath: string
 }
 
+/**
+ * `hashing` reads the file locally (no network), `finishing` waits for the complete call,
+ * `retrying` waits for backoff or connectivity, `error` can restart via retryFile().
+ */
 export type FileUploadStatus =
-  | 'queued' // waiting for a slot
-  | 'hashing' // reading the file to compute fingerprints / whole-file hash (no network)
-  | 'uploading' // sending parts
-  | 'finishing' // complete call in flight
-  | 'done' // stored on the server (see `renamed`)
-  | 'skipped' // identical file already on the server
-  | 'paused' // engine paused by the user
-  | 'retrying' // waiting for backoff / connectivity
-  | 'error' // gave up; `error` says why; retryFile() can restart it
-  | 'cancelled' // user cancelled; server session aborted
+  | 'queued'
+  | 'hashing'
+  | 'uploading'
+  | 'finishing'
+  | 'done'
+  | 'skipped'
+  | 'paused'
+  | 'retrying'
+  | 'error'
+  | 'cancelled'
 
 export interface FileUploadState {
   /** Stable key for this file in the engine (clientPath + size + lastModified). */

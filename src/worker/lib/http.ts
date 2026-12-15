@@ -91,7 +91,7 @@ export async function readJsonObject(
     throw new ApiError(413, 'PAYLOAD_TOO_LARGE', 'JSON body too large')
   }
 
-  // Content-Length is optional (chunked bodies): never buffer more than the limit.
+  // EXTERNAL: Content-Length is optional (chunked bodies): never buffer more than the limit.
   const bytes = await readBounded(c.req.raw.body, MAX_JSON_BODY_BYTES)
 
   if (!bytes) {
@@ -124,7 +124,7 @@ export function background(c: Context<AppEnv>, work: Promise<unknown>): void {
   try {
     c.executionCtx.waitUntil(guarded)
   } catch {
-    // No ExecutionContext (e.g. app.request() in unit tests): the promise still runs.
+    // EXTERNAL: Hono throws on c.executionCtx without an ExecutionContext (e.g. app.request() in tests).
   }
 }
 

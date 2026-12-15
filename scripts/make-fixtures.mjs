@@ -81,7 +81,7 @@ export const SETS = {
 }
 
 /** NFD on disk on purpose: the browser/server must canonicalise to NFC. */
-const NFD_NAME = 'Szene_Ü_Straße.wav' // "Szene_Ü_Straße.wav" with a combining diaeresis
+const NFD_NAME = 'Szene_Ü_Straße.wav'
 
 /**
  * @typedef {{ set: keyof typeof SETS; rel: string; size: number; seed?: string; text?: string; ignored?: boolean }} FixtureDef
@@ -92,7 +92,6 @@ const NFD_NAME = 'Szene_Ü_Straße.wav' // "Szene_Ü_Straße.wav" with a combin
 function definitions() {
   /** @type {FixtureDef[]} */
   const defs = [
-    // camera: nested camera folders, duplicate basenames, multipart, camera card, 0-byte, NFD, junk
     { set: 'camera', rel: 'Camera-A/C0001.mov', size: 3 * MiB + 17 },
     { set: 'camera', rel: 'Camera-A/C0002.mov', size: 1 * MiB },
     { set: 'camera', rel: 'Camera-A/C0003.mov', size: 40 * MiB },
@@ -115,11 +114,8 @@ function definitions() {
       size: 4 * KiB,
       ignored: true
     },
-    // export from the studio
     { set: 'export', rel: 'Final_Export_v1.mp4', size: 18 * MiB },
-    // interrupted multipart upload: 16+16+16+16+8 MiB (+123 B) = 5 parts
     { set: 'resume', rel: 'Interview_A_cam.mov', size: 72 * MiB + 123 },
-    // duplicates: same name; v1/v2 same size, different content; v3 different size
     { set: 'dup1', rel: 'clip.mov', size: 256 * KiB, seed: 'dup-v1' },
     { set: 'dup2', rel: 'clip.mov', size: 256 * KiB, seed: 'dup-v2' },
     { set: 'dup3', rel: 'clip.mov', size: 300 * KiB, seed: 'dup-v3' }
@@ -151,8 +147,6 @@ function definitions() {
 
   return defs
 }
-
-// ---- deterministic PRNG ---------------------------------------------------------------------------
 
 /** FNV-1a 32-bit over the UTF-8 bytes of `s`. */
 function fnv1a(s, basis = 0x811c9dc5) {
@@ -257,8 +251,6 @@ function hashFile(file) {
     crc32: crc32(data) >>> 0
   }
 }
-
-// ---- manifest -------------------------------------------------------------------------------------
 
 /**
  * @typedef {object} ManifestFile

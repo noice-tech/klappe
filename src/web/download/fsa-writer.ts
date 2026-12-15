@@ -20,8 +20,6 @@ const MAX_HTTP_ATTEMPTS = 8
 /** Alternative names tried for a file whose name is taken by a foreign file: "name (1).ext" … */
 const MAX_ALTERNATIVE_NAMES = 999
 
-// ---- errors and control -------------------------------------------------------------------------
-
 /** A per-file failure with the error code the UI shows. `fatal` stops the whole engine. */
 export class DownloadError extends Error {
   constructor(
@@ -181,8 +179,6 @@ export class FileControl {
   }
 }
 
-// ---- directories ----------------------------------------------------------------------------------
-
 export interface ResolvedDir {
   handle: FileSystemDirectoryHandle
   /** Actual relative disk path of this directory below the root ("" = root). */
@@ -212,7 +208,6 @@ export class DirectoryResolver {
         return openChildDir(parent, baseName(assignedDir), fileId)
       })()
       this.cache.set(assignedDir, p)
-      // A failure (e.g. permission) must not be cached forever: a retry after re-picking may work.
       p.catch(() => this.cache.delete(assignedDir))
     }
 
@@ -247,7 +242,7 @@ async function openChildDir(
 
       if (n === 'TypeMismatchError') {
         continue
-      } // a file with that name exists
+      }
 
       if (n === 'TypeError' && !fellBack) {
         fellBack = true
@@ -265,8 +260,6 @@ async function openChildDir(
     `no free directory name for "${name}"`
   )
 }
-
-// ---- one file -------------------------------------------------------------------------------------
 
 /** Shared state of one engine run that the per-file tasks need. */
 export interface WriterContext {
@@ -335,7 +328,7 @@ async function resolveTarget(
   const dir = await ctx.dirs.get(dirName(job.assignedPath), job.file.id)
   let leaf = baseName(job.assignedPath)
 
-  // Never produce (or touch) a Chrome swap file name.
+  // EXTERNAL: Chrome uses "<name>.crswap" swap files for createWritable(); never produce or touch one.
   if (/\.crswap$/i.test(leaf)) {
     leaf += '_'
   }
@@ -349,7 +342,7 @@ async function resolveTarget(
 
     if (!own && ctx.reserved.has(fold(relDiskPath))) {
       continue
-    } // belongs to another file of the selection
+    }
 
     if (!claim(ctx, job, relDiskPath)) {
       continue
@@ -370,10 +363,10 @@ async function resolveTarget(
 
       if (n === 'TypeMismatchError') {
         continue
-      } // a directory has this name
+      }
 
       if (n === 'TypeError' && !fellBack) {
-        // The browser rejects this name: use "_<fileId>".
+        // EXTERNAL: the browser rejects this name.
         fellBack = true
         leaf = `_${job.file.id}`
         k = -1
@@ -398,7 +391,6 @@ async function resolveTarget(
       return { kind: 'owned', handle, relDiskPath, existing }
     }
 
-    // A foreign file (or an older version): never overwrite or append — try the next name.
     ctx.claimed.delete(fold(relDiskPath))
   }
 
@@ -463,14 +455,13 @@ export async function downloadFile(
   ctl.throwIfStopped()
 
   const target = await resolveTarget(ctx, job)
-  state.relPath = target.relDiskPath // differs from the assigned path → "saved as …"
+  state.relPath = target.relDiskPath
   ctx.onChange(state)
 
   let handle: FileSystemFileHandle
   let start: number
 
   if (target.kind === 'new') {
-    // The record goes first: it is the only proof that the file on disk is ours.
     await ctx.store.put(target.relDiskPath, {
       fileId: file.id,
       sha256: file.sha256,
@@ -496,7 +487,6 @@ export async function downloadFile(
       return 'skipped'
     }
 
-    // existing > size: Klappe wrote it, so it may be truncated and rewritten.
     start = target.existing < size ? target.existing : 0
   }
 
@@ -505,7 +495,7 @@ export async function downloadFile(
   ctx.onChange(state)
 
   if (size === 0) {
-    // createWritable() without keepExistingData starts empty; close() commits the empty file.
+    // EXTERNAL: createWritable() without keepExistingData starts empty; close() commits the empty file.
     const w = await openWritable(handle, false, 0)
 
     try {
@@ -517,15 +507,14 @@ export async function downloadFile(
     return 'done'
   }
 
-  // In the target.kind === "new" case the file exists empty; keepExistingData only matters for resume.
   let w: FileSystemWritableFileStream | null = await openWritable(
     handle,
     start > 0,
     start
   )
 
-  let committed = start // bytes durable in the real file (a valid prefix)
-  let pos = start // next byte offset to write
+  let committed = start
+  let pos = start
   let httpAttempts = 0
   let netAttempts = 0
   const url = file.downloadUrl
@@ -562,7 +551,6 @@ export async function downloadFile(
       const headers: Record<string, string> =
         pos > 0 ? { Range: `bytes=${pos}-`, 'If-Range': etag } : {}
 
-      // --- request ---
       let res: Response
 
       try {
@@ -607,7 +595,7 @@ export async function downloadFile(
         }
 
         if (pos > 0) {
-          // The validator did not match (If-Range) or the server ignored Range: rewrite from 0.
+          // EXTERNAL: an If-Range mismatch, or a server that ignores Range, answers 200 with the whole file.
           try {
             await w.truncate(0)
             await w.seek(0)
@@ -651,7 +639,6 @@ export async function downloadFile(
         continue
       }
 
-      // --- body ---
       setStatus(ctx, job, 'downloading')
       const before = pos
 
@@ -698,14 +685,12 @@ export async function downloadFile(
       ctl.throwIfStopped()
 
       if (outcome === 'interrupted') {
-        // Geometric checkpoint or visibilitychange → hidden: commit, then continue with a new Range request.
         ctl.commitRequested = false
         await commit()
         setStatus(ctx, job, 'downloading')
         continue
       }
 
-      // "eof" before the end (truncated body) or a network error mid-body: retry from pos in the same writable.
       setStatus(ctx, job, 'retrying')
       await ctl.waitOnline()
       await ctl.sleep(backoffMs(netAttempts++))
@@ -732,8 +717,6 @@ export async function downloadFile(
     ctl.abortFetch()
 
     if (w) {
-      // Pause, cancel or failure: keep what was written (resumable next time). If the commit
-      // itself fails (disk full), discard the swap file instead.
       const cur: FileSystemWritableFileStream = w
       w = null
       setStatus(ctx, job, 'committing')

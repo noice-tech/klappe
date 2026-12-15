@@ -219,7 +219,9 @@ export function foldPath(path: string): string {
 export function foldedDirRange(dir: string): [string, string] {
   const f = foldPath(dir)
 
-  return [f + '/', f + '0'] // "0" (0x30) is the byte after "/" (0x2F)
+  const byteAfterSlash = '0'
+
+  return [f + '/', f + byteAfterSlash]
 }
 
 /**
@@ -235,8 +237,6 @@ export function foldedCopySuffixRange(path: string): [string, string] {
 
   return [f + ' (', f + ' )']
 }
-
-// ---- names on disk (directory download) and inside ZIP archives -------------------------------
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
 
@@ -279,8 +279,8 @@ export function assignDiskPaths(
   entries: readonly { id: string; path: string }[]
 ): Map<string, string> {
   const out = new Map<string, string>()
-  const dirMap = new Map<string, string>() // original dir path → disk dir path
-  const taken = new Map<string, Set<string>>() // disk dir path → folded child names
+  const diskDirByDir = new Map<string, string>()
+  const takenNamesByDiskDir = new Map<string, Set<string>>()
 
   const claim = (
     parent: string,
@@ -288,10 +288,10 @@ export function assignDiskPaths(
     suffixId: string,
     isFile: boolean
   ): string => {
-    let set = taken.get(parent)
+    let set = takenNamesByDiskDir.get(parent)
 
     if (!set) {
-      taken.set(parent, (set = new Set()))
+      takenNamesByDiskDir.set(parent, (set = new Set()))
     }
 
     let candidate = name
@@ -326,12 +326,12 @@ export function assignDiskPaths(
 
     for (let i = 0; i < segs.length - 1; i++) {
       dirPath = i === 0 ? segs[0]! : `${dirPath}/${segs[i]!}`
-      let disk = dirMap.get(dirPath)
+      let disk = diskDirByDir.get(dirPath)
 
       if (disk === undefined) {
         const name = claim(parentDisk, diskSafeSegment(segs[i]!), id, false)
         disk = parentDisk ? `${parentDisk}/${name}` : name
-        dirMap.set(dirPath, disk)
+        diskDirByDir.set(dirPath, disk)
       }
 
       parentDisk = disk

@@ -54,7 +54,6 @@ export function checkSourceObject(
     | undefined
 
   if (r === undefined) {
-    // No range echoed: acceptable only when the whole object was requested.
     return offset === 0 && length === obj.size ? null : 'range not echoed'
   }
 
@@ -90,7 +89,6 @@ export function streamZipRange(
   const length = endInclusive - start + 1
   const { readable, writable } = new FixedLengthStream(length)
   const done = pump(layout, source, writable, start, endInclusive + 1)
-  // The rejection is surfaced through the errored readable; keep `done` from being unhandled.
   done.catch(() => undefined)
 
   return { readable, done }
@@ -126,7 +124,6 @@ async function pump(
         const problem = checkSourceObject(obj, entry.size, segOff, take)
 
         if (problem !== null) {
-          // Do not pipe a body we cannot trust; release it and fail the download (client resumes).
           if (obj && 'body' in obj && obj.body) {
             await obj.body.cancel().catch(() => undefined)
           }
@@ -155,9 +152,7 @@ async function pump(
     try {
       const w = writer ?? writable.getWriter()
       await w.abort(err)
-    } catch {
-      // already errored (e.g. pipeTo aborted it)
-    }
+    } catch {}
 
     throw err
   }

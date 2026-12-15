@@ -14,8 +14,6 @@ import type { FileUploadStatus } from '../../../src/web/upload/types'
 import { parseSharePath } from '../../../src/shared/slug'
 import { cssString, FatalPollError, pollUntil } from './util'
 
-// ---- owner ---------------------------------------------------------------------------------------
-
 /** Logs in through /admin/login and waits for the dashboard. */
 export async function loginViaUi(page: Page, password: string): Promise<void> {
   await page.goto('/admin/login')
@@ -30,7 +28,7 @@ export type UiExpiry =
   | '30'
   | '90'
   | 'never'
-  | { custom: string /* YYYY-MM-DD */ }
+  | { /** YYYY-MM-DD */ custom: string }
 
 export interface CreatedFolder {
   name: string
@@ -79,8 +77,6 @@ export async function createFolderViaUi(
 
   return { name, shareUrl, sharePath: url.pathname, code: parsed.code }
 }
-
-// ---- share page ----------------------------------------------------------------------------------
 
 /** Opens a share link and waits until the folder page rendered. */
 export async function openShare(
@@ -274,7 +270,6 @@ export async function collectZipDownloads(
     )
 
     if (downloads.length === 0) {
-      // A single archive is started by the UI itself; its download event may trail the link list.
       await pollUntil(async () => (downloads.length > 0 ? true : undefined), {
         timeout: 2_000,
         message: 'auto-started ZIP'

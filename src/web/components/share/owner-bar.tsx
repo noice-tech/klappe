@@ -77,7 +77,6 @@ export function OwnerBar({
   const stored = folder.usedBytes
   const reserved = folder.reservedBytes
 
-  // The quota counts reserved bytes too: the meter uses used + reserved.
   const fraction =
     folder.quotaBytes > 0 ? (stored + reserved) / folder.quotaBytes : 0
 
@@ -92,7 +91,6 @@ export function OwnerBar({
       await store.refresh()
       setChoice('current')
       showToast(t('toast.expiryUpdated'))
-      // The Apply button disappears with the choice: keep keyboard focus on the expiry select.
       selectRef.current?.focus()
     } catch (e) {
       if (handleOwnerError(e)) {
@@ -105,8 +103,8 @@ export function OwnerBar({
     }
   }
 
-  // Choosing an option only selects it (arrow keys and typeahead fire "change" on a closed select);
-  // the folder changes only with the explicit Apply button (WCAG 3.2.2).
+  // EXTERNAL: arrow keys and typeahead fire "change" on a closed select, so applying
+  // waits for the explicit Apply button (WCAG 3.2.2).
   const apply = (e: Event) => {
     e.preventDefault()
 
@@ -160,7 +158,6 @@ export function OwnerBar({
       <div
         class={`${container} flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6`}
       >
-        {/* Mobile: slate + summary next to the Manage disclosure. Desktop keeps only the slate. */}
         <div class="flex items-center justify-between gap-4 sm:contents">
           <div class="flex min-w-0 flex-col sm:contents">
             <p class={slate}>{t('ownerBar.slate')}</p>
@@ -236,7 +233,7 @@ export function OwnerBar({
                   />
                 )}
                 {choice !== 'current' && (
-                  // Not `disabled` while busy: disabling the focused button would drop focus to <body>.
+                  // EXTERNAL: aria-disabled, not disabled: disabling the focused button drops focus to <body>.
                   <button
                     type="submit"
                     class={btnSm.secondary}
@@ -405,7 +402,6 @@ function expiryText(
     }
   }
 
-  // Calendar days, so "1 more day" means "until the end of tomorrow".
   const days = Math.round(
     (endOfLocalDay(toDateInputValue(exp))! -
       endOfLocalDay(toDateInputValue(now))!) /
@@ -462,7 +458,6 @@ export function FolderHeading({
           {tn('share.fileCount', count, { count: formatNumber(count) })}
           <span aria-hidden="true"> · </span>
           {formatBytes(total)}
-          {/* The owner strip shows expiry and usage for the studio. */}
           {!isOwner && (
             <>
               <span aria-hidden="true"> · </span>

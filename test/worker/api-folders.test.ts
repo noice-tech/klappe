@@ -163,7 +163,6 @@ describe('folders (owner)', () => {
     })
     expect((await patch({ showSlug: 'yes' })).status).toBe(400)
 
-    // The owner may end a transfer at once with a past date (PATCH only).
     const ended = await jsonOf<FolderSummaryDto>(
       await patch({ expiry: { kind: 'date', at: Date.now() - 1000 } })
     )
@@ -408,7 +407,6 @@ describe('navigation and shell', () => {
       await res.arrayBuffer()
     }
 
-    // Non-navigation requests go straight to the assets (no sandbox CSP: they are not API responses).
     const { default: worker } = await import('../../src/worker/index')
 
     const ctx = {

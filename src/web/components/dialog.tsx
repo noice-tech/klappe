@@ -129,7 +129,6 @@ export function Dialog(props: DialogProps): JSX.Element {
         opener.focus()
       }
 
-      // The opener may be gone, or be removed in this same render (a deleted row): fall back.
       restoreLostFocus(() =>
         opener && opener.isConnected ? opener : fallbackRef.current?.()
       )
@@ -151,9 +150,8 @@ export function Dialog(props: DialogProps): JSX.Element {
       }
     }
 
-    // The browser can close a modal dialog without a cancelable "cancel" (Chromium close watchers:
-    // a second Esc without user activation in between). The component is still mounted, so keep
-    // state and DOM in step: report the close, or — while it must stay open — open it again.
+    // EXTERNAL: Chromium close watchers can close a modal dialog without a cancelable "cancel"
+    // (a second Esc without user activation), so re-sync state or reopen here.
     const onNativeClose = () => {
       if (unmounting.current || !d.isConnected) {
         return
@@ -219,7 +217,7 @@ export function Dialog(props: DialogProps): JSX.Element {
   }
 
   const onClick = (e: TargetedMouseEvent<HTMLDialogElement>) => {
-    // A click on the ::backdrop targets the <dialog> itself (the content wrapper covers the box).
+    // EXTERNAL: a click on ::backdrop targets the <dialog> element itself.
     if (e.target === ref.current && closeOnBackdrop && dismissible) {
       onClose()
     }
@@ -240,7 +238,6 @@ export function Dialog(props: DialogProps): JSX.Element {
       onKeyDown={onKeyDown}
       onClick={onClick}
     >
-      {/* The wrapper covers the whole box, so a click that targets <dialog> itself is the backdrop. */}
       <div class="p-5 sm:p-6">
         <div class="flex flex-col gap-2">
           <h2 id={titleId} class={dialogTitle}>

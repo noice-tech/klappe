@@ -125,7 +125,6 @@ const settled = (s: UploadSnapshot) => s.files.length > 0 && !s.active
 const fileState = (s: UploadSnapshot, path: string): FileUploadState =>
   s.files.find((f) => f.clientPath === path)!
 
-// 3 parts at 16 MiB: 16 + 16 + 1 MiB.
 const BIG = 33 * MiB
 
 describe('upload engine', () => {
@@ -189,7 +188,7 @@ describe('upload engine', () => {
     expect(f.status).toBe('skipped')
     expect(f.skippedBytes).toBe(BIG)
     expect(server.putLog.length).toBe(puts)
-    expect(r2.stats.passes).toHaveLength(0) // no whole-file pass
+    expect(r2.stats.passes).toHaveLength(0)
     expect(r2.ready).toHaveLength(1)
     r2.engine.dispose()
   }, 60_000)
@@ -228,7 +227,7 @@ describe('upload engine', () => {
     expect(f.status).toBe('done')
     expect(f.renamed).toBe(true)
     expect(f.targetPath).toBe('z (2).mov')
-    expect(r2.stats.passes).toHaveLength(1) // the file is not read a third time
+    expect(r2.stats.passes).toHaveLength(1)
     expect(r2.ready[0]!.sha256).toBe(await sha256Hex(other))
     r2.engine.dispose()
   }, 60_000)
@@ -238,7 +237,6 @@ describe('upload engine', () => {
       const server = new FakeServer()
       const cache = memoryCache()
       const bytes = pseudoRandomBytes(BIG, 7)
-      // First engine: dies after part 1 is stored (parts 2 and 3 fail fatally once).
       let stop = true
       server.putHook = (req) =>
         stop && req.partNumber > 1
@@ -259,7 +257,6 @@ describe('upload engine', () => {
       server.putLog = []
 
       if (useCache) {
-        // Simulate a cached state after part 1 (the 1 GiB save interval is never reached in tests).
         const probe = rig(new FakeServer())
         const states: unknown[] = []
         const svc = inProcessHashService()
@@ -298,7 +295,7 @@ describe('upload engine', () => {
       expect(server.putLog.map((p) => p.partNumber).sort()).toEqual([2, 3])
       expect(r2.stats.passes[0]!.fromPart).toBe(useCache ? 2 : 1)
       expect(r2.ready[0]!.sha256).toBe(await sha256Hex(bytes))
-      expect(cache.entries.size).toBe(0) // dropped after completion
+      expect(cache.entries.size).toBe(0)
       r2.engine.dispose()
     }
   }, 120_000)
@@ -474,7 +471,7 @@ describe('upload engine', () => {
     )
 
     r.engine.add(sources)
-    r.engine.add(sources.slice(0, 5)) // duplicates
+    r.engine.add(sources.slice(0, 5))
     r.engine.add([unreadableSource('/card/broken.bin')])
     const s = await until(r.engine, settled)
     expect(s.files).toHaveLength(41)
@@ -534,7 +531,6 @@ describe('upload engine', () => {
         signal?: AbortSignal
       ) => {
         if (hung++ === 0) {
-          // A half-open connection: never answers, only the abort signal ends it.
           return new Promise<never>((_, reject) =>
             signal?.addEventListener('abort', () =>
               reject(new DOMException('aborted', 'AbortError'))

@@ -170,7 +170,6 @@ test.describe('concurrency', () => {
     expect(view.incompleteUploads).toEqual([])
     expect(view.folder.reservedBytes).toBe(0)
 
-    // Every part was stored exactly once across both browsers (done parts are never overwritten).
     await Promise.all([ta.settle(), tb.settle()])
 
     const stored = [...ta.partResponses, ...tb.partResponses].filter(

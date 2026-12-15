@@ -28,9 +28,7 @@ export const pageTitle = signal<string>('')
 export async function loadBranding(): Promise<void> {
   try {
     setBranding(await api.branding())
-  } catch {
-    /* keep defaults; branding is cosmetic */
-  }
+  } catch {}
 }
 
 export function setBranding(b: BrandingDto): void {

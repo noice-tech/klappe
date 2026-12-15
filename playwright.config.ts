@@ -10,7 +10,7 @@ export default defineConfig({
   outputDir: './test-results',
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  fullyParallel: false, // one local dev server + shared local D1/R2 state
+  fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
@@ -25,7 +25,6 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } }
   ],
   webServer: {
-    // Fresh local state per run lives in .wrangler/state (Vite plugin default). E2E helpers reset data via the UI/API.
     command:
       PORT === 5199
         ? `pnpm db:migrate:local && pnpm dev`

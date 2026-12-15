@@ -122,8 +122,6 @@ export function startDirectoryDownload(
   return new DirectoryEngine(selection, dir)
 }
 
-// ---- engine -------------------------------------------------------------------------------------
-
 const FINAL: ReadonlySet<FileDownloadStatus> = new Set<FileDownloadStatus>([
   'skipped',
   'done',
@@ -227,8 +225,6 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     void this.setup(selection.rootName)
   }
 
-  // ---- public API ----
-
   pause(): void {
     if (this.finished || this.cancelled || this.paused) {
       return
@@ -293,11 +289,8 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     return this.snapshot
   }
 
-  // ---- setup and scheduling ----
-
   private async setup(rootName: string): Promise<void> {
     try {
-      // A folder name is free text and may contain "/": keep it one segment.
       const rootSegment = diskSafeSegment(
         rootName.normalize('NFC').replace(/\//g, '_')
       )
@@ -391,7 +384,6 @@ class DirectoryEngine implements DirectoryDownloadEngine {
   private requeue(index: number): void {
     const job = this.jobs[index]!
     job.state.status = 'queued'
-    // Keep path order: insert before the first pending index that is larger.
     const at = this.pending.findIndex((i) => i > index)
 
     if (at < 0) {
@@ -463,8 +455,6 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     this.changed(true)
   }
 
-  // ---- progress ----
-
   private sampleSpeed(): void {
     const now = performance.now()
     const dt = now - this.lastSampleAt
@@ -483,7 +473,6 @@ class DirectoryEngine implements DirectoryDownloadEngine {
       return
     }
 
-    // Exponential moving average with a ~10 s time constant (network bytes only).
     const alpha = 1 - Math.exp(-dt / SPEED_WINDOW_MS)
     this.speed =
       this.speed === null ? rate : this.speed + alpha * (rate - this.speed)

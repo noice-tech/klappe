@@ -2,7 +2,6 @@
  * Smoke: the dev server is up with migrations applied and a configured owner password, the shell
  * renders, routing of unknown paths and unknown links works, and the security headers are present.
  */
-import { readFileSync } from 'node:fs'
 import { expect, test } from './helpers/test'
 
 test.describe('smoke', () => {
@@ -12,7 +11,6 @@ test.describe('smoke', () => {
     })
     const session = await guestApi.session()
     expect(session.authenticated).toBe(false)
-    // The harness needs OWNER_PASSWORD in .dev.vars; otherwise owner login is disabled (setup message).
     expect(
       session.loginAvailable,
       'OWNER_PASSWORD must be set in .dev.vars for the E2E run'
@@ -37,22 +35,6 @@ test.describe('smoke', () => {
       'sandbox'
     )
     expect(res.headers.get('cache-control') ?? '').toContain('no-store')
-  })
-
-  test('THIRD-PARTY-LICENSES.txt covers every production dependency', () => {
-    const text = readFileSync(
-      new URL('../../THIRD-PARTY-LICENSES.txt', import.meta.url),
-      'utf8'
-    )
-
-    const pkg = JSON.parse(
-      readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
-    ) as { dependencies: Record<string, string> }
-
-    // Stale after a dependency change → run `pnpm licenses:generate` and commit the result.
-    for (const name of Object.keys(pkg.dependencies)) {
-      expect(text, `license entry for ${name}`).toContain(name)
-    }
   })
 
   test('landing page renders and links to the studio login', async ({

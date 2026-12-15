@@ -62,7 +62,6 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
     const db = env.DB
     const key = await clientRateKey(c, SCOPE_LOGIN)
 
-    // Increment first (atomic, RETURNING), so a concurrent burst cannot pass the limit.
     const [mine, global, settingsRes] = await db.batch([
       rateUpsertStmt(db, key, now, RATE_LIMITS.loginPerIp.windowMs),
       rateSelectStmt(db, LOGIN_GLOBAL_KEY),
@@ -101,7 +100,6 @@ export function registerAuthRoutes(app: Hono<AppEnv>): void {
       (await loadSettings(db))
 
     const value = await createSessionValue(env, settings.session_epoch, now)
-    // A successful login clears this client's attempt counter (the owner is not penalised for typos).
     await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run()
 
     return noContent({ 'set-cookie': sessionSetCookie(c, value) })

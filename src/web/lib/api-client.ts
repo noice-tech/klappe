@@ -26,7 +26,8 @@ import type {
 
 export class ApiClientError extends Error {
   constructor(
-    readonly status: number, // 0 for network errors
+    /** 0 for network errors */
+    readonly status: number,
     readonly code: AnyErrorCode,
     message: string,
     readonly details?: Record<string, unknown>,
@@ -58,9 +59,7 @@ export async function toApiClientError(res: Response): Promise<ApiClientError> {
 
   try {
     body = (await res.json()) as ApiErrorBody
-  } catch {
-    /* not JSON */
-  }
+  } catch {}
 
   const ra = Number(res.headers.get('retry-after'))
 
@@ -89,7 +88,6 @@ async function request<T>(
           ? { accept: 'application/json' }
           : { accept: 'application/json', 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      // credentials default to "same-origin" for fetch(), so the owner cookie is sent.
       signal
     })
   } catch (e) {
@@ -119,7 +117,6 @@ async function request<T>(
       throw e
     }
 
-    // The connection dropped while the body was read, or the body is cut off: a network failure.
     throw new ApiClientError(
       0,
       'NETWORK',

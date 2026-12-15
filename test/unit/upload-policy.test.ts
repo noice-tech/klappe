@@ -112,27 +112,22 @@ describe('upload policy', () => {
   it('hash credit: done parts are free, at most `ahead` parts wait for upload', () => {
     const done = new Set([1, 2, 3])
     const needs = (n: number) => !done.has(n)
-    // Nothing granted yet: parts 1-3 are done (free), 4 and 5 need uploads (2 ahead) → credit 5.
     expect(nextHashCredit(0, 10, needs, 0, 2)).toEqual({
       credit: 5,
       waiting: 2
     })
-    // Both waiting parts still queued → no more credit.
     expect(nextHashCredit(5, 10, needs, 2, 2)).toEqual({
       credit: 5,
       waiting: 2
     })
-    // One started → one more.
     expect(nextHashCredit(5, 10, needs, 1, 2)).toEqual({
       credit: 6,
       waiting: 2
     })
-    // Never beyond partCount.
     expect(nextHashCredit(9, 10, () => false, 0, 2)).toEqual({
       credit: 10,
       waiting: 0
     })
-    // Bounded scan over long done streaks.
     expect(nextHashCredit(0, 10_000, () => false, 0, 2, 64).credit).toBe(64)
   })
 

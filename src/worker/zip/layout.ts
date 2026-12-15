@@ -33,8 +33,13 @@ const GP_FLAGS = 0x0800
 const MADE_BY = 0x032d
 const VERSION_ZIP64 = 45
 const VERSION_PLAIN = 20
-const EXTERNAL_ATTRS = 0x81a40000 // regular file, 0644
-const UT_LEN = 9 // tag(2) + size(2) + flags(1) + mtime(4)
+
+/** Regular file, mode 0644. */
+const EXTERNAL_ATTRS = 0x81a40000
+
+/** Tag (2) + size (2) + flags (1) + mtime (4). */
+const UT_LEN = 9
+
 const LFH_FIXED = 30
 const CDH_FIXED = 46
 const EOCD_LEN = 22
@@ -260,17 +265,18 @@ export function findSegment(layout: ZipLayoutCore, pos: number): number {
   return lo
 }
 
-// ---- DOS date/time ---------------------------------------------------------------------------
-
 const HOUR_MS = 3_600_000
-const DOS_MIN = { date: (0 << 9) | (1 << 5) | 1, time: 0 } // 1980-01-01 00:00:00
 
+/** 1980-01-01 00:00:00 */
+const DOS_MIN = { date: (0 << 9) | (1 << 5) | 1, time: 0 }
+
+/** 2107-12-31 23:59:58 */
 const DOS_MAX = {
   date: (127 << 9) | (12 << 5) | 31,
   time: (23 << 11) | (59 << 5) | (58 >> 1)
-} // 2107-12-31 23:59:58
+}
 
-// Instants safely outside 1980..2107 in any timezone (±14 h) are clamped without Intl.
+/** Instants safely outside 1980..2107 in any timezone (±14 h) are clamped without Intl. */
 const DOS_LOW_MS = Date.UTC(1979, 11, 31)
 const DOS_HIGH_MS = Date.UTC(2108, 0, 2)
 
@@ -293,7 +299,7 @@ function formatterFor(tz: string): Intl.DateTimeFormat | null {
         second: 'numeric'
       })
     } catch {
-      f = null // invalid zone → UTC
+      f = null
     }
 
     formatters.set(tz, f)
@@ -396,8 +402,6 @@ function utSeconds(ms: number): number {
   return s > MAX_UT_SECONDS ? MAX_UT_SECONDS : s
 }
 
-// ---- header bytes ------------------------------------------------------------------------------
-
 function writeUt(v: DataView, at: number, e: LayoutEntry): number {
   v.setUint16(at, 0x5455, true)
   v.setUint16(at + 2, 5, true)
@@ -469,9 +473,9 @@ function writeCdh(
   v.setUint32(at + 24, size32, true)
   v.setUint16(at + 28, e.nameBytes.length, true)
   v.setUint16(at + 30, extraLen, true)
-  v.setUint16(at + 32, 0, true) // comment length
-  v.setUint16(at + 34, 0, true) // disk number start
-  v.setUint16(at + 36, 0, true) // internal attrs
+  v.setUint16(at + 32, 0, true)
+  v.setUint16(at + 34, 0, true)
+  v.setUint16(at + 36, 0, true)
   v.setUint32(at + 38, EXTERNAL_ATTRS, true)
   v.setUint32(at + 42, e.needOff ? MARK32 : e.lfhOffset, true)
   buf.set(e.nameBytes, at + CDH_FIXED)
@@ -647,8 +651,6 @@ export function* segmentChunks(
       throw new TypeError('data segments are not generated')
   }
 }
-
-// ---- archive planning --------------------------------------------------------------------------
 
 /** Split the ordered selection into runs of at most `maxPerArchive` entries (≥ 1 archive). */
 export function chunkArchives<T>(

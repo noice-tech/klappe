@@ -37,7 +37,6 @@ test.describe('transfer round trip', () => {
     const t0 = Date.now()
     const timings: Record<string, number> = {}
 
-    // 1. Owner logs in through the UI and creates the folder.
     const ownerCtx = await newContext()
     const ownerPage = await ownerCtx.newPage()
     await loginViaUi(ownerPage, ownerPassword())
@@ -48,7 +47,6 @@ test.describe('transfer round trip', () => {
       '30'
     )
 
-    // 2. Guest (clean context: no cookies, empty storage) opens the link and uploads the camera folder.
     const guestCtx = await newContext()
     const guest = await guestCtx.newPage()
     await openShare(guest, folder.shareUrl)
@@ -66,7 +64,6 @@ test.describe('transfer round trip', () => {
       expect(rows.get(f.uploadPath)!.status, f.uploadPath).toBe('done')
     }
 
-    // OS junk is never uploaded.
     const allRows = await guest
       .getByTestId('upload-row')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-client-path')))
@@ -75,7 +72,6 @@ test.describe('transfer round trip', () => {
       expect(allRows).not.toContain(junk.uploadPath)
     }
 
-    // Server truth: every file complete, checksums equal, duplicate basenames kept apart (no rename).
     const afterGuest = await guestApi.share(folder.code)
     expect(afterGuest.incompleteUploads).toEqual([])
     expect(afterGuest.files.map((f) => f.path).sort()).toEqual(
@@ -100,7 +96,6 @@ test.describe('transfer round trip', () => {
     )
     timings.guestFolderUploadDoneMs = Date.now() - t0
 
-    // 3. Owner opens the same link and adds the export.
     await openShare(ownerPage, folder.shareUrl)
     await expect(ownerPage.getByTestId('owner-bar')).toBeVisible()
     await chooseFiles(ownerPage, [fx.abs(exportFile)])
@@ -109,7 +104,6 @@ test.describe('transfer round trip', () => {
     await expect(fileRow(studio, exportFile.uploadPath)).toBeVisible()
     timings.ownerExportUploadDoneMs = Date.now() - t0
 
-    // 4. Guest reloads the ORIGINAL link and downloads the export.
     await guest.goto(folder.shareUrl)
     const guestStudio = guest.getByTestId('studio-files')
     const exportRow = fileRow(guestStudio, exportFile.uploadPath)
@@ -137,7 +131,6 @@ test.describe('transfer round trip', () => {
     expect(exportDto.uploadedByOwner).toBe(true)
     expect(exportDto.sha256).toBe(exportFile.sha256)
 
-    // A guest file downloads too (one of the duplicate basenames), straight from the tree.
     const dup = fx.byUploadPath('camera', 'Shoot_Day1/Camera-B/C0001.mov')
 
     const dupSaved = await saveDownload(

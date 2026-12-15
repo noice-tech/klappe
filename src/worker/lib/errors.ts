@@ -90,7 +90,6 @@ export function mapD1Error(e: unknown): ApiError | null {
       msg
     )
   ) {
-    // A lost race on the path reservation: 503 so clients treat it as transient and retry.
     return new ApiError(
       503,
       'INTERNAL',

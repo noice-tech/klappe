@@ -132,7 +132,6 @@ export function CopyButton({
         >
           {copied ? done : ''}
         </span>
-        {/* Width reservation for "Copied" while idle (the live span above is empty then). */}
         <span class="invisible col-start-1 row-start-1" aria-hidden="true">
           {done}
         </span>

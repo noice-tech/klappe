@@ -66,7 +66,6 @@ export function DropZone({
   const [collecting, setCollecting] = useState(false)
   const depth = useRef(0)
   const full = presentation === 'full' || presentation === 'fullInstance'
-  // A full folder accepts nothing: no overlay, and the browser shows the "no drop" cursor.
   const blocked = disabled || full
   const handlers = useRef({ onSources, blocked })
   handlers.current = { onSources, blocked }
@@ -80,7 +79,7 @@ export function DropZone({
     let pending: Promise<UploadSource[]>
 
     try {
-      // Synchronous part of the drop: grabs every entry before the DataTransfer is neutered.
+      // EXTERNAL: DataTransfer is neutered after the drop event returns; read entries synchronously.
       pending = collectFromDataTransfer(dt)
     } catch (e) {
       console.error(e)
@@ -108,7 +107,7 @@ export function DropZone({
     )
   }
 
-  // Page-wide: never let the browser open a dropped file (that would leave the page and stop uploads).
+  // EXTERNAL: an unhandled drop makes the browser open the file and leave the page.
   useEffect(() => {
     const onEnter = (e: DragEvent) => {
       if (!hasFiles(e)) {
@@ -192,7 +191,7 @@ export function DropZone({
       }
     }
 
-    // Allow choosing the same files again (e.g. to resume after an error).
+    // EXTERNAL: "change" does not fire when the same files are chosen again unless the value is reset.
     input.value = ''
   }
 
@@ -225,7 +224,6 @@ export function DropZone({
     </>
   )
 
-  // Status line: only rendered when there is something to say (no empty gap in the layout).
   const status = collecting ? (
     <p class={credit} role="status">
       {t('drop.collecting')}

@@ -379,8 +379,7 @@ function ZipView({
                     class={btnSmLead.secondary}
                     aria-label={t('files.downloadLabel', { name })}
                     onClick={(ev) => {
-                      // Plain clicks go through a freshness check (a stale link would save a 412 body);
-                      // modified clicks keep the browser's own link handling.
+                      // EXTERNAL: a plain link click on a stale URL would save the 412 body as the file.
                       if (
                         ev.button !== 0 ||
                         ev.metaKey ||

@@ -125,7 +125,7 @@ export function readZip(buf: Buffer): ZipArchive {
     const nameBytes = buf.subarray(p + 46, p + 46 + nameLen)
     const name = nameBytes.toString('utf8')
     let entryZip64 = false
-    // ZIP64 extended information extra field (0x0001): values present only for 0xFFFFFFFF fields, in order.
+    // EXTERNAL: ZIP64 extended information extra field (0x0001) holds values only for 0xFFFFFFFF fields, in order.
     let e = p + 46 + nameLen
     const extraEnd = e + extraLen
 

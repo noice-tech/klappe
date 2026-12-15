@@ -75,10 +75,6 @@ const R2_BAD_DIGEST = 10037
 const UPLOAD_CLIENT_RE = /^[A-Za-z0-9_-]{1,64}$/
 const OCTET = { contentType: 'application/octet-stream' } as const
 
-// ------------------------------------------------------------------------------------------------
-// Errors
-// ------------------------------------------------------------------------------------------------
-
 const uploadNotFound = () =>
   new ApiError(404, 'UPLOAD_NOT_FOUND', 'Upload session not found')
 
@@ -112,10 +108,6 @@ function isChecksumError(e: unknown): boolean {
 
   return /digest|checksum|sha-?256/i.test(msg)
 }
-
-// ------------------------------------------------------------------------------------------------
-// Init
-// ------------------------------------------------------------------------------------------------
 
 interface InitInput {
   clientPath: string
@@ -217,7 +209,6 @@ function parseInit(body: Record<string, unknown>): InitInput {
   }
 
   if (partCount === 1) {
-    // Single-part files: the client has read the whole file for the fingerprint.
     if (sha256 === null || crc32 === null) {
       throw hashRequired('Single-part files must send sha256 and crc32 at init')
     }
@@ -301,8 +292,6 @@ async function initAttempt(
       input.last
     )
 
-  // Steps 1 + 2 in one batch: a resumable session, the completed file at the same (folded) path, and
-  // completed copies that were renamed from this same client path (they lie in the copy-suffix range).
   const [resumeRes, fileRes, copiesRes] = await db.batch([
     resumeStmt,
     db
@@ -316,7 +305,6 @@ async function initAttempt(
       .bind(folderId, sufLo, sufHi, P, input.size)
   ])
 
-  // 1. Resume.
   const resumable = resumeRes!.results[0] as UploadRow | undefined
 
   if (resumable) {
@@ -330,7 +318,7 @@ async function initAttempt(
 
     if (upd.meta.changes === 0) {
       return null
-    } // completed or cancelled meanwhile → decide again
+    }
 
     const raw = await doneParts(db, resumable.id)
 
@@ -343,9 +331,6 @@ async function initAttempt(
     return json(res)
   }
 
-  // 2. Same-path completed file — and completed copies an earlier upload of this same client path
-  //    was renamed to ("clip (2).mov", renamed_from = P). Without the latter, reselecting a folder
-  //    would upload such a file again as yet another copy every time.
   const candidates: FileRow[] = []
   const existing = fileRes!.results[0] as FileRow | undefined
 
@@ -390,7 +375,6 @@ async function initAttempt(
     return json(res)
   }
 
-  // 3. Pick the target path T.
   const ancestorFolds = ancestorDirs(P).map(foldPath)
   const exact = [foldP, ...ancestorFolds]
   const marks = exact.map(() => '?').join(', ')
@@ -427,8 +411,6 @@ async function initAttempt(
         'SELECT path_fold FROM uploads WHERE folder_id = ? AND path_fold >= ? AND path_fold < ? LIMIT 1000'
       )
       .bind(folderId, sufLo, sufHi),
-    // Same snapshot: another tab may have created the identical session since step 1. Its path
-    // reservation must not push this request to "name (2)" — go back to step 1 and resume it.
     resumeStmt
   ])
 
@@ -445,7 +427,6 @@ async function initAttempt(
   }
 
   if (ancestorFolds.some((a) => exactHits.has(a))) {
-    // A parent directory of P is an existing (or reserved) file path: renaming the leaf cannot help.
     throw new ApiError(
       400,
       'INVALID_PATH',
@@ -462,7 +443,6 @@ async function initAttempt(
   let T = P
 
   if (pTaken) {
-    // Occupied leaf names among the "<stem> (…" candidates (files, or directories containing paths).
     const occupied = new Set<string>()
 
     for (const r of [...probe[4]!.results, ...probe[5]!.results] as {
@@ -493,7 +473,6 @@ async function initAttempt(
     }
   }
 
-  // 4. Create the session.
   if (input.partSizeSent && input.partSize !== partSizeFor(input.size)) {
     throw badField(
       'partSize',
@@ -607,14 +586,12 @@ async function handleInit(c: Context<AppEnv>): Promise<Response> {
       }
     }
 
-    // Every attempt lost a path race (heavy concurrency on one path): retryable server-side condition.
     throw new ApiError(
       500,
       'INTERNAL',
       'Could not reserve a target path; retry'
     )
   } finally {
-    // A multipart upload created for a session that was never inserted (quota, race → resume/skip).
     const p = pending.current
 
     if (p && !p.inserted && p.mpu) {
@@ -622,10 +599,6 @@ async function handleInit(c: Context<AppEnv>): Promise<Response> {
     }
   }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Completion batch, shared by Complete and the single-part PUT
-// ------------------------------------------------------------------------------------------------
 
 type CompletionOutcome =
   | { kind: 'created'; file: FileRow }
@@ -668,8 +641,7 @@ async function completeSession(
     db
       .prepare("DELETE FROM uploads WHERE id = ? AND status = 'completed'")
       .bind(u.id),
-    // changes() = rows deleted by the previous statement only (not trigger/cascade rows): the file is
-    // inserted only when THIS batch removed the session.
+    // EXTERNAL: SQLite changes() counts only rows of the previous statement, not trigger/cascade rows.
     db
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, sha256, crc32, last_modified, part_size,
@@ -696,7 +668,7 @@ async function completeSession(
     activityBumpStmt(db, u.folder_id, now)
   ])
 
-  // D1's meta.changes also counts trigger rows (files_add), so test for "> 0", not "=== 1".
+  // EXTERNAL: D1 meta.changes also counts trigger rows (files_add), so test "> 0", not "=== 1".
   if (results[2]!.meta.changes > 0) {
     return { kind: 'created', file }
   }
@@ -713,10 +685,6 @@ async function completeSession(
 
   return { kind: 'gone' }
 }
-
-// ------------------------------------------------------------------------------------------------
-// Part PUT
-// ------------------------------------------------------------------------------------------------
 
 async function handlePart(c: Context<AppEnv>): Promise<Response> {
   const { share } = await requireShare(c)
@@ -752,7 +720,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
     )
   }
 
-  // 2. Exact length (the body is not read on mismatch), hash header, client id.
   const expected = partLength(u.size, n, u.part_size)
   const clHeader = c.req.header('content-length')
 
@@ -789,7 +756,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
   const client =
     clientHeader && UPLOAD_CLIENT_RE.test(clientHeader) ? clientHeader : null
 
-  // 3. Fingerprints.
   if (
     (n === 1 && sha !== u.first_part_sha256) ||
     (n === u.part_count && sha !== u.last_part_sha256)
@@ -811,7 +777,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
     )
   }
 
-  // 4. Part row: idempotent repeat, conflict, live claim, or claim it.
   const part = pRes!.results[0] as UploadPartRow | undefined
 
   if (part?.state === 'done') {
@@ -888,7 +853,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
         .run()
     )
 
-  // 5. Stream the body into R2 and check R2's part ETag (the MD5 of what it stored).
   let etag: string
 
   try {
@@ -914,7 +878,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
     throw storageError('part upload')
   }
 
-  // 6. Record it (the done trigger bumps the upload's counters and updated_at).
   const [done, , counters] = await db.batch([
     db
       .prepare(
@@ -928,7 +891,7 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
       .bind(u.id)
   ])
 
-  // meta.changes includes the done trigger's row, so test for "> 0".
+  // EXTERNAL: D1 meta.changes also counts the done trigger's row, so test "> 0".
   if (done!.meta.changes > 0) {
     const cnt = counters!.results[0] as
       | { done_parts: number; done_bytes: number }
@@ -944,7 +907,6 @@ async function handlePart(c: Context<AppEnv>): Promise<Response> {
     return json(res)
   }
 
-  // Lost the claim while streaming: re-read to tell the client what happened.
   const [p2, u2] = await db.batch([
     db
       .prepare(
@@ -1021,7 +983,6 @@ async function streamPart(
       throw e
     }
 
-    // Not an R2 error: the request body ended early or was interrupted.
     throw new ApiError(
       400,
       'BAD_REQUEST',
@@ -1050,7 +1011,7 @@ export function checkPartEtag(r2Etag: string, md5: string, n: number): void {
       )
     }
   } else if (!warnedNonMd5Etag) {
-    // Local emulators return random part ETags; real R2 returns the MD5.
+    // EXTERNAL: local emulators return random part ETags; real R2 returns the MD5.
     warnedNonMd5Etag = true
     console.warn('R2 part ETag is not an MD5; parts are checked by length only')
   }
@@ -1096,7 +1057,6 @@ async function singlePartPut(
   const outcome = await completeSession(c, u, sha, crc)
 
   if (outcome.kind === 'gone') {
-    // Cancelled meanwhile: remove the object now (the queued delete repeats after the grace period).
     await c.env.FILES.delete(u.r2_key).catch((e: unknown) =>
       console.error('inline delete failed', e)
     )
@@ -1114,10 +1074,6 @@ async function singlePartPut(
   return json(res)
 }
 
-// ------------------------------------------------------------------------------------------------
-// Complete / status / abort
-// ------------------------------------------------------------------------------------------------
-
 async function handleComplete(c: Context<AppEnv>): Promise<Response> {
   const { share } = await requireShare(c)
   const db = c.env.DB
@@ -1125,7 +1081,6 @@ async function handleComplete(c: Context<AppEnv>): Promise<Response> {
   const uploadId = c.req.param('uploadId') ?? ''
   const r2Key = r2Keys.file(folderId, uploadId)
 
-  // 1. Load (idempotent when another request already completed it).
   const [uRes, fRes] = await db.batch([
     db
       .prepare('SELECT * FROM uploads WHERE id = ? AND folder_id = ?')
@@ -1170,7 +1125,6 @@ async function handleComplete(c: Context<AppEnv>): Promise<Response> {
     )
   }
 
-  // 2. Every part done?
   const parts = await db
     .prepare(
       "SELECT part_number, etag FROM upload_parts WHERE upload_id = ? AND state = 'done' ORDER BY part_number"
@@ -1200,7 +1154,6 @@ async function handleComplete(c: Context<AppEnv>): Promise<Response> {
     )
   }
 
-  // 3. Complete in R2. On error: head first (a retried complete after R2 already completed it).
   try {
     const uploaded: R2UploadedPart[] = parts.map((r) => ({
       partNumber: r[0] as number,
@@ -1243,7 +1196,6 @@ async function handleComplete(c: Context<AppEnv>): Promise<Response> {
     }
   }
 
-  // 4. Completion batch.
   const outcome = await completeSession(c, u, sha256, crc32)
 
   if (outcome.kind === 'gone') {
@@ -1284,8 +1236,6 @@ async function handleAbort(c: Context<AppEnv>): Promise<Response> {
     .first<{ r2_key: string; r2_upload_id: string | null }>()
 
   if (row) {
-    // The uploads_release trigger queued the R2 work; do it now as well (the cron repeats it later,
-    // which also catches a part or put that lands after this).
     const work = row.r2_upload_id
       ? c.env.FILES.resumeMultipartUpload(row.r2_key, row.r2_upload_id).abort()
       : c.env.FILES.delete(row.r2_key)

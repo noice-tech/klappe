@@ -187,7 +187,6 @@ describe('single-part uploads', () => {
       expect(await errorCode(res)).toBe(code)
     }
 
-    // Wrong bytes with the session's hash: R2 rejects the checksum → 422 and nothing is stored.
     const wrong = bytes(500, 9)
 
     const mismatch = await putPart(f.code, id, 1, wrong, p.sha256, {
@@ -268,7 +267,6 @@ describe('multipart uploads', () => {
       doneBytes: 16 * MiB
     })
 
-    // Resume from scratch: init again matches the session.
     const again = await initJson(
       f.code,
       initBody(big, 'A001/clip.mov', LM, false)
@@ -289,7 +287,6 @@ describe('multipart uploads', () => {
       doneBytes: 16 * MiB
     })
 
-    // Sending a done part again: already_done without reading the body.
     const dup = await putPart(
       f.code,
       id,
@@ -300,7 +297,6 @@ describe('multipart uploads', () => {
 
     expect((await jsonOf<PartUploadResponse>(dup)).status).toBe('already_done')
 
-    // Complete too early.
     const early = await complete(f.code, id, big.sha256, big.crc32)
     expect(early.status).toBe(409)
 
@@ -358,7 +354,6 @@ describe('multipart uploads', () => {
       big.sha256
     )
 
-    // Reselection of the completed file resolves to skip without a whole-file hash.
     const resel = await initJson(
       f.code,
       initBody(big, 'A001/clip.mov', LM, false)
@@ -366,7 +361,6 @@ describe('multipart uploads', () => {
 
     expect(resel.body).toMatchObject({ action: 'skip', file: { id: file.id } })
 
-    // Other mtime, same size, no sha256 → hash_required; with the sha256 → skip.
     const other = await initJson(
       f.code,
       initBody(big, 'A001/clip.mov', LM + 1, false)
@@ -386,8 +380,8 @@ describe('multipart uploads', () => {
   })
 
   it('requires the part MD5, and never overwrites a done part', async () => {
-    // The MD5 itself is checked against R2's part ETag, which only real R2 sets to the MD5 (the local
-    // emulator returns random ETags): see part-etag.test.ts and the live check in docs/TESTING.md.
+    // EXTERNAL: only real R2 sets a part's ETag to its MD5 (the local emulator returns random ETags):
+    // see part-etag.test.ts and the live check in docs/TESTING.md.
     const f = await createFolder(cookie, 'Multi Errors')
     const r = await initJson(f.code, initBody(big, 'm.mov', LM, false))
 
@@ -527,7 +521,7 @@ describe('multipart uploads', () => {
       }
     })
 
-    // A real request body has a known length (Content-Length); give the test stream one too.
+    // EXTERNAL: a real request body has a known Content-Length; FixedLengthStream gives the test stream one too.
     const fixed = new FixedLengthStream(data.length)
     void source.pipeTo(fixed.writable)
     const body = fixed.readable
@@ -795,7 +789,6 @@ describe('collisions, quota, scoping', () => {
       code: 'INVALID_PATH',
       details: { reason: 'dir_file_clash' }
     })
-    // A file named like an existing directory gets renamed.
     const asDir = await uploadFile(f.code, 'A001', bytes(10, 6))
     expect(asDir.path).toBe('A001 (2)')
     const invalid = await init(f.code, initBody(p, '../etc/passwd', LM))
@@ -805,7 +798,6 @@ describe('collisions, quota, scoping', () => {
 
   it('skips a reselected file that was stored under a renamed path (no new copy, no second upload)', async () => {
     const f = await createFolder(cookie, 'Renamed Reselection')
-    // The studio's file occupies the path; the guest's different file is renamed to "(2)".
     await uploadFile(f.code, 'Card/clip.mov', bytes(64, 11))
     const guest = await uploadFile(f.code, 'Card/clip.mov', big.data, LM + 1)
     expect(guest).toMatchObject({
@@ -813,7 +805,6 @@ describe('collisions, quota, scoping', () => {
       renamedFrom: 'Card/clip.mov'
     })
 
-    // Reselection: same fingerprint, no whole-file hash → skip at once, pointing at the renamed copy.
     const again = await initJson(
       f.code,
       initBody(big, 'Card/clip.mov', LM + 1, false)
@@ -825,7 +816,6 @@ describe('collisions, quota, scoping', () => {
       file: { id: guest.id, path: 'Card/clip (2).mov' }
     })
 
-    // Same bytes with another mtime: hash_required, then skip by sha256.
     const touched = await initJson(
       f.code,
       initBody(big, 'Card/clip.mov', LM + 2, false)
@@ -846,7 +836,6 @@ describe('collisions, quota, scoping', () => {
       file: { id: guest.id }
     })
 
-    // Single-part renamed copy: sha256 sent at init → skip.
     await uploadFile(f.code, 'Card/note.txt', bytes(10, 12))
     const small = await uploadFile(f.code, 'Card/note.txt', bytes(20, 13))
     expect(small.path).toBe('Card/note (2).txt')

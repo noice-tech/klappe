@@ -40,8 +40,6 @@ import {
   type UploadApi
 } from '../../src/web/upload/ports'
 
-// ---- hashing ------------------------------------------------------------------------------------
-
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
   0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
@@ -578,8 +576,6 @@ export function staticConnectivity(): Connectivity & {
   }
 }
 
-// ---- server ---------------------------------------------------------------------------------------
-
 interface Session {
   id: string
   clientPath: string
@@ -623,7 +619,8 @@ const nid = (p: string) => `${p}${++idCounter}`.padEnd(20, 'x')
 
 export class FakeServer {
   readonly code = 'abcdefghijkm'
-  files = new Map<string, StoredFile>() // fold → file
+  /** Keyed by fold. */
+  files = new Map<string, StoredFile>()
   sessions = new Map<string, Session>()
   putLog: Array<{ uploadId: string; partNumber: number; result: string }> = []
   initLog: InitUploadRequest[] = []
@@ -934,7 +931,6 @@ export class FakeServer {
     this.maxInFlight = Math.max(this.maxInFlight, this.inFlight)
 
     try {
-      // Let other requests interleave, and honour aborts while "on the wire".
       await new Promise<void>((resolve, reject) => {
         const t = setTimeout(resolve, 2)
         req.signal.addEventListener('abort', () => {

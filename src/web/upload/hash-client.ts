@@ -183,7 +183,6 @@ export function createHashClient(makeWorker?: () => Worker): HashService {
         }
       )
 
-      // Callers may cancel without awaiting `done`; never surface that as an unhandled rejection.
       done.catch(() => undefined)
 
       try {
