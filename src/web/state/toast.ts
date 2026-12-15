@@ -1,6 +1,6 @@
 /**
  * One toast at a time. `showToast(message)` replaces the current toast; it hides
- * after 4 s. Rendered by <ToastHost> (components/Toast.tsx) in the app shell.
+ * after 4 s. Rendered by <ToastHost> (components/toast.tsx) in the app shell.
  */
 import { signal } from "@preact/signals";
 

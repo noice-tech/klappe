@@ -10,8 +10,8 @@ import { lang, setLang, t, type Lang } from "../i18n";
 import { branding } from "../state/branding";
 import { navigate, pathname } from "../state/router";
 import { logout, session } from "../state/session";
-import { IconButton } from "./IconButton";
-import { Link } from "./Link";
+import { IconButton } from "./icon-button";
+import { Link } from "./link";
 import { btnSm, container, focusRing } from "./ui";
 
 export function LangSwitch(): JSX.Element {

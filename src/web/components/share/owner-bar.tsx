@@ -16,11 +16,11 @@ import { navigate } from "../../state/router";
 import { handleOwnerError } from "../../state/session";
 import type { ShareStore } from "../../state/share";
 import { showToast } from "../../state/toast";
-import { ConfirmDialog } from "../ConfirmDialog";
-import { CopyButton } from "../CopyButton";
-import { Icon } from "../Icon";
-import { ProgressBar, meterTone, showMeter } from "../ProgressBar";
-import { Select } from "../Select";
+import { ConfirmDialog } from "../confirm-dialog";
+import { CopyButton } from "../copy-button";
+import { Icon } from "../icon";
+import { ProgressBar, meterTone, showMeter } from "../progress-bar";
+import { Select } from "../select";
 import { btnSm, container, credit, field, slate, titleShare, touchTarget } from "../ui";
 
 type ExpirySelect = "current" | "7" | "30" | "90" | "custom" | "never";

@@ -8,11 +8,11 @@ import type { FolderSummaryDto } from "../../../shared/api";
 import { t, tn } from "../../i18n";
 import { formatBytes, formatDateTime, formatDay, formatPercent, shareUrl } from "../../lib/format";
 import { navigate } from "../../state/router";
-import { Badge } from "../Badge";
-import { CopyButton } from "../CopyButton";
-import { IconButton } from "../IconButton";
-import { Link } from "../Link";
-import { ProgressBar, meterTone, showMeter } from "../ProgressBar";
+import { Badge } from "../badge";
+import { CopyButton } from "../copy-button";
+import { IconButton } from "../icon-button";
+import { Link } from "../link";
+import { ProgressBar, meterTone, showMeter } from "../progress-bar";
 import { btnSm, credit, divided, focusRing } from "../ui";
 
 const DAY_MS = 86_400_000;

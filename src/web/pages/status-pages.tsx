@@ -5,7 +5,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect } from "preact/hooks";
 import { t } from "../i18n";
-import { Link } from "../components/Link";
+import { Link } from "../components/link";
 import { branding, pageTitle } from "../state/branding";
 import { session } from "../state/session";
 import { body, btnSm, container, slate, titlePage } from "../components/ui";

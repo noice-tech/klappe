@@ -10,8 +10,8 @@ import type { AnyErrorCode } from "../../shared/api";
 import { t } from "../i18n";
 import { errorText } from "../lib/errors";
 import { ApiClientError } from "../lib/api-client";
-import { Dialog } from "./Dialog";
-import { Icon } from "./Icon";
+import { Dialog } from "./dialog";
+import { Icon } from "./icon";
 import { btn, field } from "./ui";
 
 export interface ConfirmDialogProps {

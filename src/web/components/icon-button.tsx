@@ -6,7 +6,7 @@
  * Pass `href` to render an <a> (e.g. `file-download` must stay an <a href download>).
  */
 import type { ButtonHTMLAttributes, JSX, Ref, TargetedMouseEvent } from "preact";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./icon";
 import { btn, touchTarget } from "./ui";
 
 interface Common {

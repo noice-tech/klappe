@@ -11,12 +11,12 @@ import { api } from "../../lib/api-client";
 import { errorCodeOf, errorText } from "../../lib/errors";
 import { formatDate, shareUrl } from "../../lib/format";
 import { handleOwnerError } from "../../state/session";
-import { Checkbox } from "../Checkbox";
-import { CopyButton } from "../CopyButton";
-import { Dialog } from "../Dialog";
-import { ExpiryFields, expiryFromDefaultDays, toExpiryInput, type ExpiryValue } from "../ExpiryFields";
-import { Icon } from "../Icon";
-import { Link } from "../Link";
+import { Checkbox } from "../checkbox";
+import { CopyButton } from "../copy-button";
+import { Dialog } from "../dialog";
+import { ExpiryFields, expiryFromDefaultDays, toExpiryInput, type ExpiryValue } from "../expiry-fields";
+import { Icon } from "../icon";
+import { Link } from "../link";
 import { btn, credit, field, monoData } from "../ui";
 
 export interface NewFolderDialogProps {

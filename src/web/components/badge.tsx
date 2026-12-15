@@ -4,7 +4,7 @@
  * ("renamed", "Never").
  */
 import type { ComponentChildren, JSX } from "preact";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./icon";
 import { badge } from "./ui";
 
 export type BadgeTone = "neutral" | "warning" | "danger" | "success";

@@ -4,7 +4,7 @@
  */
 import type { JSX } from "preact";
 import { toast } from "../state/toast";
-import { Icon } from "./Icon";
+import { Icon } from "./icon";
 
 export function ToastHost(): JSX.Element {
   const cur = toast.value;

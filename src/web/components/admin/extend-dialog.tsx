@@ -6,8 +6,8 @@ import { t } from "../../i18n";
 import { api } from "../../lib/api-client";
 import { errorCodeOf, errorText } from "../../lib/errors";
 import { handleOwnerError } from "../../state/session";
-import { Dialog } from "../Dialog";
-import { ExpiryFields, expiryFromDefaultDays, toExpiryInput, type ExpiryValue } from "../ExpiryFields";
+import { Dialog } from "../dialog";
+import { ExpiryFields, expiryFromDefaultDays, toExpiryInput, type ExpiryValue } from "../expiry-fields";
 import { btn } from "../ui";
 
 export interface ExtendDialogProps {

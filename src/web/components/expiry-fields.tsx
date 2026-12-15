@@ -7,8 +7,8 @@ import { useId } from "preact/hooks";
 import type { ExpiryInput } from "../../shared/api";
 import { t } from "../i18n";
 import { endOfLocalDay, formatDateFull, toDateInputValue } from "../lib/format";
-import { Icon } from "./Icon";
-import { Select } from "./Select";
+import { Icon } from "./icon";
+import { Select } from "./select";
 import { field } from "./ui";
 
 export type ExpiryChoice = "7" | "30" | "90" | "custom" | "never";

@@ -9,8 +9,8 @@ import type { IncompleteUploadDto } from "../../../shared/api";
 import { t, tn } from "../../i18n";
 import { errorCodeOf, errorText } from "../../lib/errors";
 import { formatBytes, formatDay, formatNumber } from "../../lib/format";
-import { restoreLostFocus } from "../Dialog";
-import { Icon } from "../Icon";
+import { restoreLostFocus } from "../dialog";
+import { Icon } from "../icon";
 import { attentionWell, body, btn, btnSm, credit, divided, field, touchTarget } from "../ui";
 
 const VISIBLE_ITEMS = 25;

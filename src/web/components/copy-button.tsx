@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../i18n";
 import { copyText } from "../lib/clipboard";
 import { showToast } from "../state/toast";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName } from "./icon";
 import { btn, btnLead, btnSmLead, touchTarget } from "./ui";
 
 export interface CopyButtonProps {

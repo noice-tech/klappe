@@ -10,9 +10,9 @@ import { t, tn } from "../../i18n";
 import { errorText } from "../../lib/errors";
 import { formatBytes, formatDuration, formatNumber, formatSpeed } from "../../lib/format";
 import type { DirectoryJob, DownloadStore, ZipJob } from "../../state/downloads";
-import { Icon } from "../Icon";
-import { IconButton } from "../IconButton";
-import { ProgressBar } from "../ProgressBar";
+import { Icon } from "../icon";
+import { IconButton } from "../icon-button";
+import { ProgressBar } from "../progress-bar";
 import { body, btnSm, btnSmLead, credit, divided, field, touchTarget } from "../ui";
 
 const isSafari = typeof navigator !== "undefined" && /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);

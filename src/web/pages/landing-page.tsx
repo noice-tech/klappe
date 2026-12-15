@@ -2,12 +2,12 @@
 import type { JSX } from "preact";
 import { useEffect } from "preact/hooks";
 import { t } from "../i18n";
-import { Link } from "../components/Link";
+import { Link } from "../components/link";
 import { btn } from "../components/ui";
 import { branding } from "../state/branding";
 import { navigate } from "../state/router";
 import { session } from "../state/session";
-import { StatusLayout } from "./StatusPages";
+import { StatusLayout } from "./status-pages";
 
 export function LandingPage(): JSX.Element {
   const s = session.value;

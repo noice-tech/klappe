@@ -12,7 +12,7 @@ import type { JSX, RefObject, TargetedEvent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../../i18n";
 import { collectFromDataTransfer, collectFromFileList, type UploadSource } from "../../upload";
-import { Icon } from "../Icon";
+import { Icon } from "../icon";
 import { body, btn, credit, dropBlock, field } from "../ui";
 
 export type DropPresentation = "large" | "compact" | "full" | "fullInstance";

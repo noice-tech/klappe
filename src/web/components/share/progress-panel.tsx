@@ -12,9 +12,9 @@ import { t, tn } from "../../i18n";
 import { errorText } from "../../lib/errors";
 import { formatBytes, formatDuration, formatNumber, formatSpeed } from "../../lib/format";
 import { isUserRetryable, nextStepFor, type FileUploadState, type FileUploadStatus, type UploadSnapshot } from "../../upload";
-import { Badge } from "../Badge";
-import { Icon, fileGlyph, type IconName } from "../Icon";
-import { ProgressBar, type ProgressTone } from "../ProgressBar";
+import { Badge } from "../badge";
+import { Icon, fileGlyph, type IconName } from "../icon";
+import { ProgressBar, type ProgressTone } from "../progress-bar";
 import { body, btnSm, btnSmLead, credit, divided, h2, touchTarget } from "../ui";
 
 const VISIBLE_ROWS = 300;
