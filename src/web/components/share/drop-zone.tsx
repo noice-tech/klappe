@@ -26,10 +26,10 @@ export interface DropZoneProps {
   filesInput: RefObject<HTMLInputElement | null>
   folderInput: RefObject<HTMLInputElement | null>
   presentation: DropPresentation
-  /** Studio name for the copy ("Send files to Nordlicht Film"). */
-  studio: string
+  /** Owner's display name for the copy ("Send files to Nordlicht Film"). */
+  ownerName: string
   disabled?: boolean
-  /** Owner view: wording addresses the studio ("Add files for your client"). */
+  /** Owner view: no visible title; wording addresses the owner. */
   owner?: boolean
 }
 
@@ -57,7 +57,7 @@ export function DropZone({
   filesInput,
   folderInput,
   presentation,
-  studio,
+  ownerName,
   disabled = false,
   owner = false
 }: DropZoneProps): JSX.Element {
@@ -242,11 +242,11 @@ export function DropZone({
 
   const overlay = dragging && (
     <div
-      class="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/90 p-6 outline-2 -outline-offset-8 outline-accent outline-dashed"
+      class="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/90 p-6 outline-2 -outline-offset-8 outline-accent-ui outline-dashed"
       aria-hidden="true"
     >
       <p class="text-center text-2xl font-semibold text-balance text-ink">
-        {owner ? t('drop.releaseOwner') : t('drop.release', { studio })}
+        {owner ? t('drop.releaseOwner') : t('drop.release', { ownerName })}
       </p>
     </div>
   )
@@ -270,7 +270,7 @@ export function DropZone({
       >
         <p class={`${body} flex items-start gap-2 text-pretty text-ink`}>
           <Icon name="exclamation-triangle" class="fill-warning" />
-          <span>{t(key, { studio })}</span>
+          <span>{t(key, { ownerName })}</span>
         </p>
         {inputs}
       </section>
@@ -283,19 +283,20 @@ export function DropZone({
         data-testid="drop-zone"
         data-presentation="large"
         data-dragging={dragging || undefined}
-        aria-labelledby="drop-zone-title"
+        aria-labelledby={owner ? undefined : 'drop-zone-title'}
+        aria-label={owner ? t('drop.titleOwner') : undefined}
         aria-disabled={disabled || undefined}
         class={`${dropBlock} flex min-h-52 flex-col items-center justify-center gap-4 p-6 text-center sm:min-h-64`}
       >
-        <h2
-          id="drop-zone-title"
-          class="flex items-start gap-2 text-lg font-semibold text-balance text-ink sm:text-base"
-        >
-          <Icon name="arrow-up-tray" class="fill-muted" />
-          <span>
-            {owner ? t('drop.titleOwner') : t('drop.title', { studio })}
-          </span>
-        </h2>
+        {!owner && (
+          <h2
+            id="drop-zone-title"
+            class="flex items-start gap-2 text-lg font-semibold text-balance text-ink sm:text-base"
+          >
+            <Icon name="arrow-up-tray" class="fill-muted" />
+            <span>{t('drop.title', { ownerName })}</span>
+          </h2>
+        )}
         <p class={`${credit} max-w-[48ch] text-pretty`}>
           <span class="pointer-coarse:hidden">{t('drop.body')}</span>
           <span class="pointer-fine:hidden">{t('drop.bodyTouch')}</span>
@@ -318,7 +319,6 @@ export function DropZone({
             {t('drop.chooseFolder')}
           </button>
         </div>
-        <p class={`${credit} max-w-[48ch] text-pretty`}>{t('drop.hint')}</p>
         {status}
         {inputs}
         {overlay}
@@ -331,7 +331,7 @@ export function DropZone({
       data-testid="drop-zone"
       data-presentation="compact"
       data-dragging={dragging || undefined}
-      aria-label={owner ? t('drop.titleOwner') : t('drop.title', { studio })}
+      aria-label={owner ? t('drop.titleOwner') : t('drop.title', { ownerName })}
       aria-disabled={disabled || undefined}
       class="flex flex-col gap-3 border-y border-line py-3"
     >
@@ -341,7 +341,7 @@ export function DropZone({
         >
           <Icon name="arrow-up-tray" class="fill-muted" />
           <span>
-            {owner ? t('drop.stripOwner') : t('drop.strip', { studio })}
+            {owner ? t('drop.stripOwner') : t('drop.strip', { ownerName })}
             <span class="text-muted pointer-coarse:hidden">
               {' '}
               {t('drop.stripDrop')}

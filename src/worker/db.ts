@@ -12,7 +12,7 @@ import { ApiError } from './lib/errors'
 
 export const settings = sqliteTable('settings', {
   id: integer().primaryKey(),
-  studioName: text().notNull(),
+  displayName: text().notNull(),
   accentColor: text().notNull(),
   logoR2Key: text('logo_r2_key'),
   logoContentType: text(),
@@ -183,7 +183,7 @@ export function toFileDto(f: FileRow, code: string): FileDto {
 
 export function toBranding(s: Settings) {
   return {
-    studioName: s.studioName,
+    displayName: s.displayName,
     accentColor: s.accentColor,
     logoUrl: s.logoR2Key
       ? `/api/branding/logo?v=${encodeURIComponent(s.logoR2Key.slice(s.logoR2Key.lastIndexOf('-') + 1))}`

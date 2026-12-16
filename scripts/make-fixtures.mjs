@@ -19,7 +19,7 @@
  *             clip (3 parts at 16 MiB), a camera-card tree (A001/CLIP/A001C001.MXF …), a 0-byte
  *             file, a name stored in NFD on disk ("Szene_Ü_Straße.wav"), and OS junk files that
  *             the browser must skip (.DS_Store, ._AppleDouble).
- *   export  — `export/Final_Export_v1.mp4`, the studio's finished export (18 MiB, 2 parts).
+ *   export  — `export/Final_Export_v1.mp4`, the owner's finished export (18 MiB, 2 parts).
  *   resume  — `resume/Interview_A_cam.mov`, 72 MiB + 123 B (5 parts) for interrupted-upload tests.
  *   dup1/2/3 — `dup-v1|v2|v3/clip.mov`: v1 and v2 have the same size but different content,
  *             v3 has a different size (collision → "clip (2).mov", "clip (3).mov").

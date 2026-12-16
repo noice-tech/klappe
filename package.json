@@ -32,7 +32,7 @@
   "cloudflare": {
     "bindings": {
       "OWNER_PASSWORD": {
-        "description": "Password for the studio dashboard at `/admin`. Use a **long passphrase** (at least 12 characters). You can change it later under Worker > Settings > Variables and Secrets."
+        "description": "Password for the owner dashboard at `/admin`. Use a **long passphrase** (at least 12 characters). You can change it later under Worker > Settings > Variables and Secrets."
       }
     }
   },

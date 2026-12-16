@@ -61,7 +61,7 @@ export function ExpiredPage({
       pageTitle.value = ''
     }
   }, [])
-  const studio = branding.value.studioName.trim()
+  const ownerName = branding.value.displayName.trim()
   const owner = session.value?.authenticated === true
 
   return (
@@ -78,9 +78,9 @@ export function ExpiredPage({
       <p>
         {rateLimited
           ? t('expired.rateLimited')
-          : studio
-            ? t('expired.askStudioNamed', { studio })
-            : t('expired.askStudio')}
+          : ownerName
+            ? t('expired.askOwnerNamed', { ownerName })
+            : t('expired.askOwner')}
       </p>
     </StatusLayout>
   )

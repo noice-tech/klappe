@@ -1,9 +1,9 @@
 /*
  * Design tokens.
- * Restrained, light near-monochrome: warm off-white paper, near-black ink, ONE studio accent.
+ * Restrained, light near-monochrome: warm off-white paper, near-black ink, ONE brand accent.
  * Dark mode follows the OS (prefers-color-scheme). The accent comes from settings at runtime: the
- * branding effect (src/web/state/branding.ts) sets --k-accent, --k-on-accent, --k-accent-dk,
- * --k-on-accent-dk and the focus-ring sources on <html>. Components use ONLY the semantic
+ * branding effect (src/web/state/branding.ts) sets --k-accent, --k-on-accent, --k-accent-ui and
+ * their -dk variants on <html>. Components use ONLY the semantic
  * utilities below (bg-paper, text-ink, border-line, bg-accent …), never raw palette colors.
  *
  * Font: self-hosted InterVariable (public/fonts, SIL OFL 1.1), preloaded in src/web/index.html, with the
@@ -25,13 +25,11 @@
   --k-accent-dk: var(--k-accent);
   --k-on-accent: #ffffff;
   --k-on-accent-dk: var(--k-on-accent);
-  --k-focus-src: var(
-    --k-accent
-  ); /* var(--k-ink) when the accent is under 3:1 on paper */
-  --k-focus-src-dk: var(--k-accent-dk);
+  --k-accent-ui: var(--k-accent); /* thin elements: >= 3:1 on paper */
+  --k-accent-ui-dk: var(--k-accent-dk);
   --k-accent-cur: var(--k-accent);
   --k-on-accent-cur: var(--k-on-accent);
-  --k-focus-src-cur: var(--k-focus-src);
+  --k-accent-ui-cur: var(--k-accent-ui);
 
   --k-paper: oklch(0.985 0.005 85); /* warm off-white page */
   --k-surface: oklch(
@@ -50,7 +48,7 @@
   --k-success: oklch(0.5 0.1 150);
   --k-warning: oklch(0.52 0.12 75); /* text-safe on paper */
   --k-warning-soft: color-mix(in oklch, var(--k-warning) 9%, var(--k-paper));
-  --k-focus: color-mix(in oklch, var(--k-focus-src-cur) 70%, var(--k-ink));
+  --k-focus: color-mix(in oklch, var(--k-accent-ui-cur) 70%, var(--k-ink));
   --k-selection: color-mix(in oklch, var(--k-accent-cur) 22%, transparent);
 }
 
@@ -58,7 +56,7 @@
   :root {
     --k-accent-cur: var(--k-accent-dk);
     --k-on-accent-cur: var(--k-on-accent-dk);
-    --k-focus-src-cur: var(--k-focus-src-dk);
+    --k-accent-ui-cur: var(--k-accent-ui-dk);
     --k-paper: oklch(0.17 0.005 70);
     --k-surface: oklch(0.205 0.006 70); /* slightly lighter than paper */
     --k-sunken: oklch(0.195 0.005 70); /* lighter than paper: no "hole" */
@@ -90,6 +88,7 @@
   --color-track: var(--k-track);
   --color-accent: var(--k-accent-cur);
   --color-on-accent: var(--k-on-accent-cur);
+  --color-accent-ui: var(--k-accent-ui-cur);
   --color-focus: var(--k-focus);
   --color-danger: var(--k-danger);
   --color-danger-solid: var(--k-danger-solid);

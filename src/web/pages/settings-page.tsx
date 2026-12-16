@@ -1,5 +1,5 @@
 /**
- * "/admin/settings" — studio name, logo, accent color, defaults for new folders, instance cap,
+ * "/admin/settings" — display name, logo, accent color, defaults for new folders, instance cap,
  * ZIP timezone and current usage. Branding changes apply to the page immediately after saving.
  * Layout: sections on the paper (h2 + one sentence left, fields right), and a save row
  * that turns sticky while the form has unsaved changes.
@@ -14,7 +14,6 @@ import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
 import { FieldError } from '../components/admin/new-folder-dialog'
-import { Icon } from '../components/icon'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
 import { Select } from '../components/select'
 import {
@@ -27,13 +26,8 @@ import {
   page,
   titlePage
 } from '../components/ui'
-import { darkAccentFor, onAccentFor } from '../lib/color'
-import {
-  accentHasLowContrast,
-  isHexColor,
-  pageTitle,
-  setBranding
-} from '../state/branding'
+import { buttonColorsFor, darkAccentFor } from '../lib/color'
+import { isHexColor, pageTitle, setBranding } from '../state/branding'
 import { showToast } from '../state/toast'
 import { navigate } from '../state/router'
 import { handleOwnerError, loginUrl, session } from '../state/session'
@@ -42,7 +36,7 @@ const GB = 1e9
 const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
 
 interface Form {
-  studioName: string
+  displayName: string
   accentColor: string
   /** Days as a string, or "never" */
   expiry: string
@@ -55,7 +49,7 @@ type FieldName = keyof Form
 
 function toForm(s: SettingsDto): Form {
   return {
-    studioName: s.studioName,
+    displayName: s.displayName,
     accentColor: s.accentColor,
     expiry:
       s.defaultExpiryDays === null ? 'never' : String(s.defaultExpiryDays),
@@ -88,7 +82,7 @@ function timeZones(): string[] {
 }
 
 const SERVER_FIELD: Record<string, FieldName> = {
-  studioName: 'studioName',
+  displayName: 'displayName',
   accentColor: 'accentColor',
   defaultExpiryDays: 'expiry',
   defaultQuotaBytes: 'quotaGb',
@@ -128,17 +122,18 @@ function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
     return null
   }
 
-  const dark = darkAccentFor(hex)
+  const light = buttonColorsFor(hex)
+  const dark = buttonColorsFor(darkAccentFor(hex))
 
   return (
     <span
       aria-hidden="true"
       class="inline-flex items-center rounded-control bg-(--pv) px-3 py-1.5 text-base/6 font-medium text-(--pv-on) sm:py-2 sm:text-sm/5 dark:bg-(--pv-dk) dark:text-(--pv-on-dk)"
       style={{
-        '--pv': hex,
-        '--pv-on': onAccentFor(hex),
-        '--pv-dk': dark,
-        '--pv-on-dk': onAccentFor(dark)
+        '--pv': light.fill,
+        '--pv-on': light.text,
+        '--pv-dk': dark.fill,
+        '--pv-on-dk': dark.text
       }}
     >
       {t('settings.accentPreview')}
@@ -255,12 +250,12 @@ export function SettingsPage(): JSX.Element {
 
     const errs: Partial<Record<FieldName, string>> = {}
     const body: SettingsUpdateRequest = {}
-    const name = form.studioName.trim()
+    const name = form.displayName.trim()
 
     if (name.length > 100) {
-      errs.studioName = t('settings.nameTooLong')
-    } else if (name !== settings.studioName) {
-      body.studioName = name
+      errs.displayName = t('settings.nameTooLong')
+    } else if (name !== settings.displayName) {
+      body.displayName = name
     }
 
     const accent = form.accentColor.trim().toLowerCase()
@@ -452,23 +447,23 @@ export function SettingsPage(): JSX.Element {
           <Section
             id={`${id}-s1`}
             title={t('settings.branding')}
-            desc={t('settings.studioDesc')}
+            desc={t('settings.brandingDesc')}
           >
             <div class={`${field.group} max-w-md`}>
-              <label class={field.label} for={`${id}-studioName`}>
-                {t('settings.studioName')}
+              <label class={field.label} for={`${id}-displayName`}>
+                {t('settings.displayName')}
               </label>
               <input
                 type="text"
                 class={field.input}
-                value={form.studioName}
+                value={form.displayName}
                 maxLength={100}
-                onInput={(e) => set('studioName', e.currentTarget.value)}
-                data-testid="settings-studio-name"
+                onInput={(e) => set('displayName', e.currentTarget.value)}
+                data-testid="settings-display-name"
                 autocomplete="organization"
-                {...fieldProps('studioName')}
+                {...fieldProps('displayName')}
               />
-              {fieldMsg('studioName', t('settings.studioNameHint'))}
+              {fieldMsg('displayName', t('settings.displayNameHint'))}
             </div>
 
             <div class={`${field.group} max-w-md`}>
@@ -566,15 +561,6 @@ export function SettingsPage(): JSX.Element {
                 <AccentPreview hex={accentPreview} />
               </div>
               {fieldMsg('accentColor', t('settings.accentHint'))}
-              {!errors.accentColor && accentHasLowContrast(accentPreview) && (
-                <p
-                  class={`${field.hint} flex items-start gap-1.5`}
-                  role="status"
-                >
-                  <Icon name="exclamation-triangle" class="fill-warning" />
-                  <span>{t('settings.lowContrast')}</span>
-                </p>
-              )}
             </div>
           </Section>
 

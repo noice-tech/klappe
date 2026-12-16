@@ -1,5 +1,6 @@
 /**
- * App header: logo or studio name (links home) · EN · DE switch · owner navigation.
+ * App header: logo or display name (links home) · owner navigation. LangSwitch (EN · DE) sits
+ * in the footer.
  * Owner nav: text links + Sign out from `lg`; below `lg` a `bars-3` toggle opens a disclosure
  * panel under the header row. The nav element (and its single `logout-button`) is the same
  * element in both layouts; only CSS moves it.
@@ -52,7 +53,7 @@ export function Header(): JSX.Element {
   const isOwner = session.value?.authenticated === true
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
-  const name = b.studioName.trim()
+  const name = b.displayName.trim()
   const path = pathname.value
 
   useEffect(() => setOpen(false), [path])
@@ -100,7 +101,6 @@ export function Header(): JSX.Element {
           )}
         </Link>
         <div class="ml-auto flex h-14 items-center gap-4">
-          <LangSwitch />
           {isOwner && (
             <IconButton
               icon={open ? 'x-mark' : 'bars-3'}

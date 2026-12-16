@@ -5,7 +5,7 @@
 import type { JSX } from 'preact'
 import { parseSharePath } from '../shared/slug'
 import { t } from './i18n'
-import { Header } from './components/header'
+import { Header, LangSwitch } from './components/header'
 import { ToastHost } from './components/toast'
 import { container, credit, focusRing } from './components/ui'
 import { DashboardPage } from './pages/dashboard-page'
@@ -64,8 +64,11 @@ export function App(): JSX.Element {
         <Route />
       </main>
       <footer class="border-t border-line">
-        <div class={`${container} py-6`}>
+        <div
+          class={`${container} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-6`}
+        >
           <p class={credit}>{t('app.footer')}</p>
+          <LangSwitch />
         </div>
       </footer>
       <ToastHost />

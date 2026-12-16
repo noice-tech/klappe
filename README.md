@@ -1,25 +1,25 @@
 # Klappe
 
-**File transfer for video studios, running on your own Cloudflare account.**
-One private link per folder. Your client and your studio both upload and download through it:
+**File transfer for video editors and studios, running on your own Cloudflare account.**
+One private link per folder. You and whoever has the link both upload and download through it:
 camera cards, proxies, exports, whole project folders.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/noice-tech/klappe)
 
-| Shared folder (what your client sees)                  | Studio dashboard                                    |
-| ------------------------------------------------------ | --------------------------------------------------- |
-| ![Shared folder page](docs/screenshots/share-page.png) | ![Studio dashboard](docs/screenshots/dashboard.png) |
+| Shared folder (what people with the link see)          | Your dashboard                               |
+| ------------------------------------------------------ | -------------------------------------------- |
+| ![Shared folder page](docs/screenshots/share-page.png) | ![Dashboard](docs/screenshots/dashboard.png) |
 
 ## Why Klappe
 
 - **Pay only for what you use.** No subscription and no per-seat fees. You pay Cloudflare for
   storage and traffic, nothing else.
-- **Often free.** Cloudflare's free tier is generous, so a small studio may never see a bill.
+- **Often free.** Cloudflare's free tier is generous, so a solo editor or small team may never see a bill.
 - **Made for video.** Huge files, whole folders, uploads that resume after a dropped connection,
-  downloads that resume too. Built for studios, editors and their clients.
+  downloads that resume too. Built for editors, studios and the people they work with.
 - **You own it.** Clicking "Deploy" copies the code to your GitHub account. The app is yours: change
   it however you like.
-- **Your domain, your brand.** Use `transfer.your-studio.com` with your name, logo and colors.
+- **Your domain, your brand.** Use `transfer.your-name.com` with your name, logo and colors.
 
 ## Get started
 

@@ -76,7 +76,9 @@ function Details({
         </dd>
         <dt class="font-medium text-ink">{t('files.uploadedBy')}</dt>
         <dd class="text-muted">
-          {file.uploadedByOwner ? t('files.byStudio') : t('files.byClient')}
+          {file.uploadedByOwner
+            ? t(isOwner ? 'files.byYou' : 'files.byOwner')
+            : t('files.byLink')}
         </dd>
         {file.renamedFrom && (
           <>

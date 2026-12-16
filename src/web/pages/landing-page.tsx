@@ -1,4 +1,4 @@
-/** "/" — studio slate, title, one sentence, studio login link. Owners go to the dashboard. */
+/** "/" — name slate, title, one sentence, sign-in link. Owners go to the dashboard. */
 import type { JSX } from 'preact'
 import { useEffect } from 'preact/hooks'
 import { t } from '../i18n'
@@ -16,11 +16,11 @@ export function LandingPage(): JSX.Element {
       navigate('/admin', { replace: true })
     }
   }, [s?.authenticated])
-  const studio = branding.value.studioName.trim()
+  const ownerName = branding.value.displayName.trim()
 
   return (
     <StatusLayout
-      eyebrow={studio || t('app.name')}
+      eyebrow={ownerName || t('app.name')}
       title={t('landing.title')}
       action={
         <Link href="/admin/login" class={btn.secondary}>
@@ -28,7 +28,11 @@ export function LandingPage(): JSX.Element {
         </Link>
       }
     >
-      <p>{studio ? t('landing.body', { studio }) : t('landing.bodyUnnamed')}</p>
+      <p>
+        {ownerName
+          ? t('landing.body', { ownerName })
+          : t('landing.bodyUnnamed')}
+      </p>
     </StatusLayout>
   )
 }

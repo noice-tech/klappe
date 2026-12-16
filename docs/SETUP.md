@@ -1,8 +1,8 @@
 # Setting up Klappe
 
 For the person who will use Klappe every day; no developer knowledge needed. It takes about
-20 minutes. At the end you have your own transfer site, your studio password and a first folder
-link for a client. Deutsch: [SETUP.de.md](SETUP.de.md)
+20 minutes. At the end you have your own transfer site, your password and a first folder
+link to share. Deutsch: [SETUP.de.md](SETUP.de.md)
 
 **You need** a free **Cloudflare** account, a free **GitHub** account
 ([github.com/signup](https://github.com/signup)), where Cloudflare keeps your copy of Klappe, and
@@ -25,7 +25,7 @@ Do this **before** step 2: on a new account the deploy cannot create the storage
 2. **Connect GitHub** when asked and pick your account. Cloudflare creates a private copy of Klappe
    there.
 3. On the setup page, keep the suggested names (`klappe`, `klappe-db`, `klappe-files`). The project
-   name becomes part of your web address. For **OWNER_PASSWORD** choose your studio password: a
+   name becomes part of your web address. For **OWNER_PASSWORD** choose your password: a
    long passphrase of at least 12 characters, for example four random words. Save it in your
    password manager. It is the only password in Klappe, and anyone who knows it can see and delete
    every folder.
@@ -33,26 +33,25 @@ Do this **before** step 2: on a new account the deploy cannot create the storage
 5. Near the end of the build log, look for **`[r2-lifecycle] done.`** If it is missing, set the
    rule by hand once: **R2 → klappe-files → Settings → Object lifecycle rules**, edit
    **"Abort incomplete multipart uploads"** and set it to **30 days**. Otherwise Cloudflare drops
-   an unfinished large upload 7 days after it _started_, even while the client is still uploading.
+   an unfinished large upload 7 days after it _started_, even while someone is still uploading.
 
 ## 3. Log in and send your first link
 
 1. **Workers & Pages → klappe** shows your address, for example
    `https://klappe.your-name.workers.dev`. Open it with **/admin** at the end, enter your password
-   and bookmark the page. You stay logged in on that browser for 30 days. Clients never need a
-   password.
-2. Optional: under **Settings**, set your studio name, logo and accent color (clients see them on
+   and bookmark the page. You stay logged in on that browser for 30 days. People with the link never need a password.
+2. Optional: under **Settings**, set your display name, logo and accent color (everyone with a link sees them on
    every shared page), the default expiry and the storage limits.
-3. Click **New folder**, type a name your client recognises (for example
+3. Click **New folder**, type a name the recipient recognises (for example
    "Müller Imagefilm – Rohmaterial"), choose how long the link works (7, 30 or 90 days, a date, or
-   never) and click **Create folder**. Copy the link and send it to the client.
+   never) and click **Create folder**. Copy the link and send it to whoever should get it.
 
 The link looks like `https://…/mueller-imagefilm-rohmaterial-k7p2xq9mfa3d`. The 12 characters at
 the end are the key: anyone with the link can upload to the folder and download from it.
 
-**Your client** sees your name and logo, the folder name, the files already there, and
+**People with the link** see your name and logo, the folder name, the files already there, and
 **Download all**. They drag camera cards or folders onto the page (or use **Choose files** /
-**Choose folder**), and the folder structure is kept. Files you upload appear under your studio
+**Choose folder**), and the folder structure is kept. Files you upload appear under your
 name.
 
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
@@ -68,7 +67,7 @@ Folders set to "never" are never deleted automatically.
 
 ## 4. Your own web address (optional)
 
-For an address like `transfer.your-studio.de`, the domain must be managed by Cloudflare in the same
+For an address like `transfer.your-name.de`, the domain must be managed by Cloudflare in the same
 account. Then: **Workers & Pages → klappe → Settings → Domains & Routes → Add → Custom Domain**,
 type the address and click **Add Custom Domain**. It usually works within minutes, sometimes an
 hour. Klappe copies links with the address you are using, so open the dashboard on the new address
@@ -123,18 +122,18 @@ or macOS Archive Utility.
 
 ## 8. If something goes wrong
 
-| What you see                                                            | What to do                                                                                                                             |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| The deploy fails with an error about **R2** or the bucket               | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created). |
-| The deploy fails at **migrations** or the database                      | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub.     |
-| **"Studio sign-in is not set up yet"**                                  | The password is missing: add **OWNER_PASSWORD** as a **Secret** as in step 5 (click **Add** instead of edit).                          |
-| **"Too many attempts"**                                                 | Wrong passwords or links were tried too often. Wait 15 minutes.                                                                        |
-| A client sees **"expired or the link is wrong"**                        | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                 |
-| **Daily allowance is used up** / Cloudflare error **1027**              | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                           |
-| **"This transfer folder is full"** / **"The studio's storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                      |
-| A file shows **"saved as name (2).ext"**                                | A different file with the same name existed, so the new one got a number. Nothing was overwritten.                                     |
-| A ZIP download stops                                                    | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder).                               |
-| Cloudflare error **1102** or another error page                         | Reload once. If it keeps happening, note the error number and the time and report it.                                                  |
+| What you see                                               | What to do                                                                                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy fails with an error about **R2** or the bucket  | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created). |
+| The deploy fails at **migrations** or the database         | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub.     |
+| **"Sign-in is not set up yet"**                            | The password is missing: add **OWNER_PASSWORD** as a **Secret** as in step 5 (click **Add** instead of edit).                          |
+| **"Too many attempts"**                                    | Wrong passwords or links were tried too often. Wait 15 minutes.                                                                        |
+| Someone sees **"expired or the link is wrong"**            | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                 |
+| **Daily allowance is used up** / Cloudflare error **1027** | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                           |
+| **"This transfer folder is full"** / **"Storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                      |
+| A file shows **"saved as name (2).ext"**                   | A different file with the same name existed, so the new one got a number. Nothing was overwritten.                                     |
+| A ZIP download stops                                       | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder).                               |
+| Cloudflare error **1102** or another error page            | Reload once. If it keeps happening, note the error number and the time and report it.                                                  |
 
 **Updates:** your copy lives in your GitHub account and every change pushed there is deployed
 automatically. Updates from the Klappe project are not pulled in by themselves.

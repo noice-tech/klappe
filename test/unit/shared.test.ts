@@ -13,11 +13,12 @@ import {
 } from '../../src/shared/paths'
 import { parseSharePath, sharePath, slugify } from '../../src/shared/slug'
 import {
-  accentHasLowContrast,
   contrastOnPaper,
   DARK_ON_ACCENT,
+  apcaContrast,
+  buttonColorsFor,
   darkAccentFor,
-  onAccentFor
+  uiAccentFor
 } from '../../src/web/lib/color'
 import { crc32Combine } from '../../src/web/upload/crc32'
 import { bytes, crc32 } from '../worker/client'
@@ -104,14 +105,45 @@ describe('upload checksums', () => {
 })
 
 describe('accent colors', () => {
-  it('derive the dark variant, the text color and the contrast warning', () => {
+  it('derive the dark and UI variants and readable button colors', () => {
     expect(
       ['#b4532a', '#000000', '#1d4ed8', '#ffee00'].map(darkAccentFor)
-    ).toEqual(['#c9663e', '#868686', '#457bff', '#ffee00'])
-    expect(onAccentFor('#1d4ed8')).toBe('#ffffff')
-    expect(onAccentFor('#ffee00')).toBe(DARK_ON_ACCENT)
+    ).toEqual(['#b4532a', '#606060', '#2052dc', '#ffee00'])
     expect(contrastOnPaper('#b4532a', 'light')).toBeCloseTo(4.776, 3)
-    expect(accentHasLowContrast('#ffee00')).toBe(true)
-    expect(accentHasLowContrast('#b4532a')).toBe(false)
+    expect(uiAccentFor('#b4532a', 'light')).toBe('#b4532a')
+
+    for (const hex of ['#b4532a', '#ffee00', '#757e5a', '#7f7f7f', '#000000']) {
+      expect(
+        contrastOnPaper(uiAccentFor(hex, 'light'), 'light')
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        contrastOnPaper(uiAccentFor(hex, 'dark'), 'dark')
+      ).toBeGreaterThanOrEqual(3)
+    }
+
+    expect(buttonColorsFor('#b4532a')).toEqual({
+      fill: '#b4532a',
+      text: '#ffffff'
+    })
+    expect(buttonColorsFor('#3b82f6')).toEqual({
+      fill: '#3b82f6',
+      text: '#ffffff'
+    })
+    expect(buttonColorsFor('#ffee00')).toEqual({
+      fill: '#ffee00',
+      text: DARK_ON_ACCENT
+    })
+
+    const emerald = buttonColorsFor('#10b981')
+    expect(emerald.text).toBe('#ffffff')
+    expect(emerald.fill).not.toBe('#10b981')
+    expect(apcaContrast('#ffffff', emerald.fill)).toBeGreaterThanOrEqual(60)
+    expect(apcaContrast('#ffffff', emerald.fill)).toBeLessThan(61)
+
+    for (let v = 0; v < 0x1000000; v += 0x1f3a5b) {
+      const hex = `#${v.toString(16).padStart(6, '0')}`
+      const b = buttonColorsFor(hex)
+      expect(apcaContrast(b.text, b.fill)).toBeGreaterThanOrEqual(60)
+    }
   })
 })

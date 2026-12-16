@@ -46,9 +46,9 @@ const FINAL: ReadonlySet<FileUploadStatus> = new Set<FileUploadStatus>([
 
 export interface ProgressPanelProps {
   snapshot: UploadSnapshot
-  /** Studio name for the copy ("Nordlicht Film can see the files now."). */
-  studio: string
-  /** Owner view: the end state addresses the studio ("Your client can see the files now."). */
+  /** Owner's display name for the copy ("Nordlicht Film can see the files now."). */
+  ownerName: string
+  /** Owner view: the end state addresses the owner ("Anyone with the link can see the files now."). */
   owner?: boolean
   onPause: () => void
   onResume: () => void
@@ -199,7 +199,7 @@ function UploadRow({
               ? t('progress.nextStep.rename')
               : props.owner
                 ? t('progress.nextStep.spaceOwner')
-                : t('progress.nextStep.space', { studio: props.studio })}
+                : t('progress.nextStep.space', { ownerName: props.ownerName })}
           </p>
         )}
         {tone && (
@@ -376,7 +376,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
   const visible = showAll ? ordered : ordered.slice(0, VISIBLE_ROWS)
   const settled = !snapshot.active
   const anyFinished = arrived + counts.errors > 0
-  const studio = capitalize(props.studio)
+  const ownerName = capitalize(props.ownerName)
 
   let reassurance: JSX.Element | null = null
 
@@ -400,7 +400,7 @@ export function ProgressPanel(props: ProgressPanelProps): JSX.Element | null {
         <span>
           {props.owner
             ? t('progress.doneOwner')
-            : t('progress.doneGuest', { studio })}
+            : t('progress.doneGuest', { ownerName })}
         </span>
       </p>
     )

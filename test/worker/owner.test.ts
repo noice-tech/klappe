@@ -1,5 +1,5 @@
 /**
- * The studio owner's workflow: sign-in, settings and logo, folders and their links, sign-out.
+ * The owner's workflow: sign-in, settings and logo, folders and their links, sign-out.
  */
 import { env } from 'cloudflare:test'
 import { expect, it } from 'vitest'
@@ -10,7 +10,7 @@ const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13
 ])
 
-it('owner: sign in, configure the studio, manage folders, sign out', async () => {
+it('owner: sign in, configure branding, manage folders, sign out', async () => {
   expect((await call('/api/health')).body).toEqual({ ok: true })
   expect((await call('/api/owner/session')).body).toEqual({
     authenticated: false,
@@ -67,7 +67,7 @@ it('owner: sign in, configure the studio, manage folders, sign out', async () =>
 
   const settings = await call('/api/admin/settings', { cookie })
   expect(settings.body).toMatchObject({
-    studioName: '',
+    displayName: '',
     defaultQuotaBytes: 500_000_000_000,
     usage: { usedBytes: 0, folderCount: 0 }
   })
@@ -76,7 +76,7 @@ it('owner: sign in, configure the studio, manage folders, sign out', async () =>
     method: 'PUT',
     cookie,
     json: {
-      studioName: 'Studio North',
+      displayName: 'Nordlicht Film',
       accentColor: '#1D4ED8',
       defaultExpiryDays: 14,
       zipTimezone: 'Europe/Berlin'
@@ -85,7 +85,7 @@ it('owner: sign in, configure the studio, manage folders, sign out', async () =>
 
   expect(updated.status).toBe(200)
   expect(updated.body).toMatchObject({
-    studioName: 'Studio North',
+    displayName: 'Nordlicht Film',
     accentColor: '#1d4ed8',
     defaultExpiryDays: 14
   })
@@ -128,7 +128,7 @@ it('owner: sign in, configure the studio, manage folders, sign out', async () =>
   const logoUrl: string = withLogo.body.logoUrl
   expect(logoUrl).toMatch(/^\/api\/branding\/logo\?v=[a-z0-9]+$/)
   expect((await call('/api/branding')).body).toEqual({
-    studioName: 'Studio North',
+    displayName: 'Nordlicht Film',
     accentColor: '#1d4ed8',
     logoUrl
   })
@@ -204,7 +204,7 @@ it('owner: sign in, configure the studio, manage folders, sign out', async () =>
 
   expect((await call(`/api/s/${a.code}`)).body).toMatchObject({
     folder: { name: 'Café Spot — Final' },
-    branding: { studioName: 'Studio North' },
+    branding: { displayName: 'Nordlicht Film' },
     isOwner: false,
     files: []
   })

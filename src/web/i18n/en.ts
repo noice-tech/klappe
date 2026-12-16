@@ -17,19 +17,19 @@ const errors = {
   'error.INTERNAL': 'Something went wrong on the server. Please try again.',
   'error.STORAGE_ERROR': 'The storage service did not respond. Retrying…',
   'error.DAILY_LIMIT':
-    "The studio's free daily database allowance is used up. Transfers continue automatically after midnight (UTC).",
+    'The free daily database allowance is used up. Transfers continue automatically after midnight (UTC).',
   'error.ZIP_CHANGED':
     'The folder changed since this download started. Please start the download again.',
   'error.UNAUTHORIZED': 'Please sign in again.',
   'error.LOGIN_DISABLED':
-    'Studio sign-in is not set up yet. Add the OWNER_PASSWORD secret in the Cloudflare dashboard.',
+    'Sign-in is not set up yet. Add the OWNER_PASSWORD secret in the Cloudflare dashboard.',
   'error.INVALID_PASSWORD': 'That password is not correct.',
   'error.LINK_INVALID':
-    'This transfer has expired or the link is wrong. Please ask the studio for a new link.',
+    'This transfer has expired or the link is wrong. Please ask whoever sent you the link for a new one.',
   'error.INVALID_PATH': 'This file name or folder path cannot be stored.',
   'error.FILE_TOO_LARGE': 'This file is larger than the maximum of {max}.',
   'error.QUOTA_FOLDER': 'This transfer folder is full.',
-  'error.QUOTA_INSTANCE': "The studio's storage is full.",
+  'error.QUOTA_INSTANCE': 'Storage is full.',
   'error.UPLOAD_NOT_FOUND':
     'This upload was cancelled or cleaned up. It will start again.',
   'error.UPLOAD_STORAGE_EXPIRED':
@@ -112,15 +112,15 @@ export const en = {
   'expiry.dateEcho': 'Expires on {date}.',
 
   'landing.body':
-    'Got a link from {studio}? Open it directly. It takes you straight to your folder.',
-  'landing.login': 'Studio login',
+    'Got a link from {ownerName}? Open it directly. It takes you straight to your folder.',
+  'landing.login': 'Sign in',
   'landing.title': 'Private transfer folders',
   'landing.bodyUnnamed':
     'Got a transfer link? Open it directly. It takes you straight to your folder.',
 
-  'login.pageTitle': 'Studio login',
-  'login.title': 'Studio login',
-  'login.slate': 'Studio login',
+  'login.pageTitle': 'Sign in',
+  'login.title': 'Sign in',
+  'login.slate': 'Sign in',
   'login.wrongPassword': 'That password isn’t correct. Please try again.',
   'login.back': 'Back to start',
   'login.subtitle': 'Sign in to manage your transfer folders.',
@@ -129,7 +129,7 @@ export const en = {
   'login.submit': 'Sign in',
   'login.signingIn': 'Signing in…',
   'login.rateLimited': 'Too many attempts. Please try again in {minutes} min.',
-  'login.setupTitle': 'Studio sign-in is not set up',
+  'login.setupTitle': 'Sign-in is not set up',
   'login.setupStep1':
     'Open the Cloudflare dashboard and go to Workers & Pages → this Worker.',
   'login.setupStep2':
@@ -138,7 +138,7 @@ export const en = {
     'Use a long passphrase (at least 12 characters) and deploy.',
   'login.setupStep4': 'Reload this page and sign in.',
   'login.setupSecure':
-    'Until then nobody can sign in as the studio. Share links that already exist keep working.',
+    'Until then nobody can sign in. Share links that already exist keep working.',
 
   'dashboard.pageTitle': 'Folders',
   'dashboard.title': 'Transfer folders',
@@ -183,12 +183,12 @@ export const en = {
   'dashboard.extendLabel': 'New expiry',
   'dashboard.deleteFor': 'Delete {name}',
   'dashboard.emptyTitle': 'No transfer folders yet',
-  'dashboard.emptyBody': 'Create a folder and send its link to your client.',
+  'dashboard.emptyBody': 'Create a folder and share its link.',
 
   'newFolder.title': 'New folder',
   'newFolder.name': 'Name',
   'newFolder.namePlaceholder': 'e.g. Project X – rough cut',
-  'newFolder.nameHint': 'Your client sees this name.',
+  'newFolder.nameHint': 'Anyone with the link sees this name.',
   'newFolder.nameRequired': 'Please enter a name.',
   'newFolder.nameTooLong': 'The name can have at most 200 characters.',
   'newFolder.expiry': 'Link expires after',
@@ -201,7 +201,7 @@ export const en = {
   'newFolder.creating': 'Creating…',
   'newFolder.createdTitle': 'Link ready',
   'newFolder.createdBody':
-    'Send this link to your client for “{name}”. Anyone with the link can upload and download files in this folder.',
+    'Share this link to “{name}”. Anyone with the link can upload and download files in this folder.',
   'newFolder.linkLabel': 'Share link',
   'newFolder.linkHint': 'The link works until {date}.',
   'newFolder.linkHintNever': 'The link does not expire.',
@@ -211,12 +211,12 @@ export const en = {
   'settings.pageTitle': 'Settings',
   'settings.title': 'Settings',
   'settings.back': 'Back to dashboard',
-  'settings.branding': 'Studio',
-  'settings.studioDesc': 'How clients see your transfer pages.',
-  'settings.studioName': 'Studio name',
-  'settings.studioNameHint':
+  'settings.branding': 'Appearance',
+  'settings.brandingDesc': 'What people see when they open your links.',
+  'settings.displayName': 'Your name',
+  'settings.displayNameHint':
     'Shown at the top of every page and in the browser tab.',
-  'settings.nameTooLong': 'The studio name can have at most 100 characters.',
+  'settings.nameTooLong': 'The name can have at most 100 characters.',
   'settings.accent': 'Accent color',
   'settings.accentPicker': 'Pick accent color',
   'settings.accentHint': 'Hex value, for example #b4532a.',
@@ -253,8 +253,6 @@ export const en = {
   'settings.saved': 'Saved.',
   'settings.unsaved': 'Unsaved changes',
   'settings.discard': 'Discard',
-  'settings.lowContrast':
-    'This color has low contrast. Text on buttons may be hard to read.',
   'settings.accentPreview': 'Preview',
   'settings.usageStored': 'Stored',
   'settings.usageReserved': 'Reserved by unfinished uploads',
@@ -272,19 +270,21 @@ export const en = {
   'share.almostFull': 'almost full',
   'share.leaveConfirm':
     'Uploads are still running. If you leave this page they stop (you can resume them later). Leave anyway?',
-  'share.slate': 'Transfer folder',
-  'share.studioFallback': 'the studio',
+  'share.ownerFallback': 'the sender',
 
-  'ownerBar.label': 'Studio controls',
-  'ownerBar.badge': 'Studio',
+  'ownerBar.label': 'Folder controls',
+  'ownerBar.badge': 'You',
   'ownerBar.expiry': 'Expires',
   'ownerBar.expiresOn': 'Expires {date}',
   'ownerBar.expiresNever': 'Never expires',
-  'ownerBar.setDays': 'Set to {days} days from today',
-  'ownerBar.setDate': 'Choose a date…',
-  'ownerBar.setNever': 'Never expires',
   'ownerBar.expiryUpdated': 'Expiry updated.',
-  'ownerBar.usage': 'Storage',
+  'ownerBar.more': 'More actions',
+  'ownerBar.linkSettings': 'Link settings',
+  'ownerBar.linkSettingsItem': 'Link settings…',
+  'ownerBar.deleteFolderItem': 'Delete folder…',
+  'ownerBar.newLinkHint':
+    'Replace the link with a new one. The current link stops working.',
+  'ownerBar.newLinkItem': 'Create new link…',
   'ownerBar.newLink': 'New link',
   'ownerBar.newLinkTitle': 'Create a new link?',
   'ownerBar.newLinkBody':
@@ -292,24 +292,18 @@ export const en = {
   'ownerBar.newLinkUploading':
     'Uploads running on this page stop and must be resumed via the new link.',
   'ownerBar.newLinkConfirm': 'Create new link',
-  'ownerBar.deleteFolder': 'Delete folder',
   'ownerBar.deleteTitle': 'Delete “{name}”?',
   'ownerBar.deleteBody_one':
     'The folder, its link and {count} file ({size}) are deleted permanently. This cannot be undone.',
   'ownerBar.deleteBody_other':
     'The folder, its link and {count} files ({size}) are deleted permanently. This cannot be undone.',
   'ownerBar.deleteConfirm': 'Delete folder',
-  'ownerBar.slate': 'Studio view',
-  'ownerBar.manage': 'Manage',
   'ownerBar.reserved': '{size} reserved by unfinished uploads',
-  'ownerBar.percentFull': '{pct} full',
-  'ownerBar.never': 'Never',
+  'ownerBar.quotaFull': '{pct} of {total} used',
 
-  'drop.title': 'Send files to {studio}',
-  'drop.titleOwner': 'Add files for your client',
-  'drop.release': 'Drop to send to {studio}',
-  'drop.hint':
-    'Large files are fine. If the connection drops, you can continue where you left off.',
+  'drop.title': 'Send files to {ownerName}',
+  'drop.titleOwner': 'Add files to this folder',
+  'drop.release': 'Drop to send to {ownerName}',
   'drop.chooseFiles': 'Choose files',
   'drop.chooseFolder': 'Choose folder',
   'drop.collecting': 'Reading the selection…',
@@ -322,14 +316,14 @@ export const en = {
   'drop.body':
     'Drag files or whole folders here, or choose them below. The folder structure is kept.',
   'drop.bodyTouch': 'Choose the files you want to send.',
-  'drop.strip': 'Send more files to {studio}.',
-  'drop.stripOwner': 'Add more files for your client.',
+  'drop.strip': 'Send more files to {ownerName}.',
+  'drop.stripOwner': 'Add more files.',
   'drop.stripDrop': 'You can also drop them anywhere on this page.',
-  'drop.releaseOwner': 'Drop to add files for your client',
-  'drop.full': 'This folder is full. Please ask {studio} for more space.',
+  'drop.releaseOwner': 'Drop to add files',
+  'drop.full': 'This folder is full. Please ask {ownerName} for more space.',
   'drop.fullOwner': 'This folder is full. Delete files to make space.',
   'drop.fullInstance':
-    'There is no space left for new files. Please ask {studio} for more space.',
+    'There is no space left for new files. Please ask {ownerName} for more space.',
   'drop.fullInstanceOwner':
     'Your storage limit is reached. Delete files or raise the limit in Settings.',
 
@@ -343,7 +337,8 @@ export const en = {
   'attention.progress': '{done} of {total} received',
   'attention.progressLabel': 'Received so far of {name}',
   'attention.lastActivity': 'last activity {date}',
-  'attention.byStudio': 'from the studio',
+  'attention.byOwner': 'from {ownerName}',
+  'attention.byYou': 'from you',
   'attention.cancel': 'Discard',
   'attention.cancelLabel': 'Discard the unfinished upload of {name}',
 
@@ -387,19 +382,20 @@ export const en = {
   'progress.titleDone_other': 'All {count} files arrived',
   'progress.titlePartial': '{done} of {total} files arrived',
   'progress.doneGuest':
-    '{studio} can see the files now. You can close this page.',
-  'progress.doneOwner': 'Your client can see the files now.',
+    '{ownerName} can see the files now. You can close this page.',
+  'progress.doneOwner': 'Anyone with the link can see the files now.',
   'progress.nextStep.rename': 'Rename the file and send it again.',
-  'progress.nextStep.space': 'Please ask {studio} for more space.',
+  'progress.nextStep.space': 'Please ask {ownerName} for more space.',
   'progress.nextStep.spaceOwner': 'Delete files to make space.',
   'progress.status.offline': 'Offline. Continues automatically.',
 
-  'studio.title': 'From the studio',
-  'studio.titleNamed': 'From {studio}',
+  'ownerFiles.title': 'Shared with you',
+  'ownerFiles.titleOwner': 'From you',
+  'ownerFiles.titleNamed': 'From {ownerName}',
 
   'files.title': 'Files',
   'files.empty': 'No files yet. Drop files above to send them.',
-  'files.emptyClient': 'Nothing uploaded by the client yet.',
+  'files.emptyReceived': 'Nothing received yet.',
   'files.downloadAll': 'Download all',
   'files.downloadZip': 'Download as ZIP',
   'files.expandAll': 'Expand all',
@@ -416,8 +412,9 @@ export const en = {
   'files.uploadedAt': 'Uploaded',
   'files.modifiedAt': 'Last modified',
   'files.uploadedBy': 'From',
-  'files.byStudio': 'Studio',
-  'files.byClient': 'Client',
+  'files.byYou': 'You',
+  'files.byOwner': 'The sender',
+  'files.byLink': 'Via the link',
   'files.renamed': 'renamed',
   'files.renamedFrom': 'Uploaded as',
   'files.renamedHint':
@@ -470,9 +467,10 @@ export const en = {
 
   'expired.slate': 'Link not available',
   'expired.title': 'This transfer has expired or the link is wrong',
-  'expired.askStudio': 'Please check the link or ask the studio for a new one.',
-  'expired.askStudioNamed':
-    'Please check the link or ask {studio} for a new one.',
+  'expired.askOwner':
+    'Please check the link or ask whoever sent it for a new one.',
+  'expired.askOwnerNamed':
+    'Please check the link or ask {ownerName} for a new one.',
   'expired.rateLimited':
     'Too many attempts from your connection. Please try again in a few minutes.',
 

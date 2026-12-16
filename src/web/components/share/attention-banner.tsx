@@ -27,6 +27,8 @@ const VISIBLE_NAMES = 3
 
 export interface AttentionBannerProps {
   items: readonly IncompleteUploadDto[]
+  /** Tag on uploads the owner started ("from you", "from Nordlicht Film"). */
+  byOwnerLabel: string
   onCancel: (upload: IncompleteUploadDto) => Promise<void>
   onChooseFiles: () => void
   onChooseFolder: () => void
@@ -86,6 +88,7 @@ function joinNames(names: string[]): string {
 
 export function AttentionBanner({
   items,
+  byOwnerLabel,
   onCancel,
   onChooseFiles,
   onChooseFolder,
@@ -204,7 +207,7 @@ export function AttentionBanner({
                 {u.byOwner && (
                   <>
                     <span aria-hidden="true"> · </span>
-                    {t('attention.byStudio')}
+                    {byOwnerLabel}
                   </>
                 )}
               </p>

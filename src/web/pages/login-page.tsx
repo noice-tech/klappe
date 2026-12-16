@@ -151,7 +151,7 @@ export function LoginPage(): JSX.Element {
     )
   }
 
-  const name = b.studioName.trim() || t('app.name')
+  const name = b.displayName.trim() || t('app.name')
 
   return (
     <Shell>
