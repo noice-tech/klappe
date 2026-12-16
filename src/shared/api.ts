@@ -101,7 +101,7 @@ export interface ApiErrorBody {
 
 /** GET /api/branding — public. */
 export interface BrandingDto {
-  studioName: string
+  displayName: string
   /** "#rrggbb" lowercase */
   accentColor: string
   /** Same-origin URL of the logo (cache-busted), or null. */

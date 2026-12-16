@@ -38,7 +38,7 @@ export function Checkbox({
           onChange?.(e)
           onChecked?.(e.currentTarget.checked)
         }}
-        class="col-start-1 row-start-1 appearance-none rounded-sm border border-line-strong bg-surface checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-sunken disabled:checked:bg-sunken dark:border-white/10 dark:bg-white/5 dark:checked:border-accent dark:checked:bg-accent dark:indeterminate:border-accent dark:indeterminate:bg-accent dark:disabled:border-white/5 dark:disabled:bg-white/10 dark:disabled:checked:bg-white/10 forced-colors:appearance-auto"
+        class="col-start-1 row-start-1 appearance-none rounded-sm border border-line-strong bg-surface checked:border-accent-ui checked:bg-accent indeterminate:border-accent-ui indeterminate:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-sunken disabled:checked:bg-sunken dark:border-white/10 dark:bg-white/5 dark:checked:border-accent-ui dark:checked:bg-accent dark:indeterminate:border-accent-ui dark:indeterminate:bg-accent dark:disabled:border-white/5 dark:disabled:bg-white/10 dark:disabled:checked:bg-white/10 forced-colors:appearance-auto"
       />
       <svg
         viewBox="0 0 14 14"

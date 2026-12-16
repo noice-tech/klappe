@@ -48,7 +48,7 @@ function isTimeZone(tz: string): boolean {
 }
 
 export const settingsUpdateSchema = z.object({
-  studioName: z.string().trim().max(100).optional(),
+  displayName: z.string().trim().max(100).optional(),
   accentColor: z
     .string()
     .regex(/^#[0-9a-f]{6}$/i)

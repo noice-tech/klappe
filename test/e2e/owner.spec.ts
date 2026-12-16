@@ -1,5 +1,5 @@
 /**
- * The studio side, as one story per test:
+ * The owner side, as one story per test:
  *  1. First visit and setup: health/branding/security headers, the public pages (landing, 404,
  *     unknown link), owner login (wrong + right), the "New folder" dialog with every expiry choice,
  *     settings branding that guests see, a guest opening the link, slug redirects, logout.
@@ -22,7 +22,7 @@ import { sleep } from './helpers/util'
 
 const DAY = 86_400_000
 
-test.describe('studio', () => {
+test.describe('owner', () => {
   test('first visit: public pages, login, new folders, branding, guest link, logout', async ({
     newContext,
     owner,
@@ -154,31 +154,31 @@ test.describe('studio', () => {
       ).toBeVisible()
     }
 
-    const original = await owner.ok<{ studioName: string }>(
+    const original = await owner.ok<{ displayName: string }>(
       'GET',
       '/api/admin/settings'
     )
 
-    const studioName = uniqueName('Studio').slice(0, 60)
+    const displayName = uniqueName('Owner').slice(0, 60)
 
     try {
       await page.goto('/admin/settings')
-      await page.getByTestId('settings-studio-name').fill(studioName)
+      await page.getByTestId('settings-display-name').fill(displayName)
       await page.getByTestId('settings-save').click()
       await expect
         .poll(
           async () =>
-            (await guestApi.ok<{ studioName: string }>('GET', '/api/branding'))
-              .studioName
+            (await guestApi.ok<{ displayName: string }>('GET', '/api/branding'))
+              .displayName
         )
-        .toBe(studioName)
+        .toBe(displayName)
 
       const guest = await (await newContext()).newPage()
       await openShare(guest, seven.shareUrl)
       await expect(guest.getByTestId('folder-title')).toHaveText(seven.name)
       await expect(guest.getByTestId('drop-zone').first()).toBeVisible()
       await expect(guest.getByTestId('owner-bar')).toHaveCount(0)
-      await expect(guest.getByText(studioName).first()).toBeVisible()
+      await expect(guest.getByText(displayName).first()).toBeVisible()
 
       expect(seven.sharePath).toMatch(
         new RegExp(`^/e2e-seven-days-[a-z0-9-]+-${seven.code}$`)
@@ -200,7 +200,7 @@ test.describe('studio', () => {
       )
     } finally {
       await owner.ok('PUT', '/api/admin/settings', {
-        studioName: original.studioName
+        displayName: original.displayName
       })
     }
 
@@ -423,9 +423,10 @@ test.describe('studio', () => {
     expect((await guestApi.download(fileA.downloadUrl)).status).toBe(200)
 
     await openShare(ownerPage, urlA)
-    const bar = ownerPage.getByTestId('owner-bar')
-    await expect(bar.getByTestId('owner-expiry')).toBeVisible()
-    await bar.getByTestId('owner-new-link').click()
+    await ownerPage.getByTestId('owner-menu').click()
+    await ownerPage.getByTestId('owner-link-settings').click()
+    await expect(ownerPage.getByTestId('owner-expiry')).toBeVisible()
+    await ownerPage.getByTestId('owner-new-link').click()
     await ownerPage.getByTestId('confirm-ok').click()
     await expect
       .poll(async () => (await owner.getFolder(a.id)).code)
@@ -439,9 +440,11 @@ test.describe('studio', () => {
     await expectFileTree(guest, ['a.mov'])
 
     await openShare(ownerPage, newUrl)
+    await ownerPage.getByTestId('owner-menu').click()
     await ownerPage.getByTestId('owner-delete-folder').click()
     await ownerPage.getByTestId('confirm-cancel').click()
     expect((await owner.getFolder(a.id)).id).toBe(a.id)
+    await ownerPage.getByTestId('owner-menu').click()
     await ownerPage.getByTestId('owner-delete-folder').click()
     await ownerPage.getByTestId('confirm-ok').click()
     await expect

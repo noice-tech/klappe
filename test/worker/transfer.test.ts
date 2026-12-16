@@ -1,5 +1,5 @@
 /**
- * A client sends files into a folder and the studio downloads them: upload, skip, rename, resume,
+ * A guest sends files into a folder and the owner downloads them: upload, skip, rename, resume,
  * integrity checks, quota, single-file and ZIP downloads, deletes.
  */
 import { env } from 'cloudflare:test'
@@ -67,7 +67,7 @@ function zipEntries(
   return out
 }
 
-it('transfer: a client uploads a camera card, the studio downloads it', async () => {
+it('transfer: a guest uploads a camera card, the owner downloads it', async () => {
   const cookie = await login()
 
   const folder = (
@@ -278,9 +278,8 @@ it('transfer: a client uploads a camera card, the studio downloads it', async ()
       .sort()
   ).toEqual(['Day 1/A001 (2).mov', 'Day 1/A001.mov', 'Day 1/notes/empty.txt'])
 
-  const mine = (
-    await init(code, 'From studio/brief.pdf', 10, undefined, cookie)
-  ).body.upload
+  const mine = (await init(code, 'From owner/brief.pdf', 10, undefined, cookie))
+    .body.upload
 
   const own = await putPart(code, mine, bytes(10, 4), 1)
   expect((own.body.file as FileDto).uploadedByOwner).toBe(true)

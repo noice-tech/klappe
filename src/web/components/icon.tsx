@@ -31,6 +31,7 @@ import IPlus from '~icons/heroicons/plus-16-solid'
 import IBars3 from '~icons/heroicons/bars-3-16-solid'
 import IClock from '~icons/heroicons/clock-16-solid'
 import IDocumentDuplicate from '~icons/heroicons/document-duplicate-16-solid'
+import IEllipsisHorizontal from '~icons/heroicons/ellipsis-horizontal-16-solid'
 
 const icons = {
   'arrow-down-tray': IArrowDownTray,
@@ -59,7 +60,8 @@ const icons = {
   plus: IPlus,
   'bars-3': IBars3,
   clock: IClock,
-  'document-duplicate': IDocumentDuplicate
+  'document-duplicate': IDocumentDuplicate,
+  'ellipsis-horizontal': IEllipsisHorizontal
 }
 
 export type IconName = keyof typeof icons

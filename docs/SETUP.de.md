@@ -1,8 +1,8 @@
 # Klappe einrichten
 
 Für die Person, die Klappe jeden Tag benutzt; Entwicklerwissen ist nicht nötig. Es dauert etwa
-20 Minuten. Am Ende hast du deine eigene Transfer-Seite, dein Studio-Passwort und einen ersten
-Ordner-Link für Kunden. English: [SETUP.md](SETUP.md)
+20 Minuten. Am Ende hast du deine eigene Transfer-Seite, dein Passwort und einen ersten
+Ordner-Link zum Teilen. English: [SETUP.md](SETUP.md)
 
 **Du brauchst** ein kostenloses **Cloudflare**-Konto, ein kostenloses **GitHub**-Konto
 ([github.com/signup](https://github.com/signup)), in dem Cloudflare deine Kopie von Klappe ablegt,
@@ -29,7 +29,7 @@ wenn R2 eingeschaltet ist.
    private Kopie von Klappe an.
 3. Auf der Einrichtungsseite lässt du die vorgeschlagenen Namen (`klappe`, `klappe-db`,
    `klappe-files`). Der Projektname wird Teil deiner Web-Adresse. Bei **OWNER_PASSWORD** wählst du
-   dein Studio-Passwort: eine lange Passphrase mit mindestens 12 Zeichen, zum Beispiel vier
+   dein Passwort: eine lange Passphrase mit mindestens 12 Zeichen, zum Beispiel vier
    zufällige Wörter. Speichere es in deinem Passwort-Manager. Es ist das einzige Passwort in Klappe,
    und wer es kennt, kann alle Ordner sehen und löschen.
 4. Klicke auf **Create and deploy** und warte 2 bis 5 Minuten, bis das Build-Log meldet, dass es
@@ -37,28 +37,25 @@ wenn R2 eingeschaltet ist.
 5. Suche gegen Ende des Build-Logs die Zeile **`[r2-lifecycle] done.`** Fehlt sie, stelle die Regel
    einmal von Hand ein: **R2 → klappe-files → Settings → Object lifecycle rules**, die Regel
    **„Abort incomplete multipart uploads“** bearbeiten und auf **30 Tage** setzen. Sonst verwirft
-   Cloudflare einen unfertigen großen Upload 7 Tage nach seinem _Start_, auch wenn der Kunde noch
-   hochlädt.
+   Cloudflare einen unfertigen großen Upload 7 Tage nach seinem _Start_, auch wenn noch jemand hochlädt.
 
 ## 3. Anmelden und den ersten Link schicken
 
 1. Unter **Workers & Pages → klappe** steht deine Adresse, zum Beispiel
    `https://klappe.dein-name.workers.dev`. Öffne sie mit **/admin** am Ende, gib dein Passwort ein
-   und setze ein Lesezeichen. Du bleibst in diesem Browser 30 Tage angemeldet. Kunden brauchen nie
-   ein Passwort.
-2. Optional: Unter **Einstellungen** legst du Studioname, Logo und Akzentfarbe fest (Kunden sehen
-   sie auf jeder geteilten Seite), dazu die Standard-Laufzeit und die Speicherlimits.
-3. Klicke auf **Neuer Ordner**, gib einen Namen ein, den dein Kunde wiedererkennt (zum Beispiel
+   und setze ein Lesezeichen. Du bleibst in diesem Browser 30 Tage angemeldet. Wer den Link hat, braucht nie ein Passwort.
+2. Optional: Unter **Einstellungen** legst du deinen Namen, Logo und Akzentfarbe fest (alle mit dem Link sehen sie auf jeder geteilten Seite), dazu die Standard-Laufzeit und die Speicherlimits.
+3. Klicke auf **Neuer Ordner**, gib einen Namen ein, den alle mit dem Link wiedererkennen (zum Beispiel
    „Müller Imagefilm – Rohmaterial“), wähle, wie lange der Link gilt (7, 30 oder 90 Tage, ein Datum
-   oder unbegrenzt), und klicke auf **Ordner anlegen**. Kopiere den Link und schicke ihn dem Kunden.
+   oder unbegrenzt), und klicke auf **Ordner anlegen**. Kopiere den Link und schicke ihn an alle, die ihn brauchen.
 
 Der Link sieht so aus: `https://…/mueller-imagefilm-rohmaterial-k7p2xq9mfa3d`. Die 12 Zeichen am
 Ende sind der Schlüssel: Wer den Link hat, kann in den Ordner hochladen und daraus herunterladen.
 
-**Dein Kunde** sieht deinen Namen und dein Logo, den Ordnernamen, die vorhandenen Dateien und
-**Alles herunterladen**. Er zieht Kamerakarten oder Ordner auf die Seite (oder nutzt **Dateien
-auswählen** / **Ordner auswählen**), und die Ordnerstruktur bleibt erhalten. Dateien, die du
-hochlädst, erscheinen unter deinem Studionamen.
+**Wer den Link hat**, sieht deinen Namen und dein Logo, den Ordnernamen, die vorhandenen Dateien und
+**Alles herunterladen**. Kamerakarten oder Ordner lassen sich auf die Seite ziehen (oder über
+**Dateien auswählen** / **Ordner auswählen** hinzufügen), und die Ordnerstruktur bleibt erhalten.
+Dateien, die du hochlädst, erscheinen unter deinem Namen.
 
 **Unterbrochene Uploads** (Laptop zugeklappt, WLAN weg, Browser neu gestartet) erscheinen als
 „N Dateien wurden nicht fertig hochgeladen“. Wer dieselben Dateien noch einmal auswählt oder
@@ -75,7 +72,7 @@ gelöscht.
 
 ## 4. Eigene Web-Adresse (optional)
 
-Für eine Adresse wie `transfer.dein-studio.de` muss die Domain im selben Konto von Cloudflare
+Für eine Adresse wie `transfer.dein-name.de` muss die Domain im selben Konto von Cloudflare
 verwaltet werden. Dann: **Workers & Pages → klappe → Settings → Domains & Routes → Add → Custom
 Domain**, Adresse eingeben und **Add Custom Domain** klicken. Meist klappt es nach wenigen Minuten,
 manchmal nach einer Stunde. Klappe kopiert Links mit der Adresse, die du gerade benutzt: Öffne das
@@ -138,18 +135,18 @@ Browsers und ZIPs über 4 GiB in Windows Explorer, 7-Zip oder dem macOS-Archivie
 
 ## 8. Wenn etwas schiefgeht
 
-| Was du siehst                                                                   | Was du tust                                                                                                                                                   |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket             | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde). |
-| Das Deployment scheitert bei **migrations** oder der Datenbank                  | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen.             |
-| **„Die Studio-Anmeldung ist noch nicht eingerichtet“**                          | Das Passwort fehlt: **OWNER_PASSWORD** wie in Schritt 5 als **Secret** anlegen (**Add** statt bearbeiten).                                                    |
-| **„Zu viele Versuche“**                                                         | Falsche Passwörter oder Links wurden zu oft probiert. 15 Minuten warten.                                                                                      |
-| Ein Kunde sieht **„abgelaufen oder der Link ist falsch“**                       | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                   |
-| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**                   | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                             |
-| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher des Studios ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                 |
-| Eine Datei zeigt **„gespeichert als Name (2).ext“**                             | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben.                                              |
-| Ein ZIP-Download bricht ab                                                      | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner).                                                      |
-| Cloudflare-Fehler **1102** oder eine andere Fehlerseite                         | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                     |
+| Was du siehst                                                       | Was du tust                                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde). |
+| Das Deployment scheitert bei **migrations** oder der Datenbank      | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen.             |
+| **„Die Anmeldung ist noch nicht eingerichtet“**                     | Das Passwort fehlt: **OWNER_PASSWORD** wie in Schritt 5 als **Secret** anlegen (**Add** statt bearbeiten).                                                    |
+| **„Zu viele Versuche“**                                             | Falsche Passwörter oder Links wurden zu oft probiert. 15 Minuten warten.                                                                                      |
+| Jemand sieht **„abgelaufen oder der Link ist falsch“**              | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                   |
+| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**       | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                             |
+| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                 |
+| Eine Datei zeigt **„gespeichert als Name (2).ext“**                 | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben.                                              |
+| Ein ZIP-Download bricht ab                                          | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner).                                                      |
+| Cloudflare-Fehler **1102** oder eine andere Fehlerseite             | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                     |
 
 **Updates:** Deine Kopie liegt in deinem GitHub-Konto, und jede Änderung dort wird automatisch
 deployt. Updates des Klappe-Projekts kommen nicht von selbst dazu.

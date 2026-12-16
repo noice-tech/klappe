@@ -1,7 +1,7 @@
 /**
  * "/<slug>-<code>" — the shared folder. Fixed order, the same in DOM, visual
  * and focus order: owner strip → title block (with Download all) → download progress → drop zone
- * → needs-attention banner → upload progress → "From {studio}" → Files.
+ * → needs-attention banner → upload progress → "From {ownerName}" → Files.
  */
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -14,11 +14,13 @@ import { AttentionBanner } from '../components/share/attention-banner'
 import { DropZone, type DropPresentation } from '../components/share/drop-zone'
 import {
   DownloadAll,
+  DownloadHint,
   FileTree,
-  StudioFiles
+  OwnerFiles,
+  useDownloadHint
 } from '../components/share/file-tree'
 import { DownloadPanel } from '../components/share/download-panel'
-import { FolderHeading, OwnerBar } from '../components/share/owner-bar'
+import { FolderHeading } from '../components/share/folder-heading'
 import { ProgressPanel } from '../components/share/progress-panel'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Icon } from '../components/icon'
@@ -66,6 +68,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       }),
     [code, store]
   )
+
+  const downloadHint = useDownloadHint()
 
   const downloads = useMemo(
     () =>
@@ -237,17 +241,17 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   }
 
   const isOwner = view.isOwner && Boolean(view.ownerFolderId)
-  const studioFiles = view.files.filter((f) => f.uploadedByOwner)
+  const ownerFiles = view.files.filter((f) => f.uploadedByOwner)
 
-  const clientFiles =
-    studioFiles.length === 0
+  const receivedFiles =
+    ownerFiles.length === 0
       ? view.files
       : view.files.filter((f) => !f.uploadedByOwner)
 
-  const studioName =
-    view.branding.studioName.trim() || branding.value.studioName.trim()
+  const displayName =
+    view.branding.displayName.trim() || branding.value.displayName.trim()
 
-  const studio = studioName || t('share.studioFallback')
+  const ownerName = displayName || t('share.ownerFallback')
 
   const quota = view.folder.quotaBytes
 
@@ -310,26 +314,36 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     }
   }
 
+  const onDownloadAll = (prefix: string, zip: boolean) => {
+    downloadHint.markSeen()
+    onDownload(prefix, zip)
+  }
+
   return (
     <>
-      {isOwner && (
-        <OwnerBar
-          view={view}
-          folderId={view.ownerFolderId!}
-          store={store}
-          uploading={uploading}
-        />
-      )}
       <div class={container}>
         <div class={page}>
           <FolderHeading
             view={view}
-            isOwner={isOwner}
+            owner={
+              isOwner
+                ? { folderId: view.ownerFolderId!, store, uploading }
+                : undefined
+            }
             actions={
-              <DownloadAll
+              view.files.length > 0 && (
+                <DownloadAll
+                  allFiles={view.files}
+                  downloads={downloads}
+                  onDownload={onDownloadAll}
+                />
+              )
+            }
+            note={
+              <DownloadHint
                 allFiles={view.files}
                 downloads={downloads}
-                onDownload={onDownload}
+                seen={downloadHint.seen}
               />
             }
           />
@@ -339,18 +353,23 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             filesInput={filesInput}
             folderInput={folderInput}
             presentation={presentation}
-            studio={studio}
+            ownerName={ownerName}
             owner={isOwner}
           />
           <AttentionBanner
             items={pendingIncomplete}
+            byOwnerLabel={
+              isOwner
+                ? t('attention.byYou')
+                : t('attention.byOwner', { ownerName })
+            }
             onCancel={cancelIncomplete}
             onChooseFiles={() => filesInput.current?.click()}
             onChooseFolder={() => folderInput.current?.click()}
           />
           <ProgressPanel
             snapshot={snapshot}
-            studio={studio}
+            ownerName={ownerName}
             owner={isOwner}
             onPause={uploads.pause}
             onResume={uploads.resume}
@@ -369,14 +388,14 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             onDiscardAndRetry={(f) => void discardAndRetry(f)}
             onClearFinished={uploads.clearFinished}
           />
-          <StudioFiles
-            files={studioFiles}
-            studioName={studioName}
+          <OwnerFiles
+            files={ownerFiles}
+            displayName={displayName}
             isOwner={isOwner}
             onDelete={setPendingDelete}
           />
           <FileTree
-            files={clientFiles}
+            files={receivedFiles}
             allFiles={view.files}
             isOwner={isOwner}
             downloads={downloads}
@@ -395,7 +414,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
           fallbackFocus={() =>
             document.getElementById(
               pendingDelete.uploadedByOwner
-                ? 'studio-files-title'
+                ? 'owner-files-title'
                 : 'file-tree-title'
             ) ??
             document.getElementById('file-tree-title') ??

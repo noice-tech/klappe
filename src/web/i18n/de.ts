@@ -20,15 +20,15 @@ export const de: Record<MessageKey, string> = {
     'Der Ordner hat sich seit Beginn des Downloads geändert. Bitte starten Sie den Download neu.',
   'error.UNAUTHORIZED': 'Bitte melden Sie sich erneut an.',
   'error.LOGIN_DISABLED':
-    'Die Studio-Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret OWNER_PASSWORD im Cloudflare-Dashboard an.',
+    'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret OWNER_PASSWORD im Cloudflare-Dashboard an.',
   'error.INVALID_PASSWORD': 'Das Passwort ist nicht korrekt.',
   'error.LINK_INVALID':
-    'Dieser Transfer ist abgelaufen oder der Link ist falsch. Bitte fragen Sie beim Studio nach einem neuen Link.',
+    'Dieser Transfer ist abgelaufen oder der Link ist falsch. Bitte fragen Sie die Person, die Ihnen den Link geschickt hat, nach einem neuen.',
   'error.INVALID_PATH':
     'Dieser Dateiname oder Ordnerpfad kann nicht gespeichert werden.',
   'error.FILE_TOO_LARGE': 'Diese Datei ist größer als das Maximum von {max}.',
   'error.QUOTA_FOLDER': 'Dieser Transfer-Ordner ist voll.',
-  'error.QUOTA_INSTANCE': 'Der Speicher des Studios ist voll.',
+  'error.QUOTA_INSTANCE': 'Der Speicher ist voll.',
   'error.UPLOAD_NOT_FOUND':
     'Dieser Upload wurde abgebrochen oder aufgeräumt. Er startet neu.',
   'error.UPLOAD_STORAGE_EXPIRED':
@@ -112,15 +112,15 @@ export const de: Record<MessageKey, string> = {
   'expiry.dateEcho': 'Läuft am {date} ab.',
 
   'landing.body':
-    'Sie haben einen Link von {studio} erhalten? Öffnen Sie ihn direkt. Er führt Sie zu Ihrem Ordner.',
-  'landing.login': 'Studio-Anmeldung',
+    'Sie haben einen Link von {ownerName} erhalten? Öffnen Sie ihn direkt. Er führt Sie zu Ihrem Ordner.',
+  'landing.login': 'Anmelden',
   'landing.title': 'Private Transfer-Ordner',
   'landing.bodyUnnamed':
     'Sie haben einen Transfer-Link erhalten? Öffnen Sie ihn direkt. Er führt Sie zu Ihrem Ordner.',
 
-  'login.pageTitle': 'Studio-Anmeldung',
-  'login.title': 'Studio-Anmeldung',
-  'login.slate': 'Studio-Login',
+  'login.pageTitle': 'Anmelden',
+  'login.title': 'Anmelden',
+  'login.slate': 'Anmelden',
   'login.wrongPassword':
     'Das Passwort ist nicht korrekt. Bitte versuchen Sie es erneut.',
   'login.back': 'Zur Startseite',
@@ -131,7 +131,7 @@ export const de: Record<MessageKey, string> = {
   'login.signingIn': 'Anmeldung läuft …',
   'login.rateLimited':
     'Zu viele Versuche. Bitte versuchen Sie es in {minutes} Min. erneut.',
-  'login.setupTitle': 'Die Studio-Anmeldung ist nicht eingerichtet',
+  'login.setupTitle': 'Die Anmeldung ist nicht eingerichtet',
   'login.setupStep1':
     'Öffnen Sie das Cloudflare-Dashboard und dort Workers & Pages → diesen Worker.',
   'login.setupStep2':
@@ -140,7 +140,7 @@ export const de: Record<MessageKey, string> = {
     'Verwenden Sie eine lange Passphrase (mindestens 12 Zeichen) und deployen Sie.',
   'login.setupStep4': 'Laden Sie diese Seite neu und melden Sie sich an.',
   'login.setupSecure':
-    'Bis dahin kann sich niemand als Studio anmelden. Bereits verschickte Links funktionieren weiter.',
+    'Bis dahin kann sich niemand anmelden. Bereits verschickte Links funktionieren weiter.',
 
   'dashboard.pageTitle': 'Ordner',
   'dashboard.title': 'Transfer-Ordner',
@@ -185,13 +185,12 @@ export const de: Record<MessageKey, string> = {
   'dashboard.extendLabel': 'Neuer Ablauf',
   'dashboard.deleteFor': '{name} löschen',
   'dashboard.emptyTitle': 'Noch keine Transfer-Ordner',
-  'dashboard.emptyBody':
-    'Legen Sie einen Ordner an und schicken Sie den Link an Ihre Kundschaft.',
+  'dashboard.emptyBody': 'Legen Sie einen Ordner an und teilen Sie den Link.',
 
   'newFolder.title': 'Neuer Ordner',
   'newFolder.name': 'Name',
   'newFolder.namePlaceholder': 'z. B. Projekt X – Rohschnitt',
-  'newFolder.nameHint': 'Diesen Namen sieht auch Ihre Kundschaft.',
+  'newFolder.nameHint': 'Alle mit dem Link sehen diesen Namen.',
   'newFolder.nameRequired': 'Bitte geben Sie einen Namen ein.',
   'newFolder.nameTooLong': 'Der Name darf höchstens 200 Zeichen lang sein.',
   'newFolder.expiry': 'Link läuft ab nach',
@@ -204,7 +203,7 @@ export const de: Record<MessageKey, string> = {
   'newFolder.creating': 'Wird angelegt …',
   'newFolder.createdTitle': 'Link bereit',
   'newFolder.createdBody':
-    'Senden Sie diesen Link für „{name}“ an Ihre Kundschaft. Alle mit dem Link können in diesem Ordner Dateien hoch- und herunterladen.',
+    'Teilen Sie diesen Link zu „{name}“. Alle mit dem Link können in diesem Ordner Dateien hoch- und herunterladen.',
   'newFolder.linkLabel': 'Link zum Teilen',
   'newFolder.linkHint': 'Der Link ist bis {date} gültig.',
   'newFolder.linkHintNever': 'Der Link läuft nicht ab.',
@@ -214,13 +213,12 @@ export const de: Record<MessageKey, string> = {
   'settings.pageTitle': 'Einstellungen',
   'settings.title': 'Einstellungen',
   'settings.back': 'Zurück zur Übersicht',
-  'settings.branding': 'Studio',
-  'settings.studioDesc': 'So sieht Ihre Kundschaft die Transferseiten.',
-  'settings.studioName': 'Name des Studios',
-  'settings.studioNameHint':
+  'settings.branding': 'Erscheinungsbild',
+  'settings.brandingDesc': 'Das sehen alle, die Ihre Links öffnen.',
+  'settings.displayName': 'Ihr Name',
+  'settings.displayNameHint':
     'Erscheint oben auf jeder Seite und im Browser-Tab.',
-  'settings.nameTooLong':
-    'Der Studioname darf höchstens 100 Zeichen lang sein.',
+  'settings.nameTooLong': 'Der Name darf höchstens 100 Zeichen lang sein.',
   'settings.accent': 'Akzentfarbe',
   'settings.accentPicker': 'Akzentfarbe auswählen',
   'settings.accentHint': 'Hex-Wert, zum Beispiel #b4532a.',
@@ -257,8 +255,6 @@ export const de: Record<MessageKey, string> = {
   'settings.saved': 'Gespeichert.',
   'settings.unsaved': 'Ungespeicherte Änderungen',
   'settings.discard': 'Verwerfen',
-  'settings.lowContrast':
-    'Diese Farbe hat wenig Kontrast. Text auf Schaltflächen ist eventuell schwer lesbar.',
   'settings.accentPreview': 'Vorschau',
   'settings.usageStored': 'Belegt',
   'settings.usageReserved': 'Für unfertige Uploads reserviert',
@@ -276,19 +272,21 @@ export const de: Record<MessageKey, string> = {
   'share.almostFull': 'fast voll',
   'share.leaveConfirm':
     'Es laufen noch Uploads. Wenn Sie die Seite verlassen, werden sie angehalten (Sie können sie später fortsetzen). Trotzdem verlassen?',
-  'share.slate': 'Transferordner',
-  'share.studioFallback': 'das Studio',
+  'share.ownerFallback': 'die Person, die den Link geteilt hat',
 
-  'ownerBar.label': 'Studio-Funktionen',
-  'ownerBar.badge': 'Studio',
+  'ownerBar.label': 'Ordner-Funktionen',
+  'ownerBar.badge': 'Sie',
   'ownerBar.expiry': 'Läuft ab',
   'ownerBar.expiresOn': 'Läuft ab am {date}',
   'ownerBar.expiresNever': 'Läuft nie ab',
-  'ownerBar.setDays': 'Auf {days} Tage ab heute setzen',
-  'ownerBar.setDate': 'Datum wählen …',
-  'ownerBar.setNever': 'Läuft nie ab',
   'ownerBar.expiryUpdated': 'Ablaufdatum geändert.',
-  'ownerBar.usage': 'Speicher',
+  'ownerBar.more': 'Weitere Aktionen',
+  'ownerBar.linkSettings': 'Link-Einstellungen',
+  'ownerBar.linkSettingsItem': 'Link-Einstellungen …',
+  'ownerBar.deleteFolderItem': 'Ordner löschen …',
+  'ownerBar.newLinkHint':
+    'Den Link durch einen neuen ersetzen. Der bisherige Link funktioniert dann nicht mehr.',
+  'ownerBar.newLinkItem': 'Neuen Link erstellen …',
   'ownerBar.newLink': 'Neuer Link',
   'ownerBar.newLinkTitle': 'Neuen Link erstellen?',
   'ownerBar.newLinkBody':
@@ -296,24 +294,18 @@ export const de: Record<MessageKey, string> = {
   'ownerBar.newLinkUploading':
     'Laufende Uploads auf dieser Seite werden angehalten und müssen über den neuen Link fortgesetzt werden.',
   'ownerBar.newLinkConfirm': 'Neuen Link erstellen',
-  'ownerBar.deleteFolder': 'Ordner löschen',
   'ownerBar.deleteTitle': '„{name}“ löschen?',
   'ownerBar.deleteBody_one':
     'Der Ordner, sein Link und {count} Datei ({size}) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
   'ownerBar.deleteBody_other':
     'Der Ordner, sein Link und {count} Dateien ({size}) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
   'ownerBar.deleteConfirm': 'Ordner löschen',
-  'ownerBar.slate': 'Studio-Ansicht',
-  'ownerBar.manage': 'Verwalten',
   'ownerBar.reserved': '{size} für unfertige Uploads reserviert',
-  'ownerBar.percentFull': '{pct} voll',
-  'ownerBar.never': 'Nie',
+  'ownerBar.quotaFull': '{pct} von {total} belegt',
 
-  'drop.title': 'Dateien an {studio} senden',
-  'drop.titleOwner': 'Dateien für Ihre Kundschaft hinzufügen',
-  'drop.release': 'Loslassen, um an {studio} zu senden',
-  'drop.hint':
-    'Große Dateien sind kein Problem. Bricht die Verbindung ab, können Sie dort weitermachen, wo Sie aufgehört haben.',
+  'drop.title': 'Dateien an {ownerName} senden',
+  'drop.titleOwner': 'Dateien zu diesem Ordner hinzufügen',
+  'drop.release': 'Loslassen, um an {ownerName} zu senden',
   'drop.chooseFiles': 'Dateien auswählen',
   'drop.chooseFolder': 'Ordner auswählen',
   'drop.collecting': 'Auswahl wird gelesen …',
@@ -326,16 +318,16 @@ export const de: Record<MessageKey, string> = {
   'drop.body':
     'Ziehen Sie Dateien oder ganze Ordner hierher oder wählen Sie sie unten aus. Die Ordnerstruktur bleibt erhalten.',
   'drop.bodyTouch': 'Wählen Sie die Dateien aus, die Sie senden möchten.',
-  'drop.strip': 'Weitere Dateien an {studio} senden.',
-  'drop.stripOwner': 'Weitere Dateien für Ihre Kundschaft hinzufügen.',
+  'drop.strip': 'Weitere Dateien an {ownerName} senden.',
+  'drop.stripOwner': 'Weitere Dateien hinzufügen.',
   'drop.stripDrop': 'Sie können sie auch einfach auf diese Seite ziehen.',
-  'drop.releaseOwner': 'Loslassen, um Dateien für Ihre Kundschaft hinzuzufügen',
+  'drop.releaseOwner': 'Loslassen, um Dateien hinzuzufügen',
   'drop.full':
-    'Dieser Ordner ist voll. Bitte fragen Sie {studio} nach mehr Speicherplatz.',
+    'Dieser Ordner ist voll. Bitte fragen Sie {ownerName} nach mehr Speicherplatz.',
   'drop.fullOwner':
     'Dieser Ordner ist voll. Löschen Sie Dateien, um Platz zu schaffen.',
   'drop.fullInstance':
-    'Es ist kein Speicherplatz mehr frei. Bitte fragen Sie {studio} nach mehr Speicherplatz.',
+    'Es ist kein Speicherplatz mehr frei. Bitte fragen Sie {ownerName} nach mehr Speicherplatz.',
   'drop.fullInstanceOwner':
     'Ihr Speicherlimit ist erreicht. Löschen Sie Dateien oder erhöhen Sie das Limit in den Einstellungen.',
 
@@ -349,7 +341,8 @@ export const de: Record<MessageKey, string> = {
   'attention.progress': '{done} von {total} empfangen',
   'attention.progressLabel': 'Bisher angekommen von {name}',
   'attention.lastActivity': 'zuletzt aktiv {date}',
-  'attention.byStudio': 'vom Studio',
+  'attention.byOwner': 'von {ownerName}',
+  'attention.byYou': 'von Ihnen',
   'attention.cancel': 'Verwerfen',
   'attention.cancelLabel': 'Unfertigen Upload von {name} verwerfen',
 
@@ -393,22 +386,23 @@ export const de: Record<MessageKey, string> = {
   'progress.titleDone_other': 'Alle {count} Dateien sind angekommen',
   'progress.titlePartial': '{done} von {total} Dateien sind angekommen',
   'progress.doneGuest':
-    '{studio} sieht die Dateien jetzt. Sie können diese Seite schließen.',
-  'progress.doneOwner': 'Ihre Kundschaft sieht die Dateien jetzt.',
+    '{ownerName} sieht die Dateien jetzt. Sie können diese Seite schließen.',
+  'progress.doneOwner': 'Alle mit dem Link sehen die Dateien jetzt.',
   'progress.nextStep.rename':
     'Benennen Sie die Datei um und senden Sie sie erneut.',
   'progress.nextStep.space':
-    'Bitte fragen Sie {studio} nach mehr Speicherplatz.',
+    'Bitte fragen Sie {ownerName} nach mehr Speicherplatz.',
   'progress.nextStep.spaceOwner': 'Löschen Sie Dateien, um Platz zu schaffen.',
   'progress.status.offline': 'Offline. Geht automatisch weiter.',
 
-  'studio.title': 'Vom Studio',
-  'studio.titleNamed': 'Von {studio}',
+  'ownerFiles.title': 'Für Sie geteilt',
+  'ownerFiles.titleOwner': 'Von Ihnen',
+  'ownerFiles.titleNamed': 'Von {ownerName}',
 
   'files.title': 'Dateien',
   'files.empty':
     'Noch keine Dateien. Ziehen Sie Dateien in das Feld oben, um sie zu senden.',
-  'files.emptyClient': 'Die Kundschaft hat noch nichts hochgeladen.',
+  'files.emptyReceived': 'Noch nichts erhalten.',
   'files.downloadAll': 'Alles herunterladen',
   'files.downloadZip': 'Als ZIP herunterladen',
   'files.expandAll': 'Alle aufklappen',
@@ -425,8 +419,9 @@ export const de: Record<MessageKey, string> = {
   'files.uploadedAt': 'Hochgeladen',
   'files.modifiedAt': 'Zuletzt geändert',
   'files.uploadedBy': 'Von',
-  'files.byStudio': 'Studio',
-  'files.byClient': 'Kundschaft',
+  'files.byYou': 'Sie',
+  'files.byOwner': 'Person, die den Link geteilt hat',
+  'files.byLink': 'Über den Link',
   'files.renamed': 'umbenannt',
   'files.renamedFrom': 'Hochgeladen als',
   'files.renamedHint':
@@ -478,10 +473,10 @@ export const de: Record<MessageKey, string> = {
 
   'expired.slate': 'Link nicht verfügbar',
   'expired.title': 'Dieser Transfer ist abgelaufen oder der Link ist falsch',
-  'expired.askStudio':
-    'Bitte prüfen Sie den Link oder fragen Sie beim Studio nach einem neuen.',
-  'expired.askStudioNamed':
-    'Bitte prüfen Sie den Link oder fragen Sie bei {studio} nach einem neuen.',
+  'expired.askOwner':
+    'Bitte prüfen Sie den Link oder fragen Sie die Person, die ihn Ihnen geschickt hat, nach einem neuen.',
+  'expired.askOwnerNamed':
+    'Bitte prüfen Sie den Link oder fragen Sie bei {ownerName} nach einem neuen.',
   'expired.rateLimited':
     'Zu viele Versuche von Ihrer Verbindung. Bitte versuchen Sie es in ein paar Minuten erneut.',
 

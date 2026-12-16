@@ -32,9 +32,9 @@ export interface ProgressBarProps {
 }
 
 const tones: Record<NonNullable<ProgressBarProps['tone']>, string> = {
-  running: 'bg-accent',
-  accent: 'bg-accent',
-  success: 'bg-accent',
+  running: 'bg-accent-ui',
+  accent: 'bg-accent-ui',
+  success: 'bg-accent-ui',
   checking: 'bg-muted/50',
   muted: 'bg-muted/50',
   paused: 'bg-muted/50',

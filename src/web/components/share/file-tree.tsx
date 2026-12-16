@@ -1,5 +1,5 @@
 /**
- * Completed files. "From {studio}" and "Files" use the same tree: hairline rows
+ * Completed files. "From {ownerName}" and "Files" use the same tree: hairline rows
  * directly on the page, folders with a chevron toggle and ↓, files with ↓ and inline details.
  * The Files toolbar holds Collapse/Expand all. Download all (the one primary) and Download as ZIP
  * sit next to the folder title (DownloadAll), so they are above the fold on every screen.
@@ -37,7 +37,7 @@ interface TreeCtx {
   toggle: (path: string) => void
   isOwner: boolean
   busy: boolean
-  /** null = no per-folder download (studio list). */
+  /** null = no per-folder download (ownerName list). */
   onDownload: ((prefix: string, zip: boolean) => void) | null
   onDelete: (file: FileDto) => void
 }
@@ -229,6 +229,25 @@ function readHintSeen(): boolean {
   }
 }
 
+/** First-use hint for Download all: shown until the first download starts. */
+export function useDownloadHint(): { seen: boolean; markSeen: () => void } {
+  const [seen, setSeen] = useState(readHintSeen)
+
+  const markSeen = () => {
+    if (seen) {
+      return
+    }
+
+    setSeen(true)
+
+    try {
+      localStorage.setItem(HINT_KEY, '1')
+    } catch {}
+  }
+
+  return { seen, markSeen }
+}
+
 export interface DownloadAllProps {
   /** Every completed file of the folder (Download all covers all of them). */
   allFiles: readonly FileDto[]
@@ -236,71 +255,72 @@ export interface DownloadAllProps {
   onDownload: (prefix: string, zip: boolean) => void
 }
 
-/** Download all + Download as ZIP, the first-use hint and the running download's progress. */
+/** Download as ZIP + Download all (buttons only; the hint is DownloadHint). */
 export function DownloadAll({
   allFiles,
   downloads,
   onDownload
 }: DownloadAllProps): JSX.Element | null {
   const busy = downloads.isBusy()
-  const [hintSeen, setHintSeen] = useState(readHintSeen)
 
   if (allFiles.length === 0) {
     return null
   }
 
-  const download = (zip: boolean) => {
-    if (!hintSeen) {
-      setHintSeen(true)
-
-      try {
-        localStorage.setItem(HINT_KEY, '1')
-      } catch {}
-    }
-
-    onDownload('', zip)
-  }
-
   return (
-    <div class="flex flex-col gap-2 sm:items-end">
-      <div class="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-        {downloads.directorySupported && (
-          <button
-            type="button"
-            class={`${btnSmLead.ghost} max-sm:order-2 max-sm:self-start`}
-            onClick={() => download(true)}
-            disabled={busy}
-            data-testid="download-all-zip"
-          >
-            <span class={touchTarget} aria-hidden="true" />
-            <Icon name="archive-box" class="fill-muted" />
-            {t('files.downloadZip')}
-          </button>
-        )}
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <button
+        type="button"
+        class={`${btnLead.primary} whitespace-nowrap`}
+        onClick={() => onDownload('', false)}
+        disabled={busy}
+        data-testid="download-all"
+      >
+        <Icon name="arrow-down-tray" class="fill-on-accent" />
+        {t('files.downloadAllSize', {
+          size: formatBytes(totalSize(allFiles))
+        })}
+      </button>
+      {downloads.directorySupported && (
         <button
           type="button"
-          class={`${btnLead.primary} max-sm:w-full`}
-          onClick={() => download(false)}
+          class={`${btnSmLead.ghost} whitespace-nowrap max-sm:self-start`}
+          onClick={() => onDownload('', true)}
           disabled={busy}
-          data-testid="download-all"
+          data-testid="download-all-zip"
         >
-          <Icon name="arrow-down-tray" class="fill-on-accent" />
-          {t('files.downloadAllSize', {
-            size: formatBytes(totalSize(allFiles))
-          })}
+          <span class={touchTarget} aria-hidden="true" />
+          <Icon name="archive-box" class="fill-muted" />
+          {t('files.downloadZip')}
         </button>
-      </div>
-      {downloads.directorySupported && !hintSeen && (
-        <p class={`${credit} max-w-[40ch] text-pretty sm:text-right`}>
-          {t('files.downloadHint')}
-        </p>
       )}
     </div>
   )
 }
 
+/** "Saves the folders where you choose…": only where Download all saves into a folder. */
+export function DownloadHint({
+  allFiles,
+  downloads,
+  seen
+}: {
+  allFiles: readonly FileDto[]
+  downloads: DownloadStore
+  seen: boolean
+}): JSX.Element | null {
+  if (seen || allFiles.length === 0 || !downloads.directorySupported) {
+    return null
+  }
+
+  return (
+    <p class={`${credit} max-w-[60ch] text-pretty`}>
+      {t('files.downloadHint')}
+    </p>
+  )
+}
+
 export interface FileTreeProps {
-  /** Files to show in the tree (the client's files; studio files are listed separately). */
+  /** Files to show in the tree (files received through the link; the owner's files are listed separately). */
   files: readonly FileDto[]
   /** Every completed file of the folder (Download all covers all of them). */
   allFiles: readonly FileDto[]
@@ -352,7 +372,7 @@ export function FileTree({
       </SectionHead>
       {files.length === 0 ? (
         <p class={`${credit} border-t border-line pt-3`}>
-          {t('files.emptyClient')}
+          {t('files.emptyReceived')}
         </p>
       ) : (
         <ul role="list" class={divided} aria-label={t('files.title')}>
@@ -363,24 +383,30 @@ export function FileTree({
   )
 }
 
-export interface StudioFilesProps {
+export interface OwnerFilesProps {
   files: readonly FileDto[]
-  studioName: string
+  displayName: string
   isOwner: boolean
   onDelete: (file: FileDto) => void
 }
 
-export function StudioFiles({
+export function OwnerFiles({
   files,
-  studioName,
+  displayName,
   isOwner,
   onDelete
-}: StudioFilesProps): JSX.Element | null {
+}: OwnerFilesProps): JSX.Element | null {
   const tree = useTree(files)
 
   if (files.length === 0) {
     return null
   }
+
+  const title = isOwner
+    ? t('ownerFiles.titleOwner')
+    : displayName
+      ? t('ownerFiles.titleNamed', { ownerName: displayName })
+      : t('ownerFiles.title')
 
   const ctx: TreeCtx = {
     isOpen: tree.isOpen,
@@ -393,28 +419,12 @@ export function StudioFiles({
 
   return (
     <section
-      data-testid="studio-files"
-      aria-labelledby="studio-files-title"
+      data-testid="owner-files"
+      aria-labelledby="owner-files-title"
       class="flex flex-col gap-4"
     >
-      <SectionHead
-        id="studio-files-title"
-        title={
-          studioName
-            ? t('studio.titleNamed', { studio: studioName })
-            : t('studio.title')
-        }
-        files={files}
-      />
-      <ul
-        role="list"
-        class={divided}
-        aria-label={
-          studioName
-            ? t('studio.titleNamed', { studio: studioName })
-            : t('studio.title')
-        }
-      >
+      <SectionHead id="owner-files-title" title={title} files={files} />
+      <ul role="list" class={divided} aria-label={title}>
         <DirChildren dir={tree.root} depth={0} ctx={ctx} />
       </ul>
     </section>

@@ -187,7 +187,7 @@ test.describe('transfer', () => {
     await chooseFiles(ownerPage, [fx.abs(exportFile)])
     await waitForUploads(ownerPage, [exportFile.uploadPath])
     await expect(
-      fileRow(ownerPage.getByTestId('studio-files'), exportFile.uploadPath)
+      fileRow(ownerPage.getByTestId('owner-files'), exportFile.uploadPath)
     ).toBeVisible()
 
     view = await guestApi.share(folder.code)
@@ -219,7 +219,7 @@ test.describe('transfer', () => {
     await guest.goto(folder.shareUrl)
 
     const exportRow = fileRow(
-      guest.getByTestId('studio-files'),
+      guest.getByTestId('owner-files'),
       exportFile.uploadPath
     )
 
