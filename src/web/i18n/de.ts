@@ -38,6 +38,8 @@ export const de: Record<MessageKey, string> = {
   'error.PART_HASH_MISMATCH': 'Daten kamen beschädigt an. Neuer Versuch …',
   'error.PARTS_MISSING': 'Einige Teile fehlen noch. Neuer Versuch …',
   'error.FILE_NOT_FOUND': 'Diese Datei ist nicht mehr verfügbar.',
+  'error.FILE_NOT_YOURS':
+    'Sie können nur Dateien löschen, die Sie in diesem Browser hochgeladen haben.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'Dieser Download hat sich geändert. Bitte laden Sie die Seite neu.',
   'error.LOGO_INVALID': 'Bitte verwenden Sie ein PNG-, JPEG- oder WebP-Bild.',
@@ -96,6 +98,8 @@ export const de: Record<MessageKey, string> = {
     'Neuer Link erstellt. Der alte Link funktioniert nicht mehr.',
   'toast.folderDeleted': 'Ordner gelöscht.',
   'toast.fileDeleted': 'Datei gelöscht.',
+  'toast.filesDeleted_one': '{count} Datei gelöscht.',
+  'toast.filesDeleted_other': '{count} Dateien gelöscht.',
   'toast.expiryUpdated': 'Ablaufdatum geändert.',
 
   'format.perSecond': '{size}/s',
@@ -433,6 +437,17 @@ export const de: Record<MessageKey, string> = {
   'files.deleteTitle': '„{name}“ löschen?',
   'files.deleteBody': '„{path}“ wird für alle mit dem Link endgültig gelöscht.',
   'files.deleteConfirm': 'Datei löschen',
+  'files.deleteFolderLabel': 'Ordner {name} löschen',
+  'files.deleteFolderBody_one':
+    '{count} Datei ({size}) in „{path}“ wird für alle mit dem Link endgültig gelöscht.',
+  'files.deleteFolderBody_other':
+    '{count} Dateien ({size}) in „{path}“ werden für alle mit dem Link endgültig gelöscht.',
+  'files.deleteFolderPartBody_one':
+    '{count} Datei ({size}) in „{path}“ wird für alle mit dem Link endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
+  'files.deleteFolderPartBody_other':
+    '{count} Dateien ({size}) in „{path}“ werden für alle mit dem Link endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
+  'files.deleteCount_one': '{count} Datei löschen',
+  'files.deleteCount_other': '{count} Dateien löschen',
   'files.downloadAllSize': 'Alles herunterladen · {size}',
   'files.downloadHint':
     'Speichert die Ordner, wo Sie möchten, und überspringt vorhandene Dateien.',

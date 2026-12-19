@@ -106,6 +106,14 @@ function baseOf(path: string): string {
   return i < 0 ? path : path.slice(i + 1)
 }
 
+/** Files below `dir` (recursive) that the viewer may delete. */
+export function deletableFiles(dir: DirNode): FileDto[] {
+  return [
+    ...dir.dirs.flatMap(deletableFiles),
+    ...dir.files.filter((f) => f.canDelete)
+  ]
+}
+
 /** All directory paths in the tree (used to expand/collapse everything). */
 export function allDirPaths(root: DirNode): string[] {
   const out: string[] = []

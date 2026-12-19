@@ -274,6 +274,16 @@ export function createUploadStore(
     retryFile(key: string) {
       void uppy.retryUpload(key)
     },
+    /** Drop files that were deleted from the folder, so the same files can be added again. */
+    forget(ids: ReadonlySet<string>) {
+      uppy.removeFiles(
+        uppy
+          .getFiles()
+          .filter((f) => ids.has(f.response?.body?.file.id ?? ''))
+          .map((f) => f.id)
+      )
+      mirror()
+    },
     clearFinished() {
       uppy.removeFiles(
         uppy

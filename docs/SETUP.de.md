@@ -55,7 +55,10 @@ Ende sind der Schlüssel: Wer den Link hat, kann in den Ordner hochladen und dar
 **Wer den Link hat**, sieht deinen Namen und dein Logo, den Ordnernamen, die vorhandenen Dateien und
 **Alles herunterladen**. Kamerakarten oder Ordner lassen sich auf die Seite ziehen (oder über
 **Dateien auswählen** / **Ordner auswählen** hinzufügen), und die Ordnerstruktur bleibt erhalten.
-Dateien, die du hochlädst, erscheinen unter deinem Namen.
+Dateien, die du hochlädst, erscheinen unter deinem Namen. Selbst hochgeladene Dateien lassen sich
+wieder löschen: neben der Datei auf **ⓘ** klicken, dann auf **Datei löschen**, oder bei einem
+Ordner auf den Papierkorb. Das geht nur in dem Browser, aus dem die Dateien kamen, solange dessen
+Cookies erhalten bleiben. Du kannst jede Datei und jeden Ordner löschen.
 
 **Unterbrochene Uploads** (Laptop zugeklappt, WLAN weg, Browser neu gestartet) erscheinen als
 „N Dateien wurden nicht fertig hochgeladen“. Wer dieselben Dateien noch einmal auswählt oder

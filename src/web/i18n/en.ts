@@ -39,6 +39,8 @@ const errors = {
   'error.PART_HASH_MISMATCH': 'Data arrived damaged. Retrying…',
   'error.PARTS_MISSING': 'Some parts are still missing. Retrying…',
   'error.FILE_NOT_FOUND': 'This file is no longer available.',
+  'error.FILE_NOT_YOURS':
+    'You can only delete files you uploaded from this browser.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'This download changed. Please reload the page.',
   'error.LOGO_INVALID': 'Please use a PNG, JPEG or WebP image.',
@@ -96,6 +98,8 @@ export const en = {
   'toast.newLink': 'New link created. The old link no longer works.',
   'toast.folderDeleted': 'Folder deleted.',
   'toast.fileDeleted': 'File deleted.',
+  'toast.filesDeleted_one': '{count} file deleted.',
+  'toast.filesDeleted_other': '{count} files deleted.',
   'toast.expiryUpdated': 'Expiry updated.',
 
   'format.perSecond': '{size}/s',
@@ -427,6 +431,17 @@ export const en = {
   'files.deleteBody':
     '“{path}” is deleted permanently for everyone with the link.',
   'files.deleteConfirm': 'Delete file',
+  'files.deleteFolderLabel': 'Delete folder {name}',
+  'files.deleteFolderBody_one':
+    '{count} file ({size}) in “{path}” is deleted permanently for everyone with the link.',
+  'files.deleteFolderBody_other':
+    '{count} files ({size}) in “{path}” are deleted permanently for everyone with the link.',
+  'files.deleteFolderPartBody_one':
+    '{count} file ({size}) in “{path}” is deleted permanently for everyone with the link. Other files in this folder stay.',
+  'files.deleteFolderPartBody_other':
+    '{count} files ({size}) in “{path}” are deleted permanently for everyone with the link. Other files in this folder stay.',
+  'files.deleteCount_one': 'Delete {count} file',
+  'files.deleteCount_other': 'Delete {count} files',
   'files.downloadAllSize': 'Download all · {size}',
   'files.downloadHint':
     'Saves the folders where you choose and skips files you already have.',

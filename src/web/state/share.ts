@@ -24,7 +24,7 @@ export interface ShareStore {
   /** Reload unless the last load is younger than `ms` (tab focus). */
   refreshIfOlderThan(ms: number): void
   insertFile(file: FileDto): void
-  removeFile(fileId: string): void
+  removeFiles(ids: ReadonlySet<string>): void
   removeIncomplete(uploadId: string): void
   markLinkInvalid(): void
   dispose(): void
@@ -144,8 +144,8 @@ export function createShareStore(code: string): ShareStore {
     })
   }
 
-  function removeFile(fileId: string): void {
-    update((v) => ({ ...v, files: v.files.filter((f) => f.id !== fileId) }))
+  function removeFiles(ids: ReadonlySet<string>): void {
+    update((v) => ({ ...v, files: v.files.filter((f) => !ids.has(f.id)) }))
   }
 
   function removeIncomplete(uploadId: string): void {
@@ -177,7 +177,7 @@ export function createShareStore(code: string): ShareStore {
     scheduleRefresh,
     refreshIfOlderThan,
     insertFile,
-    removeFile,
+    removeFiles,
     removeIncomplete,
     markLinkInvalid,
     dispose

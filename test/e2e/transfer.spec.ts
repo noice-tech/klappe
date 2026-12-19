@@ -1,5 +1,5 @@
 /**
- * Transfers through the real UI, as two stories:
+ * Transfers through the real UI, as three stories:
  *  1. A shoot day: the owner creates a folder, a guest uploads the camera folder (OS junk ignored),
  *     reselecting it skips everything, a duplicate name with other content becomes "(2)", two guests
  *     upload at the same time, the owner adds the export, and the guest downloads it (and a clip)
@@ -8,6 +8,7 @@
  *     listed, shows in the attention banner for any browser with the link, is resumed by reselecting
  *     the file in a clean context WITHOUT re-sending the stored parts, and the other one is cancelled,
  *     which frees its reservation.
+ *  3. A wrong file and a wrong folder: guests delete only their own uploads, the owner anything.
  */
 import { readFile } from 'node:fs/promises'
 import { partCountFor, partSizeFor } from '../../src/shared/constants'
@@ -406,5 +407,102 @@ test.describe('transfer', () => {
     await pb.reload()
     await expectFileTree(pb, [ready.uploadPath, f.uploadPath])
     await expect(banner).toHaveCount(0)
+  })
+
+  test('a wrong file: a guest deletes and resends their own upload, the owner deletes any file', async ({
+    newContext,
+    ownerPage,
+    owner,
+    guestApi,
+    fx
+  }, testInfo) => {
+    const folder = await createFolderViaUi(
+      ownerPage,
+      uniqueName('E2E Wrong File'),
+      '7'
+    )
+
+    await seedFile(guestApi, folder.code, fx, fx.one('dup2'), 'other.mov')
+    const clip = fx.one('dup1')
+    const name = clip.uploadPath
+
+    const guest = await (await newContext()).newPage()
+    await openShare(guest, folder.shareUrl)
+    await chooseFiles(guest, [fx.abs(clip)])
+    await waitForUploads(guest, [name])
+    await expectFileTree(guest, [name, 'other.mov'])
+
+    const stranger = await (await newContext()).newPage()
+    await openShare(stranger, folder.shareUrl)
+
+    for (const [page, path, deletable] of [
+      [guest, name, true],
+      [guest, 'other.mov', false],
+      [stranger, name, false]
+    ] as const) {
+      const row = fileRow(page, path)
+      await row.getByTestId('file-details').click()
+      await expect(row.locator('[data-field="path"]')).toBeVisible()
+      await expect(row.getByTestId('file-delete')).toHaveCount(
+        deletable ? 1 : 0
+      )
+    }
+
+    await guest.screenshot({
+      path: testInfo.outputPath('guest-delete.png'),
+      fullPage: true
+    })
+    await fileRow(guest, name).getByTestId('file-delete').click()
+    await guest.getByTestId('confirm-ok').click()
+    await expectFileTree(guest, ['other.mov'])
+    await expect(guest.getByTestId('upload-row')).toHaveCount(0)
+
+    await chooseFiles(guest, [fx.abs(clip)])
+    const rows = await waitForUploads(guest, [name])
+    expect(rows.get(name)!.status).toBe('done')
+    await guest.reload()
+    await expectFileTree(guest, [name, 'other.mov'])
+
+    await openShare(ownerPage, folder.shareUrl)
+
+    for (const path of [name, 'other.mov']) {
+      const row = fileRow(ownerPage, path)
+      await row.getByTestId('file-details').click()
+      await row.getByTestId('file-delete').click()
+      await ownerPage.getByTestId('confirm-ok').click()
+      await expect(row).toHaveCount(0)
+    }
+
+    const guest2 = await (await newContext()).newPage()
+    await openShare(guest2, folder.shareUrl)
+    await chooseFolder(guest2, fx.setDir('many'))
+    const many = fx.files('many').map((f) => f.uploadPath)
+    await waitForUploads(guest2, many)
+    const root = fx.setRootName('many')
+    const extra = `${root}/extra.mov`
+    await seedFile(guestApi, folder.code, fx, clip, extra)
+    await guest2.reload()
+    await expectFileTree(guest2, [...many, extra])
+
+    const bin = (page: typeof guest2) =>
+      page.locator(`[data-testid="folder-delete"][data-prefix="${root}"]`)
+
+    await bin(guest2).click()
+    await expect(guest2.getByRole('alertdialog')).toContainText(
+      `${many.length} files`
+    )
+    await guest2.screenshot({ path: testInfo.outputPath('folder-delete.png') })
+    await guest2.getByTestId('confirm-ok').click()
+    await expectFileTree(guest2, [extra])
+    await expect(bin(guest2)).toHaveCount(0)
+
+    await ownerPage.reload()
+    await bin(ownerPage).click()
+    await ownerPage.getByTestId('confirm-ok').click()
+    await expect(bin(ownerPage)).toHaveCount(0)
+
+    const { files, ownerFolderId } = await owner.share(folder.code)
+    expect(files).toEqual([])
+    await owner.deleteFolder(ownerFolderId!)
   })
 })

@@ -3,7 +3,8 @@
  * answers 400 BAD_REQUEST with details.field, or the code an issue names in `params.code`.
  */
 import { z } from 'zod'
-import { MAX_FILE_BYTES } from './constants'
+import { MAX_FILE_BYTES, MAX_FILES_PER_DELETE } from './constants'
+import { isValidId } from './ids'
 import { validatePath } from './paths'
 
 export const MAX_EXPIRY_DAYS = 3650
@@ -80,6 +81,11 @@ export const initUploadSchema = z.object({
     }),
   /** File.lastModified (ms). */
   lastModified: z.number().int()
+})
+
+/** Exact ids, not a path: files that arrive after the confirmation are never deleted. */
+export const deleteFilesSchema = z.object({
+  ids: z.array(z.string().refine(isValidId)).min(1).max(MAX_FILES_PER_DELETE)
 })
 
 const crc32 = z.number().int().min(0).max(0xffffffff)

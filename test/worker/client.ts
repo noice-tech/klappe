@@ -148,13 +148,14 @@ export async function putPart(
   s: UploadSessionDto,
   data: Uint8Array,
   n: number,
-  override: { md5?: string; crc32?: number } = {}
+  override: { md5?: string; crc32?: number; cookie?: string } = {}
 ) {
   const { start, end } = partRange(s.size, n, s.partSize)
   const part = data.subarray(start, end)
 
   return call(`/api/s/${code}/uploads/${s.id}/parts/${n}`, {
     method: 'PUT',
+    cookie: override.cookie,
     headers: {
       'x-part-md5': override.md5 ?? (await md5(part)),
       'x-part-crc32': String(override.crc32 ?? crc32(part))
@@ -182,9 +183,10 @@ export async function upload(
   code: string,
   clientPath: string,
   data: Uint8Array,
-  lastModified?: number
+  lastModified?: number,
+  cookie?: string
 ): Promise<{ file: FileDto; skipped: boolean; session?: UploadSessionDto }> {
-  const r = await init(code, clientPath, data.length, lastModified)
+  const r = await init(code, clientPath, data.length, lastModified, cookie)
   expect(r.status, JSON.stringify(r.body)).toBeLessThan(300)
   const res = r.body as InitUploadResponse
 
@@ -201,7 +203,7 @@ export async function upload(
       continue
     }
 
-    const p = await putPart(code, s, data, n)
+    const p = await putPart(code, s, data, n, { cookie })
     expect(p.status, JSON.stringify(p.body)).toBe(200)
     const { start, end } = partRange(s.size, n, s.partSize)
     crcs.set(n, crc32(data.subarray(start, end)))
@@ -211,6 +213,7 @@ export async function upload(
   if (!file) {
     const c = await call(`/api/s/${code}/uploads/${s.id}/complete`, {
       method: 'POST',
+      cookie,
       json: { crc32: combinedCrc(s, crcs) }
     })
 

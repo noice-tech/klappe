@@ -58,6 +58,8 @@ export const ERROR_CODES = [
   'PARTS_MISSING',
   /** 404 */
   'FILE_NOT_FOUND',
+  /** 403 a link holder may delete only files uploaded from the same browser */
+  'FILE_NOT_YOURS',
   /** 404 archive index outside 1..archives.length */
   'ZIP_ARCHIVE_NOT_FOUND',
   /** 412 the archive's `v` (ETag) no longer matches: files were added/removed → re-fetch the manifest */
@@ -166,6 +168,8 @@ export interface FileDto {
   /** Completion time. */
   createdAt: number
   uploadedByOwner: boolean
+  /** The requester may delete it: the owner any file, others what this browser uploaded. */
+  canDelete: boolean
   /** Client path that collided, when this file was stored under a "(2)" name. */
   renamedFrom: string | null
   /** Same-origin URL, stable for the share's lifetime: /api/s/:code/files/:fileId */

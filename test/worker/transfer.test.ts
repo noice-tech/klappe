@@ -308,3 +308,109 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
     await env.DB.prepare('SELECT count(*) AS n FROM files').first('n')
   ).toBe(0)
 })
+
+it('delete: a guest deletes only their own uploads, the owner any file', async () => {
+  const owner = await login()
+
+  const { id, code } = (
+    await call('/api/admin/folders', {
+      method: 'POST',
+      cookie: owner,
+      json: { name: 'Corrections' }
+    })
+  ).body as FolderSummaryDto
+
+  const visit = async () => {
+    const header = (await call(`/api/s/${code}`)).headers.get('set-cookie')!
+    expect(header).toMatch(/HttpOnly/i)
+
+    return header.split(';')[0]!
+  }
+
+  const remove = (ids: string[], cookie?: string) =>
+    call(`/api/s/${code}/files/delete`, {
+      method: 'POST',
+      cookie,
+      json: { ids }
+    })
+
+  const [anna, ben] = [await visit(), await visit()]
+  expect(anna).not.toBe(ben)
+
+  const clip = bytes(1000, 1)
+  const a = (await upload(code, 'a.mov', clip, undefined, anna)).file
+  const b = (await upload(code, 'b.mov', bytes(900, 2), undefined, ben)).file
+  const big = bytes(17 * MiB, 3)
+  const c = (await upload(code, 'c.mov', big, undefined, anna)).file
+
+  const o = (
+    await upload(code, 'o.mov', bytes(800, 4), undefined, `${owner}; ${anna}`)
+  ).file
+
+  expect([a, b, c, o].map((f) => f.canDelete)).toEqual([true, true, true, true])
+
+  const deletable = async (cookie?: string) =>
+    (
+      (await call(`/api/s/${code}`, { cookie })).body as ShareViewDto
+    ).files.flatMap((f) => (f.canDelete ? [f.path] : []))
+
+  expect(await deletable(anna)).toEqual(['a.mov', 'c.mov'])
+  expect(await deletable(ben)).toEqual(['b.mov'])
+  expect(await deletable()).toEqual([])
+  expect(await deletable(owner)).toEqual(['a.mov', 'b.mov', 'c.mov', 'o.mov'])
+
+  expect(
+    (await upload(code, 'a.mov', clip, undefined, ben)).file
+  ).toMatchObject({ id: a.id, canDelete: false })
+
+  for (const [ids, cookie] of [
+    [[a.id], ben],
+    [[a.id], undefined],
+    [[o.id], anna],
+    [[a.id, b.id], anna]
+  ] as const) {
+    expectError(await remove([...ids], cookie), 403, 'FILE_NOT_YOURS')
+  }
+
+  expectError(await remove([], owner), 400, 'BAD_REQUEST')
+  expect((await view(code)).files).toHaveLength(4)
+
+  const other = (
+    await call('/api/admin/folders', {
+      method: 'POST',
+      cookie: owner,
+      json: { name: 'Other' }
+    })
+  ).body as FolderSummaryDto
+
+  const elsewhere = (await upload(other.code, 'x.mov', bytes(10, 5))).file
+  expect((await remove([elsewhere.id], owner)).status).toBe(204)
+  expect((await view(other.code)).files).toHaveLength(1)
+
+  expect((await remove([a.id, c.id], anna)).status).toBe(204)
+  expect((await remove([a.id], anna)).status).toBe(204)
+  expectError(await call(a.downloadUrl), 404, 'FILE_NOT_FOUND')
+  expect((await view(code)).folder.usedBytes).toBe(b.size + o.size)
+
+  const again = await upload(code, 'a.mov', clip, undefined, anna)
+  expect(again).toMatchObject({ skipped: false, file: { path: 'a.mov' } })
+
+  expect((await remove([b.id, o.id], owner)).status).toBe(204)
+  expect((await view(code)).files.map((f) => f.path)).toEqual(['a.mov'])
+
+  await env.DB.prepare(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+     INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key, created_at)
+     SELECT 'aaaaaaaaaaaaaaaaa' || replace(replace(printf('%03d', i), '0', 'x'), '1', 'y'),
+       ?, 'bulk/' || i, 'bulk/' || i, 1, 0, 0, 'bulk/' || i, 0 FROM n`
+  )
+    .bind(id)
+    .run()
+  const bulk = (await view(code)).files.filter((f) => f.path !== 'a.mov')
+  expect(bulk).toHaveLength(500)
+  const ids = bulk.map((f) => f.id)
+  expectError(await remove(ids, anna), 403, 'FILE_NOT_YOURS')
+  expectError(await remove([...ids, a.id], owner), 400, 'BAD_REQUEST')
+  expect((await remove(ids, owner)).status).toBe(204)
+  expect((await view(code)).files.map((f) => f.path)).toEqual(['a.mov'])
+})
