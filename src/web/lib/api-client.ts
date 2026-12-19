@@ -101,15 +101,13 @@ export const api = {
     call(
       client.admin.folders[':folderId']['regenerate-code'].$post(folder(id))
     ),
-  deleteFile: (folderId: string, fileId: string) =>
-    call(
-      client.admin.folders[':folderId'].files[':fileId'].$delete({
-        param: { folderId, fileId }
-      })
-    ),
 
   share: (code: string, signal?: AbortSignal) =>
     call(client.s[':code'].$get(share(code), { init: { signal } })),
+  deleteFiles: (code: string, ids: string[]) =>
+    call(
+      client.s[':code'].files.delete.$post({ param: { code }, json: { ids } })
+    ),
   initUpload: (code: string, json: InitUploadRequest) =>
     call(client.s[':code'].uploads.$post({ param: { code }, json })),
   completeUpload: (code: string, uploadId: string, crc32: number) =>

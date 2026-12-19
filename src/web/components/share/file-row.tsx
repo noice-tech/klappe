@@ -1,7 +1,7 @@
 /**
  * One completed file: file-type glyph, name (wraps, never truncated), "renamed"
  * badge, size, day, ↓ download link and ⓘ details. Details open inline inside the same row
- * (path, size, dates, origin, checksums with Copy, and for the owner Delete file).
+ * (path, size, dates, origin, checksums with Copy, and Delete file for the owner and the uploader).
  */
 import type { JSX, TargetedKeyboardEvent } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
@@ -78,7 +78,7 @@ function Details({
         <dd class="text-muted">
           {file.uploadedByOwner
             ? t(isOwner ? 'files.byYou' : 'files.byOwner')
-            : t('files.byLink')}
+            : t(!isOwner && file.canDelete ? 'files.byYou' : 'files.byLink')}
         </dd>
         {file.renamedFrom && (
           <>
@@ -107,7 +107,7 @@ function Details({
           />
         </dd>
       </dl>
-      {isOwner && (
+      {file.canDelete && (
         <div class="border-t border-line pt-3">
           <button
             type="button"

@@ -40,6 +40,7 @@ import {
 import type { ShareEnv } from '../env'
 import { shareAccess } from '../lib/access'
 import { ApiError, errorMessage, r2ErrorCode } from '../lib/errors'
+import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
 
 const INIT_ATTEMPTS = 3
@@ -202,8 +203,8 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
     d1
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-           uploaded_by_owner, renamed_from, created_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
+           uploaded_by_owner, uploader, renamed_from, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
       )
       .bind(
         id,
@@ -215,6 +216,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
         u.lastModified,
         u.r2Key,
         u.byOwner ? 1 : 0,
+        u.uploader,
         u.path === u.clientPath ? null : u.clientPath,
         now
       ),
@@ -232,7 +234,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
     throw uploadNotFound()
   }
 
-  return toFileDto(file, share.code)
+  return toFileDto(file, share, await currentUploader(c))
 }
 
 async function activeUpload(c: Context<ShareEnv>): Promise<Upload> {
@@ -274,6 +276,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
     const { db, now, share } = c.var
     const folderId = share.folder.id
     const { clientPath, size, lastModified } = c.req.valid('json')
+    const uploader = await ensureUploader(c)
     let mpu: R2MultipartUpload | null = null
 
     try {
@@ -312,7 +315,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
         if (existing) {
           return c.json({
             action: 'skip' as const,
-            file: toFileDto(existing, share.code)
+            file: toFileDto(existing, share, uploader)
           })
         }
 
@@ -353,6 +356,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
           r2Key: r2Keys.file(folderId, id),
           r2UploadId: mpu?.uploadId ?? null,
           byOwner: share.isOwner,
+          uploader: share.isOwner ? null : uploader,
           status: 'active' as const,
           doneParts: 0,
           doneBytes: 0,
@@ -525,7 +529,9 @@ export const uploadRoutes = new Hono<ShareEnv>()
 
       if (!u || u.status !== 'active') {
         if (done) {
-          return c.json({ file: toFileDto(done, share.code) })
+          return c.json({
+            file: toFileDto(done, share, await currentUploader(c))
+          })
         }
 
         throw uploadNotFound()

@@ -49,6 +49,8 @@ export const files = sqliteTable('files', {
   lastModified: integer().notNull(),
   r2Key: text('r2_key').notNull(),
   uploadedByOwner: integer({ mode: 'boolean' }).notNull(),
+  /** See lib/uploader.ts; null for the owner's files. */
+  uploader: text(),
   renamedFrom: text(),
   createdAt: integer().notNull()
 })
@@ -67,6 +69,7 @@ export const uploads = sqliteTable('uploads', {
   /** null for single-part uploads (one R2 put). */
   r2UploadId: text('r2_upload_id'),
   byOwner: integer({ mode: 'boolean' }).notNull(),
+  uploader: text(),
   status: text({ enum: ['active', 'completed'] })
     .notNull()
     .default('active'),
@@ -167,7 +170,12 @@ export function toFolderSummary(f: Folder, incomplete: number, now: number) {
   }
 }
 
-export function toFileDto(f: FileRow, code: string): FileDto {
+/** `uploader` is the requesting browser's id (lib/uploader.ts). */
+export function toFileDto(
+  f: FileRow,
+  share: ShareContext,
+  uploader: string | null
+): FileDto {
   return {
     id: f.id,
     path: f.path,
@@ -176,8 +184,9 @@ export function toFileDto(f: FileRow, code: string): FileDto {
     lastModified: f.lastModified,
     createdAt: f.createdAt,
     uploadedByOwner: f.uploadedByOwner,
+    canDelete: share.isOwner || (uploader !== null && f.uploader === uploader),
     renamedFrom: f.renamedFrom,
-    downloadUrl: `/api/s/${code}/files/${f.id}`
+    downloadUrl: `/api/s/${share.code}/files/${f.id}`
   }
 }
 

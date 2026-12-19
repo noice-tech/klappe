@@ -1,11 +1,12 @@
 /**
- * The shared folder: view, single-file download (Range / If-Range / If-None-Match) and ZIP routes.
+ * The shared folder: view, single-file download (Range / If-Range / If-None-Match),
+ * deleting files, and ZIP routes.
  */
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { ShareViewDto } from '../../shared/api'
 import { baseName } from '../../shared/paths'
-import { zipQuerySchema } from '../../shared/schemas'
+import { deleteFilesSchema, zipQuerySchema } from '../../shared/schemas'
 import { sharePath } from '../../shared/slug'
 import {
   activityBump,
@@ -25,6 +26,7 @@ import {
   ifNoneMatchMatches,
   resolveRange
 } from '../lib/range'
+import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
 import { handleZipDownload, handleZipManifest } from '../zip'
 
@@ -37,6 +39,8 @@ export const shareRoutes = new Hono<ShareEnv>()
   .get('/s/:code', async (c) => {
     const { share, db } = c.var
     const f = share.folder
+
+    const uploader = await ensureUploader(c)
 
     const [settings, fileRows, uploadRows] = await Promise.all([
       loadSettings(db),
@@ -70,7 +74,7 @@ export const shareRoutes = new Hono<ShareEnv>()
       branding: toBranding(settings),
       isOwner: share.isOwner,
       ...(share.isOwner && { ownerFolderId: f.id }),
-      files: fileRows.map((r) => toFileDto(r, share.code)),
+      files: fileRows.map((r) => toFileDto(r, share, uploader)),
       incompleteUploads: uploadRows.map((u) => ({
         id: u.id,
         clientPath: u.clientPath,
@@ -158,6 +162,54 @@ export const shareRoutes = new Hono<ShareEnv>()
 
     return new Response(obj.body, { status: partial ? 206 : 200, headers })
   })
+  /** All or nothing per request; ids that are already gone are ignored. */
+  .post(
+    '/s/:code/files/delete',
+    valid('json', deleteFilesSchema),
+    async (c) => {
+      const { share, db } = c.var
+      const ids = JSON.stringify(c.req.valid('json').ids)
+      const uploader = await currentUploader(c)
+
+      // EXTERNAL: D1 allows 100 bound parameters per statement, so the ids travel as one JSON value.
+      const selected = and(
+        eq(files.folderId, share.folder.id),
+        sql`${files.id} IN (SELECT value FROM json_each(${ids}))`
+      )
+
+      if (!share.isOwner) {
+        const [foreign] = await db
+          .select({ id: files.id })
+          .from(files)
+          .where(and(selected, sql`${files.uploader} IS NOT ${uploader}`))
+          .limit(1)
+
+        if (!uploader || foreign) {
+          throw new ApiError(
+            403,
+            'FILE_NOT_YOURS',
+            'Not uploaded from this browser'
+          )
+        }
+      }
+
+      const rows = await db
+        .delete(files)
+        .where(
+          and(
+            selected,
+            share.isOwner ? undefined : eq(files.uploader, uploader ?? '')
+          )
+        )
+        .returning({ r2Key: files.r2Key })
+
+      if (rows.length > 0) {
+        c.executionCtx.waitUntil(c.env.FILES.delete(rows.map((r) => r.r2Key)))
+      }
+
+      return c.body(null, 204)
+    }
+  )
   .get('/s/:code/zip', valid('query', zipQuerySchema), async (c) =>
     c.json(await handleZipManifest(c, c.var.share))
   )

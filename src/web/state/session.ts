@@ -41,17 +41,19 @@ export function loginUrl(): string {
     : `/admin/login?next=${encodeURIComponent(here)}`
 }
 
-/**
- * Owner API calls funnel their errors through this: a 401 means the session ended (password changed,
- * cookie expired), so the owner is sent to the login page. Returns true when it was handled.
- */
+/** The session ended (password changed, cookie expired): send the owner to the login page. */
+export function ownerSessionEnded(): void {
+  session.value = {
+    authenticated: false,
+    loginAvailable: session.value?.loginAvailable ?? true
+  }
+  navigate(loginUrl(), { replace: true, force: true })
+}
+
+/** Owner API calls funnel their errors through this. Returns true when it was a 401 and handled. */
 export function handleOwnerError(e: unknown): boolean {
   if (e instanceof ApiClientError && e.code === 'UNAUTHORIZED') {
-    session.value = {
-      authenticated: false,
-      loginAvailable: session.value?.loginAvailable ?? true
-    }
-    navigate(loginUrl(), { replace: true, force: true })
+    ownerSessionEnded()
 
     return true
   }

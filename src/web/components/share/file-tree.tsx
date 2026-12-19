@@ -12,7 +12,7 @@ import { useMemo, useState } from 'preact/hooks'
 import type { FileDto } from '../../../shared/api'
 import { lang, locale, t, tn } from '../../i18n'
 import { formatBytes, formatNumber } from '../../lib/format'
-import { buildTree, type DirNode } from '../../lib/tree'
+import { buildTree, deletableFiles, type DirNode } from '../../lib/tree'
 import type { DownloadStore } from '../../state/downloads'
 import { Icon } from '../icon'
 import { IconButton } from '../icon-button'
@@ -32,6 +32,17 @@ import { FileRow, rowGrid } from './file-row'
 const EXPAND_ALL_LIMIT = 500
 const HINT_KEY = 'klappe.downloadHintSeen'
 
+/** What a delete button asks to delete: one file, or the deletable files of a folder. */
+export interface DeleteTarget {
+  path: string
+  files: readonly FileDto[]
+  /** Set for a folder. */
+  dir?: {
+    /** The folder also holds files that are not deleted. */
+    partial: boolean
+  }
+}
+
 interface TreeCtx {
   isOpen: (path: string) => boolean
   toggle: (path: string) => void
@@ -39,8 +50,15 @@ interface TreeCtx {
   busy: boolean
   /** null = no per-folder download (ownerName list). */
   onDownload: ((prefix: string, zip: boolean) => void) | null
-  onDelete: (file: FileDto) => void
+  onDelete: (target: DeleteTarget) => void
+  /** Does the folder at `path` hold more than `count` files, whoever sent them? */
+  hasOthers: (path: string, count: number) => boolean
 }
+
+const hasOthersIn =
+  (all: readonly FileDto[]) =>
+  (path: string, count: number): boolean =>
+    all.filter((f) => f.path.startsWith(`${path}/`)).length > count
 
 function DirRow({
   dir,
@@ -53,6 +71,7 @@ function DirRow({
 }): JSX.Element {
   const open = ctx.isOpen(dir.path)
   const groupId = `tree-${dir.path}`
+  const deletable = useMemo(() => deletableFiles(dir), [dir])
 
   return (
     <li data-testid="tree-folder" data-path={dir.path}>
@@ -104,7 +123,23 @@ function DirRow({
           ) : (
             <span class="size-10 sm:size-7" aria-hidden="true" />
           )}
-          <span class="size-10 sm:size-7" aria-hidden="true" />
+          {deletable.length > 0 ? (
+            <IconButton
+              icon="trash"
+              label={t('files.deleteFolderLabel', { name: dir.name })}
+              onClick={() =>
+                ctx.onDelete({
+                  path: dir.path,
+                  files: deletable,
+                  dir: { partial: ctx.hasOthers(dir.path, deletable.length) }
+                })
+              }
+              testid="folder-delete"
+              data-prefix={dir.path}
+            />
+          ) : (
+            <span class="size-10 sm:size-7" aria-hidden="true" />
+          )}
         </div>
       </div>
       {open && (
@@ -136,7 +171,7 @@ function DirChildren({
           file={f}
           depth={depth}
           isOwner={ctx.isOwner}
-          onDelete={ctx.onDelete}
+          onDelete={(f) => ctx.onDelete({ path: f.path, files: [f] })}
         />
       ))}
     </>
@@ -327,7 +362,7 @@ export interface FileTreeProps {
   isOwner: boolean
   downloads: DownloadStore
   onDownload: (prefix: string, zip: boolean) => void
-  onDelete: (file: FileDto) => void
+  onDelete: (target: DeleteTarget) => void
 }
 
 export function FileTree({
@@ -348,7 +383,8 @@ export function FileTree({
     isOwner,
     busy,
     onDownload,
-    onDelete
+    onDelete,
+    hasOthers: hasOthersIn(allFiles)
   }
 
   return (
@@ -385,13 +421,16 @@ export function FileTree({
 
 export interface OwnerFilesProps {
   files: readonly FileDto[]
+  /** Every completed file of the folder. */
+  allFiles: readonly FileDto[]
   displayName: string
   isOwner: boolean
-  onDelete: (file: FileDto) => void
+  onDelete: (target: DeleteTarget) => void
 }
 
 export function OwnerFiles({
   files,
+  allFiles,
   displayName,
   isOwner,
   onDelete
@@ -414,7 +453,8 @@ export function OwnerFiles({
     isOwner,
     busy: false,
     onDownload: null,
-    onDelete
+    onDelete,
+    hasOthers: hasOthersIn(allFiles)
   }
 
   return (

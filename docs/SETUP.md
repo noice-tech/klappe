@@ -52,7 +52,9 @@ the end are the key: anyone with the link can upload to the folder and download 
 **People with the link** see your name and logo, the folder name, the files already there, and
 **Download all**. They drag camera cards or folders onto the page (or use **Choose files** /
 **Choose folder**), and the folder structure is kept. Files you upload appear under your
-name.
+name. They can delete files they uploaded themselves: click **ⓘ** next to the file, then
+**Delete file**, or the bin next to a folder. This works only in the browser that uploaded the files,
+as long as its cookies are kept. You can delete any file or folder.
 
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
 finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts.

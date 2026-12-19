@@ -116,6 +116,13 @@ export const ZIP_MAX_FILES_PER_ARCHIVE = 900
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const SESSION_COOKIE = 'klappe_owner'
 
+/** Identifies the uploading browser; renewed on every folder view (browsers cap cookies at 400 days). */
+export const UPLOADER_TTL_MS = 400 * 24 * 60 * 60 * 1000
+export const UPLOADER_COOKIE = 'klappe_uploader'
+
+/** Files deleted per request; the browser splits bigger folders (D1 and R2 calls stay bounded). */
+export const MAX_FILES_PER_DELETE = 500
+
 /** Upload sessions idle longer than this are aborted by the cron. */
 export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

@@ -5,11 +5,13 @@
  */
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { FileDto, IncompleteUploadDto } from '../../shared/api'
+import type { IncompleteUploadDto } from '../../shared/api'
+import { MAX_FILES_PER_DELETE } from '../../shared/constants'
 import { baseName } from '../../shared/paths'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
+import { formatBytes, formatNumber } from '../lib/format'
 import { AttentionBanner } from '../components/share/attention-banner'
 import { DropZone, type DropPresentation } from '../components/share/drop-zone'
 import {
@@ -17,7 +19,8 @@ import {
   DownloadHint,
   FileTree,
   OwnerFiles,
-  useDownloadHint
+  useDownloadHint,
+  type DeleteTarget
 } from '../components/share/file-tree'
 import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
@@ -28,7 +31,7 @@ import { body, btn, container, page } from '../components/ui'
 import { branding, pageTitle } from '../state/branding'
 import { createDownloadStore } from '../state/downloads'
 import { navigate, pathname, setLeaveGuard } from '../state/router'
-import { handleOwnerError, session } from '../state/session'
+import { ownerSessionEnded, session } from '../state/session'
 import { createShareStore } from '../state/share'
 import { showToast } from '../state/toast'
 import { createUploadStore, type FileUploadState } from '../upload'
@@ -82,7 +85,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
 
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
-  const [pendingDelete, setPendingDelete] = useState<FileDto | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
 
   const view = store.view.value
   const error = store.error.value
@@ -306,6 +309,38 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     uploads.retryFile(f.key)
   }
 
+  const deleteFiles = async ({ files }: DeleteTarget) => {
+    for (let i = 0; i < files.length; i += MAX_FILES_PER_DELETE) {
+      const ids = files.slice(i, i + MAX_FILES_PER_DELETE).map((f) => f.id)
+
+      try {
+        await api.deleteFiles(code, ids)
+      } catch (e) {
+        if (isOwner && errorCodeOf(e) === 'FILE_NOT_YOURS') {
+          ownerSessionEnded()
+
+          return
+        }
+
+        throw e
+      }
+
+      const gone = new Set(ids)
+      store.removeFiles(gone)
+      uploads.forget(gone)
+    }
+
+    setPendingDelete(null)
+    showToast(
+      files.length === 1
+        ? t('toast.fileDeleted')
+        : tn('toast.filesDeleted', files.length, {
+            count: formatNumber(files.length)
+          })
+    )
+    void store.refresh()
+  }
+
   const onDownload = (prefix: string, zip: boolean) => {
     if (!zip && downloads.directorySupported) {
       void downloads.startDirectory(prefix)
@@ -390,6 +425,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
           />
           <OwnerFiles
             files={ownerFiles}
+            allFiles={view.files}
             displayName={displayName}
             isOwner={isOwner}
             onDelete={setPendingDelete}
@@ -405,39 +441,44 @@ export function SharePage({ code }: { code: string }): JSX.Element {
         </div>
       </div>
 
-      {pendingDelete && isOwner && (
+      {pendingDelete && (
         <ConfirmDialog
           title={t('files.deleteTitle', { name: baseName(pendingDelete.path) })}
-          body={t('files.deleteBody', { path: pendingDelete.path })}
-          confirmLabel={t('files.deleteConfirm')}
+          body={
+            pendingDelete.dir
+              ? tn(
+                  pendingDelete.dir.partial
+                    ? 'files.deleteFolderPartBody'
+                    : 'files.deleteFolderBody',
+                  pendingDelete.files.length,
+                  {
+                    count: formatNumber(pendingDelete.files.length),
+                    size: formatBytes(
+                      pendingDelete.files.reduce((a, f) => a + f.size, 0)
+                    ),
+                    path: pendingDelete.path
+                  }
+                )
+              : t('files.deleteBody', { path: pendingDelete.path })
+          }
+          confirmLabel={
+            pendingDelete.dir
+              ? tn('files.deleteCount', pendingDelete.files.length, {
+                  count: formatNumber(pendingDelete.files.length)
+                })
+              : t('files.deleteConfirm')
+          }
           onCancel={() => setPendingDelete(null)}
           fallbackFocus={() =>
             document.getElementById(
-              pendingDelete.uploadedByOwner
+              pendingDelete.files[0]?.uploadedByOwner
                 ? 'owner-files-title'
                 : 'file-tree-title'
             ) ??
             document.getElementById('file-tree-title') ??
             document.querySelector<HTMLElement>('[data-testid="folder-title"]')
           }
-          onConfirm={async () => {
-            try {
-              await api.deleteFile(view.ownerFolderId!, pendingDelete.id)
-            } catch (e) {
-              if (handleOwnerError(e)) {
-                return
-              }
-
-              if (errorCodeOf(e) !== 'FILE_NOT_FOUND') {
-                throw e
-              }
-            }
-
-            store.removeFile(pendingDelete.id)
-            setPendingDelete(null)
-            showToast(t('toast.fileDeleted'))
-            void store.refresh()
-          }}
+          onConfirm={() => deleteFiles(pendingDelete)}
         />
       )}
     </>
