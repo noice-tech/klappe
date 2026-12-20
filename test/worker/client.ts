@@ -76,12 +76,12 @@ export function expectError(r: Call, status: number, code: string) {
 }
 
 export async function login(): Promise<string> {
-  const r = await call('/api/owner/login', {
+  const r = await call('/api/auth/sign-in/owner-password', {
     method: 'POST',
     json: { password: PASSWORD }
   })
 
-  expect(r.status).toBe(204)
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
 
   return r.headers.get('set-cookie')!.split(';')[0]!
 }

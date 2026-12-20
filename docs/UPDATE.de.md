@@ -215,6 +215,33 @@ letzten 20 Zeilen der Ausgabe. Lass Passwörter, Ordner-Links und deine `databas
 Hier stehen nur Versionen, bei denen du etwas tun musst oder die sich beim Aktualisieren anders verhalten. Die
 neueste zuerst. Überspringst du mehrere Versionen, erledige alle, die älteste zuerst.
 
+### Nach 0.1.0: Konten
+
+Klappe hat jetzt ein Konto für den Inhaber statt nur eines Passworts. Lege **vor** dem Update ein neues Secret an,
+sonst **kann sich danach niemand anmelden** (Ordner-Links, Uploads und Downloads würden weiter funktionieren):
+
+1. Öffne **Workers & Pages → klappe → Settings → Variables and Secrets** und lege **BETTER_AUTH_SECRET** mit dem Typ
+   **Secret** an. Der Wert sind mindestens 32 zufällige Zeichen: Lass sie deinen Passwort-Manager erzeugen oder führe
+   `openssl rand -base64 32` aus. Speichern und deployen; deine jetzige Version beachtet es nicht.
+2. Optional: Lege **OWNER_EMAIL** mit deiner E-Mail-Adresse an. Das geht auch später.
+3. Lass **OWNER_PASSWORD**, wie es ist. Damit meldest du dich weiterhin an.
+4. Sorge dafür, dass gerade niemand hochlädt (Abschnitt 2). Während des Updates ist die Datenbank für einen Moment
+   schon neu und die App noch nicht; dann zeigt Klappe Fehler. Unfertige Uploads bleiben erhalten und gehen weiter,
+   wenn dieselben Dateien noch einmal ausgewählt werden.
+
+Nach dem Update sind alle Browser einmal abgemeldet. Melde dich mit deinem Inhaber-Passwort an; erscheint zuerst ein
+Formular für die E-Mail-Adresse, klicke auf **Mit dem Inhaber-Passwort anmelden**. Deine Ordner, Dateien und Links sind
+unverändert, und die Dateien, die du angemeldet hochgeladen hast, gehören zu deinem Konto. Steht dort „Die Anmeldung
+ist nicht eingerichtet“, fehlt **BETTER_AUTH_SECRET** oder es ist zu kurz: Lege es an und deploye.
+
+Zwei Dinge sind jetzt anders: Du bleibst angemeldet, solange du einmal im Jahr vorbeikommst, und ein neues
+**OWNER_PASSWORD** meldet andere Browser nicht mehr ab. Dafür gibt es **Überall abmelden** auf der Seite **Konto**.
+Wie du dich mit einem Link per E-Mail oder einem eigenen Passwort anmeldest, steht in der Einrichtungsanleitung unter
+[Anmelden](SETUP.de.md#5-anmelden).
+
+Dieses Update enthält die Migration `0005`, die Spalten entfernt. Zurückzugehen braucht also auch das
+Wiederherstellen der Datenbank.
+
 ### 0.1.0
 
 Nichts einzurichten. Stammt deine Kopie von vor dem **16. Dezember 2026**, bricht das Update alle unfertigen

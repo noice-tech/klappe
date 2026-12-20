@@ -11,7 +11,11 @@ export default defineConfig({
           TEST_MIGRATIONS: await readD1Migrations(
             path.join(import.meta.dirname, 'migrations')
           ),
-          OWNER_PASSWORD: 'test-owner-password'
+          OWNER_PASSWORD: 'test-owner-password',
+          BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
+          /** Over whatever .dev.vars has. */
+          OWNER_EMAIL: '',
+          EMAIL_FROM: ''
         }
       }
     }))

@@ -4,6 +4,7 @@ import type { SettingsDto } from '../../shared/api'
 import { api } from '../lib/api-client'
 import { setBranding } from '../state/branding'
 import { queryClient } from './client'
+import { signInMethodsQuery } from './session'
 
 export const settingsQuery = () =>
   queryOptions({
@@ -28,5 +29,8 @@ export function settingsSaved(settings: SettingsDto): void {
   const { queryKey } = settingsQuery()
   void queryClient.cancelQueries({ queryKey })
   queryClient.setQueryData(queryKey, (cur) => cur && settings)
+  void queryClient.invalidateQueries({
+    queryKey: signInMethodsQuery().queryKey
+  })
   setBranding(settings)
 }

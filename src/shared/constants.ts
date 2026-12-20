@@ -112,9 +112,24 @@ export const DOWNLOAD_DEFAULTS = {
  */
 export const ZIP_MAX_FILES_PER_ARCHIVE = 900
 
-/** Owner session lifetime. */
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
-export const SESSION_COOKIE = 'klappe_owner'
+/** Sliding: coming back within a year renews it. */
+export const SESSION_TTL_SECONDS = 365 * 24 * 60 * 60
+
+/** On https the name is prefixed with `__Secure-`. */
+export const SESSION_COOKIE = 'klappe.session_token'
+
+/** Better Auth's defaults. */
+export const MIN_PASSWORD_LENGTH = 8
+export const MAX_PASSWORD_LENGTH = 128
+
+export const MAGIC_LINK_TTL_SECONDS = 15 * 60
+
+/**
+ * The page an emailed sign-in link opens: `<path>?next=<path>#token=<token>`. It signs in only when the
+ * person presses the button (POST /api/auth/magic-link/verify), because mail scanners open links.
+ */
+export const SIGN_IN_LINK_PATH = '/sign-in/link'
+export const ACCOUNT_PATH = '/account'
 
 /** Identifies the uploading browser; renewed on every folder view (browsers cap cookies at 400 days). */
 export const UPLOADER_TTL_MS = 400 * 24 * 60 * 60 * 1000

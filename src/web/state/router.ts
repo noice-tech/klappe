@@ -91,16 +91,19 @@ window.addEventListener('popstate', () => {
   sync()
 })
 
-/** Only same-origin absolute paths are accepted as redirect targets (no "//host" tricks). */
+/** Only paths on this site are accepted as redirect targets, judged after the browser's own URL parsing. */
 export function safeNextPath(value: string | null): string | null {
-  if (
-    !value ||
-    !value.startsWith('/') ||
-    value.startsWith('//') ||
-    value.startsWith('/\\')
-  ) {
+  if (!value?.startsWith('/')) {
     return null
   }
 
-  return value
+  try {
+    const target = new URL(value, location.origin)
+
+    return target.origin === location.origin
+      ? target.pathname + target.search + target.hash
+      : null
+  } catch {
+    return null
+  }
 }

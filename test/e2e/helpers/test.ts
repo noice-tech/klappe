@@ -1,8 +1,8 @@
 /**
  * Playwright fixtures shared by every Klappe E2E spec.
  *
- * - The owner logs in ONCE per worker process through POST /api/owner/login (login attempts are
- *   rate-limited); the session cookie is then injected into owner contexts.
+ * - The owner logs in once per worker process through POST /api/auth/sign-in/owner-password (login attempts
+ *   are rate-limited), again only after a test ended the session; the cookie is injected into owner contexts.
  * - Every test gets its own random `CF-Connecting-IP`, sent by all its browser contexts and API
  *   clients, so rate-limit buckets never leak between tests or browsers.
  * - `newContext()` creates clean contexts (a guest "on another machine"); they are closed after the test.
@@ -55,7 +55,7 @@ interface WorkerFixtures {
    * dependencies changed, reloading" full page reload, which silently drops the selected files.
    */
   devWarmup: void
-  /** Lazily logs the owner in once per worker process and returns the session cookie. */
+  /** The owner's session cookie: one login per worker process, and a new one after a test ended it. */
   ownerCookie: () => Promise<OwnerCookie>
   workerBaseURL: string
 }
@@ -102,18 +102,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
   ownerCookie: [
     async ({ workerBaseURL }, use) => {
-      let pending: Promise<OwnerCookie> | undefined
-      await use(() => {
-        pending ??= KlappeApi.login(
-          workerBaseURL,
-          ownerPassword(),
-          randomClientIp()
-        ).then((api) => api.ownerCookie!)
-        pending.catch(() => {
-          pending = undefined
-        })
+      let api: KlappeApi | undefined
+      await use(async () => {
+        if (!api || !(await api.session()).user) {
+          api = await KlappeApi.login(
+            workerBaseURL,
+            ownerPassword(),
+            randomClientIp()
+          )
+        }
 
-        return pending
+        return api.ownerCookie!
       })
     },
     { scope: 'worker' }
@@ -199,7 +198,13 @@ async function warmUpDevServer(
     await addOwnerCookie(ctx, base, cookie)
     const page = await ctx.newPage()
 
-    for (const path of ['/', '/admin', '/admin/settings', folder.sharePath]) {
+    for (const path of [
+      '/',
+      '/admin',
+      '/admin/settings',
+      '/account',
+      folder.sharePath
+    ]) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
     }

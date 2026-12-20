@@ -1,29 +1,40 @@
 /**
- * Owner session state (loaded once on start, updated by login/logout and 401 answers). Each of
+ * Who is signed in (loaded once on start, updated by signing in or out and by 401 answers). Each of
  * these changes empties the query cache: what it holds was loaded for whoever was signed in before.
  */
 import { signal } from '@preact/signals'
 import type { SessionDto } from '../../shared/api'
-import { api, ApiClientError } from '../lib/api-client'
+import { lang } from '../i18n'
+import { ApiClientError } from '../lib/api-client'
+import { authClient, postAuth } from '../lib/auth-client'
 import { queryClient } from '../queries/client'
 import { sessionQuery } from '../queries/session'
 import { loadBranding } from './branding'
 import { navigate, pathname, search } from './router'
 
-/** null while the first request is in flight. */
-export const session = signal<SessionDto | null>(null)
+export interface SessionState extends SessionDto {
+  authenticated: boolean
+}
 
-export async function loadSession(): Promise<SessionDto> {
+/** null while the first request is in flight. */
+export const session = signal<SessionState | null>(null)
+
+export async function loadSession(): Promise<void> {
   try {
     const s = await queryClient.fetchQuery(sessionQuery())
-    session.value = s
-
-    return s
+    session.value = { ...s, authenticated: s.user !== null }
   } catch {
-    const s: SessionDto = { authenticated: false, loginAvailable: true }
-    session.value = s
+    setSignedOut()
+  }
+}
 
-    return s
+/** What the server has configured is kept; unknown yet, the sign-in page shows its form. */
+function setSignedOut(): void {
+  session.value = {
+    authConfigured: session.value?.authConfigured ?? true,
+    ownerPasswordSet: session.value?.ownerPasswordSet ?? true,
+    user: null,
+    authenticated: false
   }
 }
 
@@ -35,27 +46,61 @@ function clearServerData(): void {
 
 function signedOut(): void {
   clearServerData()
-  session.value = {
-    authenticated: false,
-    loginAvailable: session.value?.loginAvailable ?? true
-  }
+  setSignedOut()
 }
 
-export async function login(password: string): Promise<void> {
-  await api.login({ password })
+async function signIn(request: Promise<unknown>): Promise<void> {
+  await request
   clearServerData()
   await loadSession()
 }
 
+export const signInWithOwnerPassword = (password: string) =>
+  signIn(postAuth('/sign-in/owner-password', { password }))
+
+export const signInWithPassword = (email: string, password: string) =>
+  signIn(authClient.signIn.email({ email, password }))
+
+/** The token comes from the emailed link. Better Auth's own verify call is a GET, which we refuse. */
+export const signInWithLink = (token: string) =>
+  signIn(postAuth('/magic-link/verify', { token }))
+
+/** Succeeds for unknown addresses too. The link leads back to `next`. */
+export async function requestSignInLink(
+  email: string,
+  next: string
+): Promise<void> {
+  await authClient.signIn.magicLink({
+    email,
+    callbackURL: next,
+    metadata: { locale: lang.value }
+  })
+}
+
 export async function logout(): Promise<void> {
   try {
-    await api.logout()
+    await authClient.signOut()
   } finally {
     signedOut()
   }
 }
 
-/** Login page URL that brings the owner back to the current page afterwards. */
+/** Ends every session of this account, this one included. */
+export async function signOutEverywhere(): Promise<void> {
+  await authClient.revokeSessions()
+  signedOut()
+}
+
+export async function rename(name: string): Promise<void> {
+  await authClient.updateUser({ name })
+  const s = session.value
+
+  if (s?.user) {
+    session.value = { ...s, user: { ...s.user, name } }
+  }
+}
+
+/** Login page URL that leads back to the current page afterwards. */
 export function loginUrl(): string {
   const here = pathname.value + search.value
 
@@ -64,7 +109,7 @@ export function loginUrl(): string {
     : `/admin/login?next=${encodeURIComponent(here)}`
 }
 
-/** The session ended (password changed, cookie expired): send the owner to the login page. */
+/** The session ended (signed out elsewhere, cookie expired): go to the login page. */
 export function ownerSessionEnded(): void {
   signedOut()
   navigate(loginUrl(), { replace: true, force: true })

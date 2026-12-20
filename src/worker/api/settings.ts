@@ -21,9 +21,10 @@ import {
   toBranding,
   type Db
 } from '../db'
-import type { OwnerEnv } from '../env'
+import type { Env, OwnerEnv } from '../env'
 import { ownerOnly } from '../lib/access'
 import { ApiError } from '../lib/errors'
+import { featureList } from '../lib/features'
 import { valid } from '../lib/validate'
 
 type LogoType = (typeof LOGO_CONTENT_TYPES)[number]
@@ -42,7 +43,7 @@ const MAGIC: Record<LogoType, (b: Uint8Array) => boolean> = {
 const logoTooLarge = () =>
   new ApiError(413, 'LOGO_TOO_LARGE', 'Logo is too large')
 
-async function settingsDto(db: Db) {
+async function settingsDto(env: Env, db: Db) {
   const [s, [usage]] = await Promise.all([
     loadSettings(db),
     db
@@ -60,6 +61,7 @@ async function settingsDto(db: Db) {
     defaultQuotaBytes: s.defaultQuotaBytes,
     instanceCapBytes: s.instanceCapBytes,
     zipTimezone: s.zipTimezone,
+    features: featureList(env, s),
     usage: usage!
   }
 }
@@ -128,18 +130,26 @@ export const settingsRoutes = new Hono<OwnerEnv>()
   .get('/admin/storage-cost', ownerOnly, async (c) =>
     c.json(await storageCost(c.var.db, c.var.now))
   )
-  .get('/admin/settings', async (c) => c.json(await settingsDto(c.var.db)))
+  .get('/admin/settings', async (c) =>
+    c.json(await settingsDto(c.env, c.var.db))
+  )
   .put('/admin/settings', valid('json', settingsUpdateSchema), async (c) => {
-    const body = c.req.valid('json')
+    const { features, ...body } = c.req.valid('json')
 
-    if (Object.values(body).some((v) => v !== undefined)) {
+    if (features || Object.values(body).some((v) => v !== undefined)) {
       await c.var.db
         .update(settings)
-        .set({ ...body, updatedAt: c.var.now })
+        .set({
+          ...body,
+          ...(features && {
+            features: sql`json_patch(${settings.features}, ${JSON.stringify(features)})`
+          }),
+          updatedAt: c.var.now
+        })
         .where(eq(settings.id, 1))
     }
 
-    return c.json(await settingsDto(c.var.db))
+    return c.json(await settingsDto(c.env, c.var.db))
   })
   .put(
     '/admin/settings/logo',
@@ -169,11 +179,11 @@ export const settingsRoutes = new Hono<OwnerEnv>()
       await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: type } })
       await setLogo(c.env.DB, c.var.now, key, type)
 
-      return c.json(await settingsDto(c.var.db))
+      return c.json(await settingsDto(c.env, c.var.db))
     }
   )
   .delete('/admin/settings/logo', async (c) => {
     await setLogo(c.env.DB, c.var.now, null, null)
 
-    return c.json(await settingsDto(c.var.db))
+    return c.json(await settingsDto(c.env, c.var.db))
   })

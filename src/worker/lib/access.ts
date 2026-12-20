@@ -1,15 +1,17 @@
 /**
- * Route guards: `ownerOnly` (valid owner session, else 401) and `shareAccess` (a known, unexpired
- * link code, else 404 LINK_INVALID; too many bad codes from one client → 429).
+ * Who is asking, and the route guards: `ownerOnly` (signed in as an owner, else 401 or 403) and
+ * `shareAccess` (a known, unexpired link code, else 404 LINK_INVALID; too many bad codes from one
+ * client → 429).
  */
 import { eq } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { SESSION_COOKIE } from '../../shared/constants'
 import { isValidCode } from '../../shared/ids'
-import { folders, isExpired, loadSettings, type ShareContext } from '../db'
+import { folders, isExpired, loadSettings, type Folder } from '../db'
 import type { AppEnv, OwnerEnv, ShareEnv } from '../env'
+import { auth, toSessionUser, type SessionUser } from './auth'
 import { ApiError } from './errors'
-import { hasSessionCookie, isOwnerSession } from './session'
 
 export const clientIp = <E extends AppEnv>(c: Context<E>) =>
   c.req.header('cf-connecting-ip') ?? 'local'
@@ -24,21 +26,65 @@ export function rateLimited(retryAfterSeconds = 60): ApiError {
   )
 }
 
-export const ownerOnly = createMiddleware<OwnerEnv>(async (c, next) => {
-  const settings = await loadSettings(c.var.db)
+export const authNotConfigured = () =>
+  new ApiError(
+    503,
+    'AUTH_NOT_CONFIGURED',
+    'BETTER_AUTH_SECRET is missing or shorter than 32 characters'
+  )
 
-  if (!(await isOwnerSession(c, settings.sessionEpoch))) {
-    throw new ApiError(401, 'UNAUTHORIZED', 'Owner session required')
+export const hasSessionCookie = <E extends AppEnv>(c: Context<E>) =>
+  (c.req.header('cookie') ?? '').includes(`${SESSION_COOKIE}=`)
+
+/**
+ * The signed-in user. Costs nothing without a session cookie. The web app renews the session when it
+ * loads (GET /session), so reads here never write.
+ */
+export async function currentUser<E extends AppEnv>(
+  c: Context<E>
+): Promise<SessionUser | null> {
+  if (!auth || !hasSessionCookie(c)) {
+    return null
   }
 
-  c.set('settings', settings)
+  const found = await auth.api.getSession({
+    headers: c.req.raw.headers,
+    query: { disableRefresh: true }
+  })
+
+  return found && toSessionUser(found.user)
+}
+
+// EXTERNAL: in Hono '/x/*' also matches '/x', so a guard registered for both runs twice per request.
+export const ownerOnly = createMiddleware<OwnerEnv>(async (c, next) => {
+  if (c.var.user) {
+    return next()
+  }
+
+  if (!auth) {
+    throw authNotConfigured()
+  }
+
+  const user = await currentUser(c)
+
+  if (!user) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in')
+  }
+
+  if (user.role !== 'owner') {
+    throw new ApiError(403, 'FORBIDDEN', 'Only an owner can do this')
+  }
+
+  c.set('user', user)
+  c.set('settings', await loadSettings(c.var.db))
   await next()
 })
 
-export async function lookupShare<E extends AppEnv>(
+/** The folder behind a link code; a wrong or expired one counts against the client. */
+export async function lookupFolder<E extends AppEnv>(
   c: Context<E>,
   code: string
-): Promise<ShareContext | 'invalid' | 'rate_limited'> {
+): Promise<Folder | 'invalid' | 'rate_limited'> {
   const db = c.var.db
 
   const [folder] = isValidCode(code)
@@ -51,21 +97,24 @@ export async function lookupShare<E extends AppEnv>(
     return success ? 'invalid' : 'rate_limited'
   }
 
-  const isOwner =
-    hasSessionCookie(c) &&
-    (await isOwnerSession(c, (await loadSettings(db)).sessionEpoch))
-
-  return { code: folder.code, folder, isOwner }
+  return folder
 }
 
 export const shareAccess = createMiddleware<ShareEnv>(async (c, next) => {
-  const share = await lookupShare(c, c.req.param('code') ?? '')
+  if (c.var.share) {
+    return next()
+  }
 
-  if (share === 'rate_limited') {
+  const [folder, user] = await Promise.all([
+    lookupFolder(c, c.req.param('code') ?? ''),
+    currentUser(c)
+  ])
+
+  if (folder === 'rate_limited') {
     throw rateLimited()
   }
 
-  if (share === 'invalid') {
+  if (folder === 'invalid') {
     throw new ApiError(
       404,
       'LINK_INVALID',
@@ -73,6 +122,6 @@ export const shareAccess = createMiddleware<ShareEnv>(async (c, next) => {
     )
   }
 
-  c.set('share', share)
+  c.set('share', { code: folder.code, folder, user })
   await next()
 })

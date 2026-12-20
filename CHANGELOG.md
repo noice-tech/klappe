@@ -6,6 +6,12 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 
 ## Unreleased
 
+- Accounts: sign in with an emailed link or your own password, see where you are signed in and sign out
+  everywhere. The owner password keeps working. **Before updating, add the `BETTER_AUTH_SECRET` secret**, or
+  nobody can sign in: see [what each release needs](docs/UPDATE.md#6-what-each-release-needs). Migration `0005`.
+- You stay signed in as long as you come back once a year.
+- Klappe always switches to https, also on your own domain.
+- Settings can switch optional features on and off, and says what each one needs.
 - Watch videos in the browser without downloading them first.
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.

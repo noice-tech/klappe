@@ -1,2 +1,8 @@
 # Password for the owner dashboard at /admin. Asked for during "Deploy to Cloudflare".
 OWNER_PASSWORD=
+# Protects sign-ins: at least 32 random characters, for example from `openssl rand -base64 32`.
+BETTER_AUTH_SECRET=
+# The owner's email address. Optional.
+OWNER_EMAIL=
+# Sender address for emails, on a domain with Cloudflare Email Sending. Optional.
+EMAIL_FROM=

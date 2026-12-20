@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 /**
  * Worker entry: the JSON API under /api (typed for the web client via Hono RPC), share-link
  * navigations served with the app shell, security headers, error mapping and the cron.
@@ -8,6 +7,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
+import { ACCOUNT_PATH, SIGN_IN_LINK_PATH } from '../shared/constants'
 import { parseSharePath, sharePath } from '../shared/slug'
 import { authRoutes } from './api/auth'
 import { folderRoutes } from './api/folders'
@@ -16,12 +16,9 @@ import { shareRoutes } from './api/share'
 import { uploadRoutes } from './api/uploads'
 import { runCleanup } from './cleanup'
 import { getDb } from './db'
-import type { AppEnv, Env } from './env'
-import { lookupShare } from './lib/access'
+import { IS_DEV, type AppEnv, type Env } from './env'
+import { lookupFolder } from './lib/access'
 import { ApiError, errorResponse, mapD1Error, r2ErrorCode } from './lib/errors'
-
-/** Vite dev server (HMR needs inline scripts, so the shell gets no CSP). False in builds and tests. */
-const IS_DEV = import.meta.env?.DEV === true && import.meta.env?.MODE !== 'test'
 
 const SHELL_CSP = {
   defaultSrc: ["'self'"],
@@ -34,6 +31,9 @@ const SHELL_CSP = {
   baseUri: ["'none'"],
   formAction: ["'self'"]
 }
+
+/** A production build run locally (`vite preview`, `wrangler dev`) has no https. */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -64,14 +64,15 @@ const api = new Hono<AppEnv>()
     }),
     sameOriginWrites,
     async (c, next) =>
-      (c.req.header('content-type') ?? '').startsWith('application/json')
+      (c.req.header('content-type') ?? '').startsWith('application/json') ||
+      c.req.path.startsWith('/api/auth/')
         ? bodyLimit({
             maxSize: 64 * 1024,
             onError: () => {
               throw new ApiError(
                 413,
                 'PAYLOAD_TOO_LARGE',
-                'JSON body too large'
+                'Request body too large'
               )
             }
           })(c, next)
@@ -85,8 +86,8 @@ const api = new Hono<AppEnv>()
     }
   )
   .get('/health', (c) => c.json({ ok: true }))
-  .route('/', settingsRoutes)
   .route('/', authRoutes)
+  .route('/', settingsRoutes)
   .route('/', folderRoutes)
   .route('/', shareRoutes)
   .route('/', uploadRoutes)
@@ -115,6 +116,18 @@ async function shell(
 }
 
 const app = new Hono<AppEnv>()
+  // EXTERNAL: a custom domain also answers on http, where browsers drop the Secure session cookie.
+  .use(async (c, next) => {
+    const url = new URL(c.req.url)
+
+    if (!IS_DEV && url.protocol === 'http:' && !LOCAL_HOSTS.has(url.hostname)) {
+      url.protocol = 'https:'
+
+      return c.redirect(url.href, 308)
+    }
+
+    await next()
+  })
   .use(async (c, next) => {
     c.set('now', Date.now())
     c.set('db', getDb(c.env.DB))
@@ -125,6 +138,7 @@ const app = new Hono<AppEnv>()
     '*',
     secureHeaders({
       xFrameOptions: 'DENY',
+      // EXTERNAL: Vite's HMR needs inline scripts, so the dev shell gets no CSP.
       contentSecurityPolicy: IS_DEV ? undefined : SHELL_CSP
     }),
     async (c) => {
@@ -140,22 +154,27 @@ const app = new Hono<AppEnv>()
 
       const path = c.req.path
 
-      if (path === '/' || path === '/admin' || path.startsWith('/admin/')) {
+      if (
+        path === '/' ||
+        path === '/admin' ||
+        path.startsWith('/admin/') ||
+        path === ACCOUNT_PATH ||
+        path === SIGN_IN_LINK_PATH
+      ) {
         return shell(c, 200)
       }
 
       const parsed = parseSharePath(path)
-      const share = parsed ? await lookupShare(c, parsed.code) : 'invalid'
+      const f = parsed ? await lookupFolder(c, parsed.code) : 'invalid'
 
-      if (share === 'rate_limited') {
+      if (f === 'rate_limited') {
         return shell(c, 429, { 'retry-after': '60' })
       }
 
-      if (share === 'invalid') {
+      if (f === 'invalid') {
         return shell(c, 404)
       }
 
-      const f = share.folder
       const canonical = sharePath(f.slug, f.showSlug, f.code)
 
       if (path !== canonical) {

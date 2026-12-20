@@ -11,6 +11,12 @@
  */
 
 import type { UsdRange } from './constants'
+import type {
+  FeatureId,
+  FeatureRequirement,
+  FeatureUnavailableReason
+} from './features'
+import type { Role } from './roles'
 
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
@@ -30,8 +36,26 @@ export const ERROR_CODES = [
   'STORAGE_ERROR',
   /** 503 D1 Free daily quota exhausted; Retry-After = seconds until 00:00 UTC. Pause, do not burn retries. */
   'DAILY_LIMIT',
-  /** 401 owner session required / invalid */
+  /** 401 not signed in, or the session ended */
   'UNAUTHORIZED',
+  /** 403 signed in, but this role may not do it */
+  'FORBIDDEN',
+  /** 503 BETTER_AUTH_SECRET missing or too short: nobody can sign in, links keep working */
+  'AUTH_NOT_CONFIGURED',
+  /** 403 the feature is switched off or unavailable (details.feature) */
+  'FEATURE_DISABLED',
+  /** 400 sign-in link unknown, used or expired */
+  'INVALID_TOKEN',
+  /** 401 from Better Auth: no such account, or a wrong password */
+  'INVALID_EMAIL_OR_PASSWORD',
+  /** 400 from Better Auth */
+  'PASSWORD_TOO_SHORT',
+  /** 400 from Better Auth */
+  'PASSWORD_TOO_LONG',
+  /** 400 from Better Auth: changing it needs the current password */
+  'PASSWORD_ALREADY_SET',
+  /** 409 the owner has no email address to sign in with yet */
+  'OWNER_EMAIL_MISSING',
   /** 503 OWNER_PASSWORD secret not configured */
   'LOGIN_DISABLED',
   /** 401 wrong password */
@@ -112,11 +136,28 @@ export interface BrandingDto {
   logoUrl: string | null
 }
 
-/** GET /api/owner/session — public. */
+/** GET /api/session — public. Renews the session of a signed-in person. */
 export interface SessionDto {
-  authenticated: boolean
-  /** false when OWNER_PASSWORD is not configured → UI shows the setup message. */
-  loginAvailable: boolean
+  /** null when not signed in. `email` is null while OWNER_EMAIL is missing. */
+  user: { id: string; name: string; email: string | null; role: Role } | null
+  /** false when BETTER_AUTH_SECRET is missing → nobody can sign in. */
+  authConfigured: boolean
+  /** false when OWNER_PASSWORD is missing → no recovery sign-in. */
+  ownerPasswordSet: boolean
+}
+
+/** GET /api/sign-in-methods — public: what the sign-in page offers besides the owner password. */
+export type SignInMethodsDto = Record<
+  Extract<FeatureId, 'passwordSignIn' | 'magicLink'>,
+  boolean
+>
+
+export interface FeatureDto {
+  id: FeatureId
+  /** The owner's switch. The feature works when it is on and `unavailableReason` is null. */
+  enabled: boolean
+  requires: FeatureRequirement[]
+  unavailableReason: FeatureUnavailableReason | null
 }
 
 /** GET /api/admin/settings, PUT /api/admin/settings, PUT|DELETE /api/admin/settings/logo */
@@ -127,6 +168,7 @@ export interface SettingsDto extends BrandingDto {
   instanceCapBytes: number
   /** IANA zone used for DOS timestamps inside ZIP downloads. */
   zipTimezone: string
+  features: FeatureDto[]
   usage: {
     usedBytes: number
     reservedBytes: number
@@ -178,6 +220,7 @@ export interface FileDto {
   lastModified: number
   /** Completion time. */
   createdAt: number
+  /** Uploaded by someone signed in. */
   uploadedByOwner: boolean
   /** The requester may delete it: the owner any file, others what this browser uploaded. */
   canDelete: boolean
@@ -214,7 +257,7 @@ export interface ShareViewDto {
     lastActivityAt: number
   }
   branding: BrandingDto
-  /** True when the request carries a valid owner session. */
+  /** True for a signed-in owner or team member. */
   isOwner: boolean
   /** Present only when isOwner: the folder id for /api/admin/folders/:folderId actions. */
   ownerFolderId?: string

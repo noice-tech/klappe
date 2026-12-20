@@ -4,6 +4,11 @@
  * Every ErrorCode and ClientErrorCode MUST have an "error.<CODE>" entry (enforced by types below).
  */
 import type { AnyErrorCode } from '../../shared/api'
+import {
+  FEATURES,
+  type FeatureId,
+  type FeatureUnavailableReason
+} from '../../shared/features'
 
 const errors = {
   'error.BAD_REQUEST':
@@ -21,8 +26,22 @@ const errors = {
   'error.ZIP_CHANGED':
     'The folder changed since this download started. Please start the download again.',
   'error.UNAUTHORIZED': 'Please sign in again.',
+  'error.FORBIDDEN': 'Your account isn’t allowed to do this.',
+  'error.AUTH_NOT_CONFIGURED':
+    'Sign-in is not set up yet. Add the BETTER_AUTH_SECRET secret (at least 32 characters) in the Cloudflare dashboard.',
+  'error.FEATURE_DISABLED': 'This is switched off on this instance.',
+  'error.INVALID_TOKEN':
+    'This sign-in link was already used or has expired. Please ask for a new one.',
   'error.LOGIN_DISABLED':
     'Sign-in is not set up yet. Add the OWNER_PASSWORD secret in the Cloudflare dashboard.',
+  'error.INVALID_EMAIL_OR_PASSWORD':
+    'Email or password is not correct. Please try again.',
+  'error.PASSWORD_TOO_SHORT': 'Please use at least 8 characters.',
+  'error.PASSWORD_TOO_LONG': 'Please use at most 128 characters.',
+  'error.PASSWORD_ALREADY_SET':
+    'You already have a password. Please reload the page to change it.',
+  'error.OWNER_EMAIL_MISSING':
+    'You need an email address before you can set a password. Add the OWNER_EMAIL variable in the Cloudflare dashboard, then sign in again.',
   'error.INVALID_PASSWORD': 'That password is not correct.',
   'error.LINK_INVALID':
     'This transfer has expired or the link is wrong. Please ask whoever sent you the link for a new one.',
@@ -55,6 +74,24 @@ const errors = {
   'error.UNKNOWN': 'Something went wrong.'
 } satisfies Record<`error.${AnyErrorCode}`, string>
 
+const features = {
+  'feature.passwordSignIn': FEATURES.passwordSignIn.label,
+  'feature.magicLink': FEATURES.magicLink.label,
+  'featureHint.passwordSignIn':
+    'Everyone sets their own password on the account page.',
+  'featureHint.magicLink':
+    'Klappe emails a link that works once, for 15 minutes.',
+  'featureUnavailable.EMAIL_BINDING_MISSING':
+    'This instance has no email binding. Add "send_email" to wrangler.jsonc and deploy again.',
+  'featureUnavailable.EMAIL_FROM_MISSING':
+    'Email is not set up. Add the EMAIL_FROM variable in the Cloudflare dashboard; it needs your own domain. The setup guide shows how.'
+} satisfies Record<
+  | `feature.${FeatureId}`
+  | `featureHint.${FeatureId}`
+  | `featureUnavailable.${FeatureUnavailableReason}`,
+  string
+>
+
 export const en = {
   ...errors,
 
@@ -72,6 +109,7 @@ export const en = {
   'nav.label': 'Main',
   'nav.dashboard': 'Folders',
   'nav.settings': 'Settings',
+  'nav.account': 'Account',
   'nav.logout': 'Sign out',
   'nav.home': 'Homepage',
   'nav.menu': 'Menu',
@@ -95,6 +133,8 @@ export const en = {
 
   'toast.saved': 'Settings saved.',
   'toast.saveFailed': 'Couldn’t save. Please try again.',
+  'toast.nameSaved': 'Name saved.',
+  'toast.passwordSaved': 'Password saved.',
   'toast.newLink': 'New link created. The old link no longer works.',
   'toast.folderDeleted': 'Folder deleted.',
   'toast.fileDeleted': 'File deleted.',
@@ -130,6 +170,21 @@ export const en = {
   'login.subtitle': 'Sign in to manage your transfer folders.',
   'login.password': 'Password',
   'login.passwordRequired': 'Please enter the password.',
+  'login.email': 'Email',
+  'login.emailRequired': 'Please enter your email address.',
+  'login.sendLink': 'Email me a sign-in link',
+  'login.linkSending': 'Sending…',
+  'login.linkSent':
+    'If {email} has an account here, a sign-in link is on its way.',
+  'login.linkSentHint':
+    'It works once, for 15 minutes. Nothing there? Check your spam folder.',
+  'login.linkAgain': 'Get a new link',
+  'login.linkConfirm': 'Press the button to finish signing in.',
+  'login.recover': 'Recover with the owner password',
+  'login.ownerPassword': 'Owner password',
+  'login.ownerPasswordHint':
+    'The OWNER_PASSWORD secret from the Cloudflare dashboard.',
+  'login.withEmail': 'Sign in with email',
   'login.submit': 'Sign in',
   'login.signingIn': 'Signing in…',
   'login.rateLimited': 'Too many attempts. Please try again in {minutes} min.',
@@ -137,10 +192,11 @@ export const en = {
   'login.setupStep1':
     'Open the Cloudflare dashboard and go to Workers & Pages → this Worker.',
   'login.setupStep2':
-    'Under Settings → Variables and Secrets, add a secret named',
-  'login.setupStep3':
-    'Use a long passphrase (at least 12 characters) and deploy.',
-  'login.setupStep4': 'Reload this page and sign in.',
+    'Under Settings → Variables and Secrets, add as a secret and deploy:',
+  'login.setupOwnerPassword': 'a long passphrase with at least 12 characters',
+  'login.setupAuthSecret':
+    'at least 32 random characters, for example from a password manager',
+  'login.setupStep3': 'Reload this page and sign in.',
   'login.setupSecure':
     'Until then nobody can sign in. Share links that already exist keep working.',
 
@@ -271,6 +327,49 @@ export const en = {
   'settings.usageLimit': 'Limit',
   'settings.usageFolders': 'Folders',
   'settings.usageTitle': 'Current usage',
+  'settings.signIn': 'Sign-in',
+  'settings.signInDesc':
+    'How people sign in. The owner password always works too.',
+  'settings.featureUnavailable': 'Unavailable',
+  'settings.featureWorkersPaid':
+    'Needs the Workers Paid plan. Klappe can’t check your plan: on the free plan, signing in with a password can fail.',
+  ...features,
+
+  'account.title': 'Account',
+  'account.profile': 'Profile',
+  'account.profileDesc': 'Your name and the address you sign in with.',
+  'account.name': 'Name',
+  'account.nameSave': 'Save name',
+  'account.email': 'Email',
+  'account.emailNone': 'No email address yet',
+  'account.emailHint':
+    'The owner’s address is the OWNER_EMAIL variable in the Cloudflare dashboard. A change applies the next time you sign in.',
+  'account.password': 'Password',
+  'account.passwordDesc': 'Set a password to sign in with it and your email.',
+  'account.passwordDescChange':
+    'A new password signs you out in all other browsers.',
+  'account.currentPassword': 'Current password',
+  'account.currentRequired': 'Please enter your current password.',
+  'account.currentWrong': 'The current password is not correct.',
+  'account.forgot': 'Forgot it? Use the owner password',
+  'account.useCurrent': 'Use the current password',
+  'account.newPassword': 'New password',
+  'account.newPasswordHint': 'At least {min} characters.',
+  'account.repeatPassword': 'Repeat the new password',
+  'account.passwordMismatch': 'The two new passwords are not the same.',
+  'account.passwordSet': 'Set password',
+  'account.passwordChange': 'Change password',
+  'account.sessions': 'Active sessions',
+  'account.sessionsDesc':
+    'Browsers where you are signed in. A session ends after a year without a visit.',
+  'account.unknownDevice': 'Unknown browser',
+  'account.thisDevice': 'This browser',
+  'account.sessionDates': 'Signed in {since} · last used {used}',
+  'account.signOutEverywhere': 'Sign out everywhere',
+  'account.signOutEverywhereTitle': 'Sign out everywhere?',
+  'account.signOutEverywhereBody':
+    'This ends every session at once, in this browser too.',
+
   'settings.version': 'Klappe {version}',
   'settings.whatsNew': 'What’s new',
 

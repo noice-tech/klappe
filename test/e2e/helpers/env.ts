@@ -51,42 +51,40 @@ export function parseDotEnv(text: string): Record<string, string> {
   return out
 }
 
-let cachedPassword: string | undefined
+let devVars: Record<string, string> | undefined
 
 /**
- * The owner password the dev server was started with. The dev server reads `.dev.vars`, so that file
- * is the source of truth; `KLAPPE_OWNER_PASSWORD` only overrides it when testing against a server
- * that was started differently (e.g. a deployed instance via KLAPPE_E2E_BASE_URL).
+ * A variable the dev server was started with. The dev server reads `.dev.vars`, so that file is the
+ * source of truth.
  */
-export function ownerPassword(): string {
-  if (cachedPassword !== undefined) {
-    return cachedPassword
-  }
-
-  const fromEnv = process.env.KLAPPE_OWNER_PASSWORD
-
-  if (fromEnv) {
-    return (cachedPassword = fromEnv)
-  }
-
+function devVar(name: string): string {
   const file = path.join(REPO_ROOT, '.dev.vars')
 
-  if (!existsSync(file)) {
-    throw new Error(
-      'E2E: .dev.vars is missing. Create it with OWNER_PASSWORD=<something> before starting the dev server ' +
-        '(CI: write it before `pnpm e2e`).'
-    )
-  }
-
-  const value = parseDotEnv(readFileSync(file, 'utf8')).OWNER_PASSWORD
+  devVars ??= existsSync(file) ? parseDotEnv(readFileSync(file, 'utf8')) : {}
+  const value = devVars[name]
 
   if (!value) {
     throw new Error(
-      'E2E: OWNER_PASSWORD is empty in .dev.vars — owner login would be disabled.'
+      `E2E: ${name} is missing in .dev.vars. The tests need OWNER_PASSWORD, BETTER_AUTH_SECRET (32+ characters), ` +
+        'OWNER_EMAIL and EMAIL_FROM (any addresses: locally, emails are only recorded). Restart the dev server after adding them.'
     )
   }
 
-  return (cachedPassword = value)
+  return value
+}
+
+/**
+ * `KLAPPE_OWNER_PASSWORD` overrides the file when testing against a server that was started differently
+ * (e.g. a deployed instance via KLAPPE_E2E_BASE_URL).
+ */
+export const ownerPassword = () =>
+  process.env.KLAPPE_OWNER_PASSWORD ?? devVar('OWNER_PASSWORD')
+
+/** The owner's address, after checking that the server can "send" emails. */
+export function ownerEmail(): string {
+  devVar('EMAIL_FROM')
+
+  return devVar('OWNER_EMAIL').toLowerCase()
 }
 
 /**

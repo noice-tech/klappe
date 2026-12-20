@@ -5,6 +5,7 @@
     "types": [
       "vite/client",
       "@cloudflare/workers-types",
+      "node",
       "unplugin-icons/types/preact"
     ]
   },

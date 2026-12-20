@@ -27,14 +27,20 @@ export class ApiClientError extends Error {
 }
 
 export async function toApiClientError(res: Response): Promise<ApiClientError> {
-  const body = (await res.json().catch(() => null)) as ApiErrorBody | null
+  const answer = (await res.json().catch(() => null)) as
+    | ApiErrorBody
+    | ApiErrorBody['error']
+    | null
+
+  // EXTERNAL: Better Auth answers { code, message } without our `error` wrapper.
+  const error = answer && 'error' in answer ? answer.error : answer
   const retryAfter = Number(res.headers.get('retry-after'))
 
   return new ApiClientError(
     res.status,
-    body?.error?.code ?? (res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
-    body?.error?.message ?? res.statusText,
-    body?.error?.details,
+    error?.code ?? (res.status >= 500 ? 'INTERNAL' : 'UNKNOWN'),
+    error?.message ?? res.statusText,
+    error?.details,
     retryAfter > 0 ? retryAfter : undefined
   )
 }
@@ -43,9 +49,10 @@ const client = hc<ApiType>('/api')
 
 type AnyResponse = ClientResponse<any, any, any>
 
-async function call<R extends AnyResponse>(
+/** Rejects with an ApiClientError when there is no answer or an HTTP error. */
+export async function answered<R extends AnyResponse | Response>(
   request: Promise<R>
-): Promise<Awaited<ReturnType<R['json']>>> {
+): Promise<R> {
   let res: R
 
   try {
@@ -66,6 +73,14 @@ async function call<R extends AnyResponse>(
     throw await toApiClientError(res as unknown as Response)
   }
 
+  return res
+}
+
+async function call<R extends AnyResponse>(
+  request: Promise<R>
+): Promise<Awaited<ReturnType<R['json']>>> {
+  const res = await answered(request)
+
   return res.status === 204 ? (undefined as never) : res.json()
 }
 
@@ -76,10 +91,9 @@ export const api = {
   branding: (signal?: AbortSignal) =>
     call(client.branding.$get(undefined, { init: { signal } })),
   session: (signal?: AbortSignal) =>
-    call(client.owner.session.$get(undefined, { init: { signal } })),
-  login: (json: { password: string }) =>
-    call(client.owner.login.$post({ json })),
-  logout: () => call(client.owner.logout.$post()),
+    call(client.session.$get(undefined, { init: { signal } })),
+  signInMethods: (signal?: AbortSignal) =>
+    call(client['sign-in-methods'].$get(undefined, { init: { signal } })),
 
   settings: (signal?: AbortSignal) =>
     call(client.admin.settings.$get(undefined, { init: { signal } })),

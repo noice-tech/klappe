@@ -3,7 +3,7 @@
  * videos their real type and keeps them out of the browser cache),
  * deleting files, and ZIP routes.
  */
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { ShareViewDto } from '../../shared/api'
 import { baseName } from '../../shared/paths'
@@ -13,6 +13,7 @@ import { videoType } from '../../shared/video'
 import {
   activityBump,
   files,
+  isTeam,
   loadSettings,
   toBranding,
   toFileDto,
@@ -43,6 +44,7 @@ export const shareRoutes = new Hono<ShareEnv>()
     const f = share.folder
 
     const uploader = await ensureUploader(c)
+    const team = isTeam(share.user)
 
     const [settings, fileRows, uploadRows] = await Promise.all([
       loadSettings(db),
@@ -74,8 +76,8 @@ export const shareRoutes = new Hono<ShareEnv>()
         lastActivityAt: f.lastActivityAt
       },
       branding: toBranding(settings),
-      isOwner: share.isOwner,
-      ...(share.isOwner && { ownerFolderId: f.id }),
+      isOwner: team,
+      ...(team && { ownerFolderId: f.id }),
       files: fileRows.map((r) => toFileDto(r, share, uploader)),
       incompleteUploads: uploadRows.map((u) => ({
         id: u.id,
@@ -84,7 +86,7 @@ export const shareRoutes = new Hono<ShareEnv>()
         size: u.size,
         lastModified: u.lastModified,
         doneBytes: u.doneBytes,
-        byOwner: u.byOwner,
+        byOwner: u.uploadedByUserId !== null,
         updatedAt: u.updatedAt
       }))
     }
@@ -178,6 +180,7 @@ export const shareRoutes = new Hono<ShareEnv>()
       const { share, db } = c.var
       const ids = JSON.stringify(c.req.valid('json').ids)
       const uploader = await currentUploader(c)
+      const userId = share.user?.id ?? null
 
       // EXTERNAL: D1 allows 100 bound parameters per statement, so the ids travel as one JSON value.
       const selected = and(
@@ -185,14 +188,23 @@ export const shareRoutes = new Hono<ShareEnv>()
         sql`${files.id} IN (SELECT value FROM json_each(${ids}))`
       )
 
-      if (!share.isOwner) {
-        const [foreign] = await db
-          .select({ id: files.id })
-          .from(files)
-          .where(and(selected, sql`${files.uploader} IS NOT ${uploader}`))
-          .limit(1)
+      const own = or(
+        uploader ? eq(files.uploader, uploader) : undefined,
+        userId ? eq(files.uploadedByUserId, userId) : undefined
+      )
 
-        if (!uploader || foreign) {
+      const team = isTeam(share.user)
+
+      if (!team) {
+        const [foreign] = own
+          ? await db
+              .select({ id: files.id })
+              .from(files)
+              .where(and(selected, sql`(${own}) IS NOT TRUE`))
+              .limit(1)
+          : []
+
+        if (!own || foreign) {
           throw new ApiError(
             403,
             'FILE_NOT_YOURS',
@@ -203,12 +215,7 @@ export const shareRoutes = new Hono<ShareEnv>()
 
       const rows = await db
         .delete(files)
-        .where(
-          and(
-            selected,
-            share.isOwner ? undefined : eq(files.uploader, uploader ?? '')
-          )
-        )
+        .where(and(selected, team ? undefined : own))
         .returning({ r2Key: files.r2Key })
 
       if (rows.length > 0) {

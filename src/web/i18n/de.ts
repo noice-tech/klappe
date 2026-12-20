@@ -19,8 +19,22 @@ export const de: Record<MessageKey, string> = {
   'error.ZIP_CHANGED':
     'Der Ordner hat sich seit Beginn des Downloads geändert. Bitte starten Sie den Download neu.',
   'error.UNAUTHORIZED': 'Bitte melden Sie sich erneut an.',
+  'error.FORBIDDEN': 'Ihr Konto darf das nicht.',
+  'error.AUTH_NOT_CONFIGURED':
+    'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret BETTER_AUTH_SECRET (mindestens 32 Zeichen) im Cloudflare-Dashboard an.',
+  'error.FEATURE_DISABLED': 'Das ist auf dieser Instanz ausgeschaltet.',
+  'error.INVALID_TOKEN':
+    'Dieser Anmeldelink wurde schon benutzt oder ist abgelaufen. Bitte fordern Sie einen neuen an.',
   'error.LOGIN_DISABLED':
     'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret OWNER_PASSWORD im Cloudflare-Dashboard an.',
+  'error.INVALID_EMAIL_OR_PASSWORD':
+    'E-Mail-Adresse oder Passwort ist nicht korrekt. Bitte versuchen Sie es erneut.',
+  'error.PASSWORD_TOO_SHORT': 'Bitte verwenden Sie mindestens 8 Zeichen.',
+  'error.PASSWORD_TOO_LONG': 'Bitte verwenden Sie höchstens 128 Zeichen.',
+  'error.PASSWORD_ALREADY_SET':
+    'Sie haben schon ein Passwort. Bitte laden Sie die Seite neu, um es zu ändern.',
+  'error.OWNER_EMAIL_MISSING':
+    'Für ein Passwort brauchen Sie zuerst eine E-Mail-Adresse. Legen Sie im Cloudflare-Dashboard die Variable OWNER_EMAIL an und melden Sie sich dann neu an.',
   'error.INVALID_PASSWORD': 'Das Passwort ist nicht korrekt.',
   'error.LINK_INVALID':
     'Dieser Transfer ist abgelaufen oder der Link ist falsch. Bitte fragen Sie die Person, die Ihnen den Link geschickt hat, nach einem neuen.',
@@ -70,6 +84,7 @@ export const de: Record<MessageKey, string> = {
   'nav.label': 'Hauptnavigation',
   'nav.dashboard': 'Ordner',
   'nav.settings': 'Einstellungen',
+  'nav.account': 'Konto',
   'nav.logout': 'Abmelden',
   'nav.home': 'Startseite',
   'nav.menu': 'Menü',
@@ -94,6 +109,8 @@ export const de: Record<MessageKey, string> = {
   'toast.saved': 'Einstellungen gespeichert.',
   'toast.saveFailed':
     'Speichern fehlgeschlagen. Bitte versuchen Sie es erneut.',
+  'toast.nameSaved': 'Name gespeichert.',
+  'toast.passwordSaved': 'Passwort gespeichert.',
   'toast.newLink':
     'Neuer Link erstellt. Der alte Link funktioniert nicht mehr.',
   'toast.folderDeleted': 'Ordner gelöscht.',
@@ -131,6 +148,22 @@ export const de: Record<MessageKey, string> = {
   'login.subtitle': 'Melden Sie sich an, um Ihre Transfer-Ordner zu verwalten.',
   'login.password': 'Passwort',
   'login.passwordRequired': 'Bitte geben Sie das Passwort ein.',
+  'login.email': 'E-Mail',
+  'login.emailRequired': 'Bitte geben Sie Ihre E-Mail-Adresse ein.',
+  'login.sendLink': 'Anmeldelink per E-Mail senden',
+  'login.linkSending': 'Wird gesendet …',
+  'login.linkSent':
+    'Wenn es für {email} hier ein Konto gibt, ist ein Anmeldelink unterwegs.',
+  'login.linkSentHint':
+    'Er gilt 15 Minuten und nur einmal. Nichts angekommen? Sehen Sie im Spam-Ordner nach.',
+  'login.linkAgain': 'Neuen Link anfordern',
+  'login.linkConfirm':
+    'Klicken Sie auf „Anmelden“, um die Anmeldung abzuschließen.',
+  'login.recover': 'Mit dem Inhaber-Passwort anmelden',
+  'login.ownerPassword': 'Inhaber-Passwort',
+  'login.ownerPasswordHint':
+    'Das Secret OWNER_PASSWORD aus dem Cloudflare-Dashboard.',
+  'login.withEmail': 'Mit E-Mail anmelden',
   'login.submit': 'Anmelden',
   'login.signingIn': 'Anmeldung läuft …',
   'login.rateLimited':
@@ -139,10 +172,11 @@ export const de: Record<MessageKey, string> = {
   'login.setupStep1':
     'Öffnen Sie das Cloudflare-Dashboard und dort Workers & Pages → diesen Worker.',
   'login.setupStep2':
-    'Legen Sie unter Settings → Variables and Secrets ein Secret an mit dem Namen',
-  'login.setupStep3':
-    'Verwenden Sie eine lange Passphrase (mindestens 12 Zeichen) und deployen Sie.',
-  'login.setupStep4': 'Laden Sie diese Seite neu und melden Sie sich an.',
+    'Legen Sie unter Settings → Variables and Secrets als Secret an und deployen Sie:',
+  'login.setupOwnerPassword': 'eine lange Passphrase mit mindestens 12 Zeichen',
+  'login.setupAuthSecret':
+    'mindestens 32 zufällige Zeichen, zum Beispiel aus einem Passwort-Manager',
+  'login.setupStep3': 'Laden Sie diese Seite neu und melden Sie sich an.',
   'login.setupSecure':
     'Bis dahin kann sich niemand anmelden. Bereits verschickte Links funktionieren weiter.',
 
@@ -273,6 +307,60 @@ export const de: Record<MessageKey, string> = {
   'settings.usageLimit': 'Limit',
   'settings.usageFolders': 'Ordner',
   'settings.usageTitle': 'Aktuelle Nutzung',
+  'settings.signIn': 'Anmeldung',
+  'settings.signInDesc':
+    'Wie sich Personen anmelden. Das Inhaber-Passwort funktioniert immer zusätzlich.',
+  'settings.featureUnavailable': 'Nicht verfügbar',
+  'settings.featureWorkersPaid':
+    'Braucht den Tarif Workers Paid. Klappe kann Ihren Tarif nicht prüfen: Im kostenlosen Tarif kann die Anmeldung mit Passwort scheitern.',
+  'feature.passwordSignIn': 'Anmelden mit E-Mail und Passwort',
+  'feature.magicLink': 'Anmelden mit einem Link per E-Mail',
+  'featureHint.passwordSignIn':
+    'Alle legen ihr eigenes Passwort auf der Kontoseite fest.',
+  'featureHint.magicLink':
+    'Klappe schickt einen Link, der 15 Minuten und nur einmal gilt.',
+  'featureUnavailable.EMAIL_BINDING_MISSING':
+    'Diese Instanz hat kein E-Mail-Binding. Ergänzen Sie „send_email“ in wrangler.jsonc und deployen Sie erneut.',
+  'featureUnavailable.EMAIL_FROM_MISSING':
+    'E-Mail ist nicht eingerichtet. Legen Sie im Cloudflare-Dashboard die Variable EMAIL_FROM an; dafür brauchen Sie eine eigene Domain. Die Einrichtungsanleitung zeigt, wie es geht.',
+
+  'account.title': 'Konto',
+  'account.profile': 'Profil',
+  'account.profileDesc': 'Ihr Name und die Adresse, mit der Sie sich anmelden.',
+  'account.name': 'Name',
+  'account.nameSave': 'Name speichern',
+  'account.email': 'E-Mail',
+  'account.emailNone': 'Noch keine E-Mail-Adresse',
+  'account.emailHint':
+    'Die Adresse des Inhabers steht im Cloudflare-Dashboard in der Variable OWNER_EMAIL. Eine Änderung gilt ab der nächsten Anmeldung.',
+  'account.password': 'Passwort',
+  'account.passwordDesc':
+    'Legen Sie ein Passwort fest, um sich damit und mit Ihrer E-Mail-Adresse anzumelden.',
+  'account.passwordDescChange':
+    'Ein neues Passwort meldet Sie in allen anderen Browsern ab.',
+  'account.currentPassword': 'Aktuelles Passwort',
+  'account.currentRequired': 'Bitte geben Sie Ihr aktuelles Passwort ein.',
+  'account.currentWrong': 'Das aktuelle Passwort ist nicht korrekt.',
+  'account.forgot': 'Vergessen? Inhaber-Passwort verwenden',
+  'account.useCurrent': 'Aktuelles Passwort verwenden',
+  'account.newPassword': 'Neues Passwort',
+  'account.newPasswordHint': 'Mindestens {min} Zeichen.',
+  'account.repeatPassword': 'Neues Passwort wiederholen',
+  'account.passwordMismatch':
+    'Die beiden neuen Passwörter stimmen nicht überein.',
+  'account.passwordSet': 'Passwort festlegen',
+  'account.passwordChange': 'Passwort ändern',
+  'account.sessions': 'Aktive Sitzungen',
+  'account.sessionsDesc':
+    'Browser, in denen Sie angemeldet sind. Eine Sitzung endet nach einem Jahr ohne Besuch.',
+  'account.unknownDevice': 'Unbekannter Browser',
+  'account.thisDevice': 'Dieser Browser',
+  'account.sessionDates': 'Angemeldet am {since} · zuletzt benutzt am {used}',
+  'account.signOutEverywhere': 'Überall abmelden',
+  'account.signOutEverywhereTitle': 'Überall abmelden?',
+  'account.signOutEverywhereBody':
+    'Das beendet sofort alle Sitzungen, auch in diesem Browser.',
+
   'settings.version': 'Klappe {version}',
   'settings.whatsNew': 'Was ist neu?',
 

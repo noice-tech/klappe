@@ -3,6 +3,10 @@
   "name": "klappe",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // Native scrypt (node:crypto) and AsyncLocalStorage for Better Auth.
+  "compatibility_flags": ["nodejs_compat"],
+  // Keep OWNER_EMAIL and EMAIL_FROM when they were added as plain text in the dashboard.
+  "keep_vars": true,
   // workers.dev stays on even after a custom domain is added in the dashboard.
   // Do NOT add a "routes" key: custom domains are managed in the dashboard (see docs/SETUP.md).
   "workers_dev": true,
@@ -35,7 +39,7 @@
   // Workers rate limiting (periods are 10 or 60 s; counted per Cloudflare location).
   "ratelimits": [
     {
-      "name": "LOGIN_LIMITER",
+      "name": "AUTH_LIMITER",
       "namespace_id": "4201",
       "simple": { "limit": 10, "period": 60 }
     },
@@ -45,6 +49,9 @@
       "simple": { "limit": 30, "period": 60 }
     }
   ],
+  // Cloudflare Email Service. Deploys without any email setup; sending also needs EMAIL_FROM on a domain
+  // that is set up for it (see docs/SETUP.md).
+  "send_email": [{ "name": "EMAIL" }],
   "triggers": {
     // Hourly cleanup (UTC). Each run does a bounded slice of work (Free plan: 10 ms CPU, small subrequest budget).
     "crons": ["17 * * * *"]

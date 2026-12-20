@@ -114,7 +114,8 @@ export const folderRoutes = new Hono<OwnerEnv>()
               : now + settings.defaultExpiryDays * DAY_MS,
           quotaBytes: body.quotaBytes ?? settings.defaultQuotaBytes,
           createdAt: now,
-          lastActivityAt: now
+          lastActivityAt: now,
+          createdByUserId: c.var.user.id
         })
         .returning()
 

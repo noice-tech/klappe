@@ -7,6 +7,7 @@
  */
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { ACCOUNT_PATH } from '../../shared/constants'
 import { lang, setLang, t, type Lang } from '../i18n'
 import { branding } from '../state/branding'
 import { navigate, pathname } from '../state/router'
@@ -69,7 +70,10 @@ export function Header(): JSX.Element {
       setOpen(false)
     }
 
-    if (pathname.value.startsWith('/admin')) {
+    if (
+      pathname.value.startsWith('/admin') ||
+      pathname.value === ACCOUNT_PATH
+    ) {
       navigate('/admin/login', { replace: true, force: true })
     }
   }
@@ -131,6 +135,13 @@ export function Header(): JSX.Element {
               aria-current={current('/admin/settings')}
             >
               {t('nav.settings')}
+            </Link>
+            <Link
+              href={ACCOUNT_PATH}
+              class={navItem}
+              aria-current={current(ACCOUNT_PATH)}
+            >
+              {t('nav.account')}
             </Link>
             <button
               type="button"

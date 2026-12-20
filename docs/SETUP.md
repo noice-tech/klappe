@@ -25,21 +25,28 @@ Do this **before** step 2: on a new account the deploy cannot create the storage
 2. **Connect GitHub** when asked and pick your account. Cloudflare creates a private copy of Klappe
    there.
 3. On the setup page, keep the suggested names (`klappe`, `klappe-db`, `klappe-files`). The project
-   name becomes part of your web address. For **OWNER_PASSWORD** choose your password: a
-   long passphrase of at least 12 characters, for example four random words. Save it in your
-   password manager. It is the only password in Klappe, and anyone who knows it can see and delete
-   every folder.
+   name becomes part of your web address. Then fill in:
+   - **OWNER_PASSWORD**: your password, a long passphrase of at least 12 characters, for example four
+     random words. Save it in your password manager. Anyone who knows it can see and delete every
+     folder.
+   - **BETTER_AUTH_SECRET**: at least 32 random characters that protect sign-ins. Let your password
+     manager generate them, or run `openssl rand -base64 32`. You never type this in again. Without it
+     nobody can sign in.
+   - **OWNER_EMAIL**: your email address. Optional; you need it to sign in with your email address
+     ([section 5](#5-signing-in)).
+   - **EMAIL_FROM**: leave this empty for now.
 4. Click **Create and deploy** and wait 2 to 5 minutes until the build log says it finished.
 5. Near the end of the build log, look for **`[r2-lifecycle] done.`** If it is missing, set the
    rule by hand once: **R2 → klappe-files → Settings → Object lifecycle rules**, edit
    **"Abort incomplete multipart uploads"** and set it to **30 days**. Otherwise Cloudflare drops
    an unfinished large upload 7 days after it _started_, even while someone is still uploading.
 
-## 3. Log in and send your first link
+## 3. Sign in and send your first link
 
 1. **Workers & Pages → klappe** shows your address, for example
    `https://klappe.your-name.workers.dev`. Open it with **/admin** at the end, enter your password
-   and bookmark the page. You stay logged in on that browser for 30 days. People with the link never need a password.
+   and bookmark the page. You stay signed in on that browser as long as you come back at least once a year. People
+   with the link never need a password.
 2. Optional: under **Settings**, set your display name, logo and accent color (everyone with a link sees them on
    every shared page), the default expiry and the storage limits.
 3. Click **New folder**, type a name the recipient recognises (for example
@@ -62,7 +69,7 @@ browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
 finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts.
 
-**Opening a folder link while logged in** adds a bar at the top: change the expiry, see how much
+**Opening a folder link while signed in** adds a bar at the top: change the expiry, see how much
 space the folder uses, copy the link, make a **new link** (the old one stops working at once), and
 delete files or the whole folder.
 
@@ -76,13 +83,56 @@ For an address like `transfer.your-name.de`, the domain must be managed by Cloud
 account. Then: **Workers & Pages → klappe → Settings → Domains & Routes → Add → Custom Domain**,
 type the address and click **Add Custom Domain**. It usually works within minutes, sometimes an
 hour. Klappe copies links with the address you are using, so open the dashboard on the new address
-(and log in there once) before copying links. Old links keep working.
+(and sign in there once) before copying links. Old links keep working.
 
-## 5. Change your password
+## 5. Signing in
 
-**Workers & Pages → klappe → Settings → Variables and Secrets**, edit **OWNER_PASSWORD**, save and
-deploy. This logs out every browser, which is also what to do if someone else may know it. Folder
-links do not change.
+The **owner password** (`OWNER_PASSWORD`) always works and needs nothing else. With an email address you can
+also sign in with an emailed link or with your own password. Klappe shows what is possible on your instance
+under **Settings → Sign-in**, where you can switch it on or off:
+
+<!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
+
+| Feature                         | Needs                                   | At first |
+| ------------------------------- | --------------------------------------- | -------- |
+| Sign in with email and password | Workers Paid plan                       | Off      |
+| Sign in with an emailed link    | Email sending set up on your own domain | On       |
+
+All secrets and variables below are under **Workers & Pages → klappe → Settings → Variables and Secrets**. Save
+and deploy after a change.
+
+**Your email address:** add **OWNER_EMAIL** if you left it empty. It applies the next time you sign in. Your
+name, your password and the browsers where you are signed in are on the **Account** page in Klappe.
+
+### Sign-in links by email
+
+You need a domain that Cloudflare manages in the same account; an address ending in `workers.dev` is not enough.
+Without email, everything else keeps working.
+
+1. In the Cloudflare dashboard, open **Compute → Email Service → Email Sending**, click **Onboard Domain** and
+   choose your domain. With Wrangler: `npx wrangler email sending enable your-domain.com`.
+2. Add the variable **EMAIL_FROM** with a sender address on that domain, for example `klappe@your-domain.com`.
+   **OWNER_EMAIL** must be set too.
+3. **On the free plan**, Cloudflare delivers only to addresses you have verified: add yours under **Compute →
+   Email Service → Email Routing → Destination Addresses** and confirm the email you get. Workers Paid sends to
+   everyone; 3,000 emails a month are included.
+4. On the sign-in page, enter your address and click **Email me a sign-in link**. The link works once, for
+   15 minutes. Klappe doesn't say whether an address has an account, so check it if nothing arrives.
+
+### Your own password
+
+Checking a password safely takes more computing time than the free plan allows, so this needs **Workers Paid**.
+Klappe cannot detect your plan. Switch on **Sign in with email and password** under **Settings**, then set your
+password on the **Account** page.
+
+If you forgot it, or someone else set it, sign in another way, open **Account** and click **Forgot it? Use the owner
+password**. With the owner password you can set a new one; that also signs out every other browser.
+
+### Change the owner password
+
+Edit **OWNER_PASSWORD**. Browsers that are signed in stay signed in. If someone else may know the password, also
+open **Account** and click **Sign out everywhere**; that ends every session of yours at once. Folder links do not
+change. A new **BETTER_AUTH_SECRET** signs out everyone.
 
 ## 6. Costs and limits
 
@@ -106,7 +156,7 @@ cost money; downloads are always free.
   day's allowance; letting it expire spreads the work. If you regularly need more, switch to
   **Workers Paid** ($5 per month, Workers & Pages → Plans).
 - Single files can be up to about **879 GB**, as far as the folder and total limits allow.
-- **Login attempts** are limited to about 10 wrong passwords a minute per network. Cloudflare counts
+- **Sign-in attempts** are limited to about 10 a minute per network for each way to sign in. Cloudflare counts
   this per location, so in practice it can take a few more tries before it blocks.
 
 ## 7. Big downloads
@@ -129,18 +179,20 @@ or macOS Archive Utility.
 
 ## 8. If something goes wrong
 
-| What you see                                               | What to do                                                                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| The deploy fails with an error about **R2** or the bucket  | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created). |
-| The deploy fails at **migrations** or the database         | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub.     |
-| **"Sign-in is not set up yet"**                            | The password is missing: add **OWNER_PASSWORD** as a **Secret** as in step 5 (click **Add** instead of edit).                          |
-| **"Too many attempts"**                                    | Wrong passwords or links were tried too often. Wait 15 minutes.                                                                        |
-| Someone sees **"expired or the link is wrong"**            | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                 |
-| **Daily allowance is used up** / Cloudflare error **1027** | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                           |
-| **"This transfer folder is full"** / **"Storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                      |
-| A file shows **"saved as name (2).ext"**                   | A different file with the same name existed, so the new one got a number. Nothing was overwritten.                                     |
-| A ZIP download stops                                       | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder).                               |
-| Cloudflare error **1102** or another error page            | Reload once. If it keeps happening, note the error number and the time and report it.                                                  |
+| What you see                                               | What to do                                                                                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The deploy fails with an error about **R2** or the bucket  | Do step 1, then **Workers & Pages → klappe → Deployments → Retry build** (or click the Deploy button again if no project was created).                                        |
+| The deploy fails at **migrations** or the database         | Retry the build once. If it fails again, send the last 20 lines of the build log to whoever helps you, or open an issue on GitHub.                                            |
+| **"Sign-in is not set up"**                                | The page names what is missing: add **OWNER_PASSWORD** or **BETTER_AUTH_SECRET** as a **Secret** under **Variables and Secrets** (section 5) and deploy.                      |
+| **No sign-in link arrives**                                | Look in the spam folder and check the address. On the free plan, the address must be verified at Cloudflare (section 5). Until then, use **Recover with the owner password**. |
+| **You forgot your own password**                           | Sign in with an emailed link or the owner password, then set a new one on the **Account** page (section 5). Your folders are not affected.                                    |
+| **"Too many attempts"**                                    | Wrong passwords or links were tried too often. Wait a minute.                                                                                                                 |
+| Someone sees **"expired or the link is wrong"**            | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                                                        |
+| **Daily allowance is used up** / Cloudflare error **1027** | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                                                                  |
+| **"This transfer folder is full"** / **"Storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                                                             |
+| A file shows **"saved as name (2).ext"**                   | A different file with the same name existed, so the new one got a number. Nothing was overwritten.                                                                            |
+| A ZIP download stops                                       | Resume it in the browser's download list, or download the subfolders one by one (↓ next to each folder).                                                                      |
+| Cloudflare error **1102** or another error page            | Reload once. If it keeps happening, note the error number and the time and report it.                                                                                         |
 
 **Updates:** your copy lives in your GitHub account and every change pushed there is deployed
 automatically. Updates from the Klappe project are not pulled in by themselves:

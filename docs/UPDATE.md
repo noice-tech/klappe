@@ -213,6 +213,32 @@ Open an [issue](https://github.com/noice-tech/klappe/issues) with your old versi
 Only releases that need something from you, or that behave differently while updating, are listed here.
 Newest first. If you skip several versions, do all of them, oldest first.
 
+### After 0.1.0: accounts
+
+Klappe now has an account for the owner instead of only a password. **Before** you update, add a new secret, or
+**nobody can sign in afterwards** (folder links, uploads and downloads would keep working):
+
+1. Open **Workers & Pages → klappe → Settings → Variables and Secrets** and add **BETTER_AUTH_SECRET** with the type
+   **Secret**. The value is at least 32 random characters: let your password manager generate them, or run
+   `openssl rand -base64 32`. Save and deploy; the version you run now ignores it.
+2. Optional: add **OWNER_EMAIL** with your email address. You can also do this later.
+3. Leave **OWNER_PASSWORD** as it is. It stays your way to sign in.
+4. Make sure that nobody is uploading (section 2). For a moment during the update the database is already new and
+   the app is not, and Klappe shows errors. Unfinished uploads are kept and continue when the same files are selected
+   again.
+
+After the update, every browser is signed out once. Sign in with your owner password; if an email form comes first,
+click **Recover with the owner password**. Your folders, files and links are unchanged, and the files you uploaded
+while signed in belong to your account. If the page says "Sign-in is not set up", **BETTER_AUTH_SECRET** is missing or
+too short: add it and deploy.
+
+Two things work differently now: you stay signed in as long as you come back once a year, and changing
+**OWNER_PASSWORD** no longer signs out other browsers. For that, use **Sign out everywhere** on the **Account** page.
+To sign in with an emailed link or your own password, see
+[Signing in](SETUP.md#5-signing-in) in the setup guide.
+
+This update contains the migration `0005`, which removes columns, so going back needs the database restore too.
+
 ### 0.1.0
 
 Nothing to set up. If your copy is from before **16 December 2026**, the update cancels all unfinished

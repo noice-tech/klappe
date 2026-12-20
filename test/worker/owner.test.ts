@@ -13,9 +13,10 @@ const PNG = Uint8Array.from([
 
 it('owner: sign in, configure branding, manage folders, sign out', async () => {
   expect((await call('/api/health')).body).toEqual({ ok: true })
-  expect((await call('/api/owner/session')).body).toEqual({
-    authenticated: false,
-    loginAvailable: true
+  expect((await call('/api/session')).body).toEqual({
+    user: null,
+    authConfigured: true,
+    ownerPasswordSet: true
   })
   expectError(await call('/api/admin/folders'), 401, 'UNAUTHORIZED')
   expectError(await call('/api/admin/settings'), 401, 'UNAUTHORIZED')
@@ -28,21 +29,22 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   )
   expect(health.headers.get('x-frame-options')).toBe('DENY')
 
-  expectError(
-    await call('/api/owner/login', { method: 'POST', json: {} }),
-    400,
-    'BAD_REQUEST'
-  )
-  expectError(
-    await call('/api/owner/login', {
+  expect(
+    (
+      await call('/api/auth/sign-in/owner-password', {
+        method: 'POST',
+        json: {}
+      })
+    ).status
+  ).toBe(400)
+  expect(
+    await call('/api/auth/sign-in/owner-password', {
       method: 'POST',
       json: { password: 'nope' }
-    }),
-    401,
-    'INVALID_PASSWORD'
-  )
+    })
+  ).toMatchObject({ status: 401, body: { code: 'INVALID_PASSWORD' } })
 
-  const forged = await call('/api/owner/login', {
+  const forged = await call('/api/auth/sign-in/owner-password', {
     method: 'POST',
     headers: {
       origin: 'https://evil.example',
@@ -53,7 +55,7 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
 
   expect(forged.status).toBe(403)
 
-  const foreignJson = await call('/api/owner/login', {
+  const foreignJson = await call('/api/auth/sign-in/owner-password', {
     method: 'POST',
     headers: { origin: 'https://evil.example' },
     json: { password: PASSWORD }
@@ -62,9 +64,11 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   expectError(foreignJson, 403, 'FORBIDDEN_ORIGIN')
 
   const cookie = await login()
-  expect((await call('/api/owner/session', { cookie })).body).toEqual({
-    authenticated: true,
-    loginAvailable: true
+  expect((await call('/api/session', { cookie })).body.user).toEqual({
+    id: 'owner',
+    name: 'Owner',
+    email: null,
+    role: 'owner'
   })
 
   const settings = await call('/api/admin/settings', { cookie })
@@ -292,12 +296,14 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   )
   expectError(await call(`/api/s/${b.code}`), 404, 'LINK_INVALID')
 
-  const out = await call('/api/owner/logout', { method: 'POST', cookie })
-  expect(out.status).toBe(204)
+  const out = await call('/api/auth/sign-out', {
+    method: 'POST',
+    cookie,
+    json: {}
+  })
+
+  expect(out.status).toBe(200)
   expect(out.headers.get('set-cookie')).toMatch(/Max-Age=0/)
-  await env.DB.prepare(
-    'UPDATE settings SET session_epoch = session_epoch + 1'
-  ).run()
   expectError(await call('/api/admin/folders', { cookie }), 401, 'UNAUTHORIZED')
 })
 
@@ -305,13 +311,13 @@ it('owner: password guessing is rate limited per IP', async () => {
   const codes: string[] = []
 
   for (let i = 0; i < 12; i++) {
-    const r = await call('/api/owner/login', {
+    const r = await call('/api/auth/sign-in/owner-password', {
       method: 'POST',
       ip: '203.0.113.9',
       json: { password: `guess-${i}` }
     })
 
-    codes.push(r.body.error.code)
+    codes.push(r.body.code ?? r.body.error.code)
   }
 
   expect(codes.slice(0, 10).every((c) => c === 'INVALID_PASSWORD')).toBe(true)
@@ -319,11 +325,11 @@ it('owner: password guessing is rate limited per IP', async () => {
 
   expect(
     (
-      await call('/api/owner/login', {
+      await call('/api/auth/sign-in/owner-password', {
         method: 'POST',
         ip: '203.0.113.10',
         json: { password: PASSWORD }
       })
     ).status
-  ).toBe(204)
+  ).toBe(200)
 })

@@ -3,6 +3,7 @@
  * answers 400 BAD_REQUEST with details.field, or the code an issue names in `params.code`.
  */
 import { z } from 'zod'
+import { FEATURE_IDS } from './features'
 import { MAX_FILE_BYTES, MAX_FILES_PER_DELETE } from './constants'
 import { isValidId } from './ids'
 import { validatePath } from './paths'
@@ -21,6 +22,11 @@ export const expirySchema = z.discriminatedUnion('kind', [
 ])
 
 export const loginSchema = z.object({ password: z.string().min(1).max(1024) })
+
+/** A person's name (user.name). */
+export const displayNameSchema = z.string().trim().min(1).max(100)
+
+export const signInLinkSchema = z.object({ token: z.string().min(1).max(200) })
 
 export const createFolderSchema = z.object({
   name: folderName,
@@ -60,7 +66,9 @@ export const settingsUpdateSchema = z.object({
   defaultQuotaBytes: bytes.optional(),
   instanceCapBytes: bytes.optional(),
   /** IANA zone for DOS timestamps inside ZIP downloads. */
-  zipTimezone: z.string().min(1).max(64).refine(isTimeZone).optional()
+  zipTimezone: z.string().min(1).max(64).refine(isTimeZone).optional(),
+  /** Only the switches to change. */
+  features: z.partialRecord(z.enum(FEATURE_IDS), z.boolean()).optional()
 })
 
 export const initUploadSchema = z.object({

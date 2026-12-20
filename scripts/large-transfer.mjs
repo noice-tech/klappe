@@ -265,22 +265,22 @@ class Api {
 async function login(baseURL, clientIp) {
   const api = new Api(baseURL, clientIp)
 
-  const res = await api.fetch('/api/owner/login', {
+  const res = await api.fetch('/api/auth/sign-in/owner-password', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ password: ownerPassword() })
   })
 
-  if (res.status !== 204) {
+  if (res.status !== 200) {
     throw new Error(`owner login → ${res.status} ${await res.text()}`)
   }
 
   const sc = res.headers
     .getSetCookie()
-    .find((c) => c.startsWith('klappe_owner='))
+    .find((c) => c.includes('klappe.session_token='))
 
   if (!sc) {
-    throw new Error('owner login: no klappe_owner cookie')
+    throw new Error('owner login: no session cookie')
   }
 
   return new Api(baseURL, clientIp, sc.split(';')[0])

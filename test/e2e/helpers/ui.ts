@@ -22,11 +22,28 @@ type FileUploadStatus =
   | 'skipped'
   | 'error'
 
-/** Logs in through /admin/login and waits for the dashboard. */
+/** On the sign-in page: submits the owner password, which is one click away when email is set up. */
+export async function submitOwnerPassword(
+  page: Page,
+  password: string
+): Promise<void> {
+  const recover = page.getByTestId('login-recover')
+  const input = page.getByTestId('login-password')
+  await expect(recover.or(input)).toBeVisible()
+
+  if (await recover.isVisible()) {
+    await recover.click()
+  }
+
+  await expect(input).toBeFocused()
+  await input.fill(password)
+  await page.getByTestId('login-submit').click()
+}
+
+/** Logs in through /admin/login with the owner password and waits for the dashboard. */
 export async function loginViaUi(page: Page, password: string): Promise<void> {
   await page.goto('/admin/login')
-  await page.getByTestId('login-password').fill(password)
-  await page.getByTestId('login-submit').click()
+  await submitOwnerPassword(page, password)
   await page.waitForURL((url) => url.pathname === '/admin')
   await expect(page.getByTestId('new-folder-button')).toBeVisible()
 }

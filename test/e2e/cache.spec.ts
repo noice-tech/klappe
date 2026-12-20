@@ -8,7 +8,13 @@ import type { KlappeApi } from './helpers/api'
 import { ownerPassword, uniqueName } from './helpers/env'
 import { seedFile } from './helpers/seed'
 import { expect, test } from './helpers/test'
-import { chooseFiles, fileRow, loginViaUi, openShare } from './helpers/ui'
+import {
+  chooseFiles,
+  fileRow,
+  loginViaUi,
+  openShare,
+  submitOwnerPassword
+} from './helpers/ui'
 import { sleep } from './helpers/util'
 
 const STALE_MS = 16_000
@@ -247,8 +253,7 @@ test('cached pages: no loading flash, safe refreshes, nothing left after signing
     await expect(row).toHaveCount(0)
 
     const afterLogin = await hold(page, '**/api/admin/**')
-    await page.getByTestId('login-password').fill(ownerPassword())
-    await page.getByTestId('login-submit').click()
+    await submitOwnerPassword(page, ownerPassword())
     await page.waitForURL((u) => u.pathname === '/admin')
     await expect(loading).toBeVisible()
     await expect(row).toHaveCount(0)
@@ -258,7 +263,7 @@ test('cached pages: no loading flash, safe refreshes, nothing left after signing
     await page.context().clearCookies()
     await returnToTab(page)
     await page.waitForURL((u) => u.pathname === '/admin/login')
-    await expect(page.getByTestId('login-password')).toBeVisible()
+    await expect(page.getByTestId('login-email')).toBeVisible()
     await expect(nav).toHaveCount(0)
 
     await openShare(page, folder.sharePath)

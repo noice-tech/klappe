@@ -4,16 +4,19 @@
  */
 import { QueryClientProvider } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
+import { ACCOUNT_PATH, SIGN_IN_LINK_PATH } from '../shared/constants'
 import { parseSharePath } from '../shared/slug'
 import { t } from './i18n'
 import { Header, LangSwitch } from './components/header'
 import { ToastHost } from './components/toast'
 import { container, credit, focusRing } from './components/ui'
+import { AccountPage } from './pages/account-page'
 import { DashboardPage } from './pages/dashboard-page'
 import { LandingPage } from './pages/landing-page'
 import { LoginPage } from './pages/login-page'
 import { SettingsPage } from './pages/settings-page'
 import { SharePage } from './pages/share-page'
+import { SignInLinkPage } from './pages/sign-in-link-page'
 import { NotFoundPage } from './pages/status-pages'
 import { queryClient } from './queries/client'
 import { pathname } from './state/router'
@@ -39,6 +42,14 @@ function Route(): JSX.Element {
 
   if (path === '/admin/settings') {
     return <SettingsPage />
+  }
+
+  if (path === ACCOUNT_PATH) {
+    return <AccountPage />
+  }
+
+  if (path === SIGN_IN_LINK_PATH) {
+    return <SignInLinkPage />
   }
 
   if (!path.startsWith('/admin/')) {

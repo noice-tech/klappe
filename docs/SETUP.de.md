@@ -28,10 +28,16 @@ wenn R2 eingeschaltet ist.
 2. Klicke auf **Connect GitHub**, wenn gefragt, und wähle dein Konto. Cloudflare legt dort eine
    private Kopie von Klappe an.
 3. Auf der Einrichtungsseite lässt du die vorgeschlagenen Namen (`klappe`, `klappe-db`,
-   `klappe-files`). Der Projektname wird Teil deiner Web-Adresse. Bei **OWNER_PASSWORD** wählst du
-   dein Passwort: eine lange Passphrase mit mindestens 12 Zeichen, zum Beispiel vier
-   zufällige Wörter. Speichere es in deinem Passwort-Manager. Es ist das einzige Passwort in Klappe,
-   und wer es kennt, kann alle Ordner sehen und löschen.
+   `klappe-files`). Der Projektname wird Teil deiner Web-Adresse. Dann füllst du aus:
+   - **OWNER_PASSWORD**: dein Passwort, eine lange Passphrase mit mindestens 12 Zeichen, zum Beispiel
+     vier zufällige Wörter. Speichere es in deinem Passwort-Manager. Wer es kennt, kann alle Ordner
+     sehen und löschen.
+   - **BETTER_AUTH_SECRET**: mindestens 32 zufällige Zeichen, die die Anmeldung schützen. Lass sie
+     deinen Passwort-Manager erzeugen oder führe `openssl rand -base64 32` aus. Du musst sie nie
+     wieder eingeben. Ohne sie kann sich niemand anmelden.
+   - **OWNER_EMAIL**: deine E-Mail-Adresse. Optional; du brauchst sie, um dich mit deiner
+     E-Mail-Adresse anzumelden ([Abschnitt 5](#5-anmelden)).
+   - **EMAIL_FROM**: lass das erst einmal leer.
 4. Klicke auf **Create and deploy** und warte 2 bis 5 Minuten, bis das Build-Log meldet, dass es
    fertig ist.
 5. Suche gegen Ende des Build-Logs die Zeile **`[r2-lifecycle] done.`** Fehlt sie, stelle die Regel
@@ -43,7 +49,8 @@ wenn R2 eingeschaltet ist.
 
 1. Unter **Workers & Pages → klappe** steht deine Adresse, zum Beispiel
    `https://klappe.dein-name.workers.dev`. Öffne sie mit **/admin** am Ende, gib dein Passwort ein
-   und setze ein Lesezeichen. Du bleibst in diesem Browser 30 Tage angemeldet. Wer den Link hat, braucht nie ein Passwort.
+   und setze ein Lesezeichen. Du bleibst in diesem Browser angemeldet, solange du mindestens
+   einmal im Jahr vorbeikommst. Wer den Link hat, braucht nie ein Passwort.
 2. Optional: Unter **Einstellungen** legst du deinen Namen, Logo und Akzentfarbe fest (alle mit dem Link sehen sie auf jeder geteilten Seite), dazu die Standard-Laufzeit und die Speicherlimits.
 3. Klicke auf **Neuer Ordner**, gib einen Namen ein, den alle mit dem Link wiedererkennen (zum Beispiel
    „Müller Imagefilm – Rohmaterial“), wähle, wie lange der Link gilt (7, 30 oder 90 Tage, ein Datum
@@ -85,11 +92,57 @@ manchmal nach einer Stunde. Klappe kopiert Links mit der Adresse, die du gerade 
 Dashboard also über die neue Adresse (und melde dich dort einmal an), bevor du Links kopierst. Alte
 Links funktionieren weiter.
 
-## 5. Passwort ändern
+## 5. Anmelden
 
-**Workers & Pages → klappe → Settings → Variables and Secrets**, **OWNER_PASSWORD** bearbeiten,
-speichern und deployen. Damit werden alle Browser abgemeldet; das ist auch der richtige Schritt,
-wenn jemand anderes das Passwort kennen könnte. Ordner-Links bleiben gleich.
+Das **Inhaber-Passwort** (`OWNER_PASSWORD`) funktioniert immer und braucht sonst nichts. Mit einer E-Mail-Adresse
+kannst du dich auch über einen Link per E-Mail oder mit einem eigenen Passwort anmelden. Was bei dir möglich ist,
+zeigt Klappe unter **Einstellungen → Anmeldung**; dort schaltest du es ein oder aus:
+
+<!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
+
+| Funktion                           | Braucht                                | Anfangs |
+| ---------------------------------- | -------------------------------------- | ------- |
+| Anmelden mit E-Mail und Passwort   | Tarif Workers Paid                     | Aus     |
+| Anmelden mit einem Link per E-Mail | E-Mail-Versand über eine eigene Domain | An      |
+
+Alle Secrets und Variablen unten findest du unter **Workers & Pages → klappe → Settings → Variables and Secrets**.
+Nach einer Änderung speichern und deployen.
+
+**Deine E-Mail-Adresse:** Lege **OWNER_EMAIL** an, falls du es leer gelassen hast. Es gilt ab deiner nächsten
+Anmeldung. Deinen Namen, dein Passwort und die Browser, in denen du angemeldet bist, findest du in Klappe auf der
+Seite **Konto**.
+
+### Anmeldelinks per E-Mail
+
+Du brauchst eine Domain, die Cloudflare im selben Konto verwaltet; eine Adresse mit `workers.dev` reicht nicht. Ohne
+E-Mail funktioniert alles andere weiter.
+
+1. Öffne im Cloudflare-Dashboard **Compute → Email Service → Email Sending**, klicke auf **Onboard Domain** und
+   wähle deine Domain. Mit Wrangler: `npx wrangler email sending enable deine-domain.de`.
+2. Lege die Variable **EMAIL_FROM** mit einer Absenderadresse dieser Domain an, zum Beispiel
+   `klappe@deine-domain.de`. Auch **OWNER_EMAIL** muss gesetzt sein.
+3. **Im kostenlosen Tarif** stellt Cloudflare nur an Adressen zu, die du bestätigt hast: Trage deine unter **Compute →
+   Email Service → Email Routing → Destination Addresses** ein und bestätige die E-Mail, die du bekommst. Workers
+   Paid sendet an alle; 3.000 E-Mails im Monat sind enthalten.
+4. Gib auf der Anmeldeseite deine Adresse ein und klicke auf **Anmeldelink per E-Mail senden**. Der Link gilt
+   15 Minuten und nur einmal. Klappe verrät nicht, ob es zu einer Adresse ein Konto gibt. Prüfe sie also, wenn nichts
+   ankommt.
+
+### Dein eigenes Passwort
+
+Ein Passwort sicher zu prüfen braucht mehr Rechenzeit, als der kostenlose Tarif erlaubt. Dafür brauchst du also
+**Workers Paid**. Klappe kann deinen Tarif nicht erkennen. Schalte unter **Einstellungen** die Option **Anmelden mit
+E-Mail und Passwort** ein und lege dein Passwort dann auf der Seite **Konto** fest.
+
+Hast du es vergessen oder hat es jemand anderes festgelegt, melde dich auf anderem Weg an, öffne **Konto** und klicke
+auf **Vergessen? Inhaber-Passwort verwenden**. Mit dem Inhaber-Passwort legst du ein neues fest; alle anderen Browser
+werden dabei abgemeldet.
+
+### Das Inhaber-Passwort ändern
+
+Bearbeite **OWNER_PASSWORD**. Angemeldete Browser bleiben angemeldet. Könnte jemand anderes das Passwort kennen,
+öffne zusätzlich **Konto** und klicke auf **Überall abmelden**; das beendet sofort alle deine Sitzungen. Ordner-Links
+bleiben gleich. Ein neues **BETTER_AUTH_SECRET** meldet alle ab.
 
 ## 6. Kosten und Limits
 
@@ -116,7 +169,7 @@ Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
   Workers & Pages → Plans).
 - Einzelne Dateien dürfen bis etwa **879 GB** groß sein, soweit Ordner- und Gesamtlimit es
   erlauben.
-- **Anmeldeversuche** sind auf etwa 10 falsche Passwörter pro Minute und Netzwerk begrenzt.
+- **Anmeldeversuche** sind für jeden Anmeldeweg auf etwa 10 pro Minute und Netzwerk begrenzt.
   Cloudflare zählt das pro Standort, daher kann es in der Praxis ein paar Versuche mehr dauern, bis
   gesperrt wird.
 
@@ -143,18 +196,20 @@ Browsers und ZIPs über 4 GiB in Windows Explorer, 7-Zip oder dem macOS-Archivie
 
 ## 8. Wenn etwas schiefgeht
 
-| Was du siehst                                                       | Was du tust                                                                                                                                                   |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde). |
-| Das Deployment scheitert bei **migrations** oder der Datenbank      | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen.             |
-| **„Die Anmeldung ist noch nicht eingerichtet“**                     | Das Passwort fehlt: **OWNER_PASSWORD** wie in Schritt 5 als **Secret** anlegen (**Add** statt bearbeiten).                                                    |
-| **„Zu viele Versuche“**                                             | Falsche Passwörter oder Links wurden zu oft probiert. 15 Minuten warten.                                                                                      |
-| Jemand sieht **„abgelaufen oder der Link ist falsch“**              | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                   |
-| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**       | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                             |
-| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                 |
-| Eine Datei zeigt **„gespeichert als Name (2).ext“**                 | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben.                                              |
-| Ein ZIP-Download bricht ab                                          | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner).                                                      |
-| Cloudflare-Fehler **1102** oder eine andere Fehlerseite             | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                     |
+| Was du siehst                                                       | Was du tust                                                                                                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Das Deployment scheitert mit einem Fehler zu **R2** oder dem Bucket | Schritt 1 erledigen, dann **Workers & Pages → klappe → Deployments → Retry build** (oder den Deploy-Knopf erneut klicken, falls kein Projekt angelegt wurde).                              |
+| Das Deployment scheitert bei **migrations** oder der Datenbank      | Den Build einmal wiederholen. Scheitert er erneut, die letzten 20 Zeilen des Build-Logs an deine Hilfe schicken oder ein Issue auf GitHub öffnen.                                          |
+| **„Die Anmeldung ist nicht eingerichtet“**                          | Die Seite nennt, was fehlt: **OWNER_PASSWORD** oder **BETTER_AUTH_SECRET** unter **Variables and Secrets** (Abschnitt 5) als **Secret** anlegen und deployen.                              |
+| **Es kommt kein Anmeldelink an**                                    | Im Spam-Ordner nachsehen und die Adresse prüfen. Im kostenlosen Tarif muss die Adresse bei Cloudflare bestätigt sein (Abschnitt 5). Bis dahin hilft **Mit dem Inhaber-Passwort anmelden**. |
+| **Du hast dein eigenes Passwort vergessen**                         | Mit einem Anmeldelink oder dem Inhaber-Passwort anmelden und auf der Seite **Konto** ein neues festlegen (Abschnitt 5). Deine Ordner sind davon nicht betroffen.                           |
+| **„Zu viele Versuche“**                                             | Falsche Passwörter oder Links wurden zu oft probiert. Eine Minute warten.                                                                                                                  |
+| Jemand sieht **„abgelaufen oder der Link ist falsch“**              | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                                                |
+| **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**       | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                                                          |
+| **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                                              |
+| Eine Datei zeigt **„gespeichert als Name (2).ext“**                 | Es gab schon eine andere Datei mit diesem Namen, deshalb bekam die neue eine Nummer. Nichts wurde überschrieben.                                                                           |
+| Ein ZIP-Download bricht ab                                          | In der Download-Liste des Browsers fortsetzen oder die Unterordner einzeln laden (↓ neben jedem Ordner).                                                                                   |
+| Cloudflare-Fehler **1102** oder eine andere Fehlerseite             | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                                                  |
 
 **Updates:** Deine Kopie liegt in deinem GitHub-Konto, und jede Änderung dort wird automatisch
 deployt. Updates des Klappe-Projekts kommen nicht von selbst dazu:

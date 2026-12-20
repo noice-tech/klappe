@@ -24,13 +24,26 @@ camera cards, proxies, exports, whole project folders.
 ## Get started
 
 1. Create a Cloudflare account and turn on R2 (Storage & databases → R2).
-2. Click **Deploy to Cloudflare** above and choose an owner password.
-3. Open `/admin` on your new app and log in.
+2. Click **Deploy to Cloudflare** above. Choose an owner password (`OWNER_PASSWORD`), enter at least 32 random
+   characters as `BETTER_AUTH_SECRET` and, if you like, your email address as `OWNER_EMAIL`.
+3. Open `/admin` on your new app and sign in with the owner password.
 
 Step-by-step guide: [docs/SETUP.md](docs/SETUP.md) (Deutsch: [docs/SETUP.de.md](docs/SETUP.de.md)).
 
 Already running Klappe? [docs/UPDATE.md](docs/UPDATE.md) shows how to get the newest version
 (Deutsch: [docs/UPDATE.de.md](docs/UPDATE.de.md)); [CHANGELOG.md](CHANGELOG.md) lists what changed.
+
+## Optional features
+
+Klappe runs on Cloudflare's free plan and without email. A few features need more; switch them on or off under
+**Settings**. [How to set up email](docs/SETUP.md#sign-in-links-by-email).
+
+<!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
+
+| Feature                         | Needs                                   | At first |
+| ------------------------------- | --------------------------------------- | -------- |
+| Sign in with email and password | Workers Paid plan                       | Off      |
+| Sign in with an emailed link    | Email sending set up on your own domain | On       |
 
 ## License
 

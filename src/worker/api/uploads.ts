@@ -203,7 +203,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
     d1
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-           uploaded_by_owner, uploader, renamed_from, created_at)
+           uploaded_by_user_id, uploader, renamed_from, created_at)
          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
       )
       .bind(
@@ -215,7 +215,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
         crc32,
         u.lastModified,
         u.r2Key,
-        u.byOwner ? 1 : 0,
+        u.uploadedByUserId,
         u.uploader,
         u.path === u.clientPath ? null : u.clientPath,
         now
@@ -355,8 +355,8 @@ export const uploadRoutes = new Hono<ShareEnv>()
           partCount,
           r2Key: r2Keys.file(folderId, id),
           r2UploadId: mpu?.uploadId ?? null,
-          byOwner: share.isOwner,
-          uploader: share.isOwner ? null : uploader,
+          uploadedByUserId: share.user?.id ?? null,
+          uploader: share.user ? null : uploader,
           status: 'active' as const,
           doneParts: 0,
           doneBytes: 0,
