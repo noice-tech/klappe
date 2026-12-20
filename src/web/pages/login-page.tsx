@@ -24,6 +24,7 @@ import { signInMethodsQuery } from '../queries/session'
 import { pageTitle } from '../state/branding'
 import { navigate, safeNextPath, search } from '../state/router'
 import {
+  homePath,
   requestSignInLink,
   session,
   signInWithOwnerPassword,
@@ -31,9 +32,8 @@ import {
   type SessionState
 } from '../state/session'
 
-function nextTarget(): string {
-  return safeNextPath(new URLSearchParams(search.value).get('next')) ?? '/admin'
-}
+const nextPath = () =>
+  safeNextPath(new URLSearchParams(search.value).get('next'))
 
 function SetupMessage({
   missing
@@ -103,7 +103,7 @@ function OwnerPasswordForm({ onBack }: { onBack?: () => void }): JSX.Element {
 
     try {
       await signInWithOwnerPassword(password)
-      navigate(nextTarget(), { replace: true })
+      navigate(nextPath() ?? homePath(), { replace: true })
     } catch (err) {
       setBusy(false)
       fail(
@@ -158,6 +158,7 @@ function OwnerPasswordForm({ onBack }: { onBack?: () => void }): JSX.Element {
           {busy ? t('login.signingIn') : t('login.submit')}
         </button>
       </form>
+      {!onBack && <p class={field.hint}>{t('login.invitedHint')}</p>}
       {onBack && (
         <button
           type="button"
@@ -218,12 +219,12 @@ function EmailForm({
     try {
       if (action === 'password') {
         await signInWithPassword(address, password)
-        navigate(nextTarget(), { replace: true })
+        navigate(nextPath() ?? homePath(), { replace: true })
 
         return
       }
 
-      await requestSignInLink(address, nextTarget())
+      await requestSignInLink(address, nextPath())
       setSentTo(address)
     } catch (err) {
       setError(signInErrorText(err))
@@ -394,7 +395,7 @@ export function LoginPage(): JSX.Element {
 
   useEffect(() => {
     if (s?.authenticated) {
-      navigate(nextTarget(), { replace: true })
+      navigate(nextPath() ?? homePath(), { replace: true })
     }
   }, [s?.authenticated])
 

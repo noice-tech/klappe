@@ -42,7 +42,7 @@ export function featureList(env: Env, settings: Settings): FeatureDto[] {
 /** Switched on, and everything it needs is there. */
 export function featureActive(
   env: Env,
-  settings: Settings,
+  settings: Pick<Settings, 'features'>,
   id: FeatureId
 ): boolean {
   return (

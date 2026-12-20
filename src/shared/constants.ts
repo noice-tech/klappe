@@ -131,6 +131,13 @@ export const MAGIC_LINK_TTL_SECONDS = 15 * 60
 export const SIGN_IN_LINK_PATH = '/sign-in/link'
 export const ACCOUNT_PATH = '/account'
 
+/** Where guests find the folders shared with them. */
+export const SHARED_PATH = '/shared'
+
+/** The page an invite link opens, `<path>#token=<token>`. Like SIGN_IN_LINK_PATH, only its button signs in. */
+export const INVITE_PATH = '/invite'
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
 /** Identifies the uploading browser; renewed on every folder view (browsers cap cookies at 400 days). */
 export const UPLOADER_TTL_MS = 400 * 24 * 60 * 60 * 1000
 export const UPLOADER_COOKIE = 'klappe_uploader'

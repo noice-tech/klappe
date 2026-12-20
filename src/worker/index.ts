@@ -7,17 +7,23 @@ import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
-import { ACCOUNT_PATH, SIGN_IN_LINK_PATH } from '../shared/constants'
+import {
+  ACCOUNT_PATH,
+  INVITE_PATH,
+  SHARED_PATH,
+  SIGN_IN_LINK_PATH
+} from '../shared/constants'
 import { parseSharePath, sharePath } from '../shared/slug'
 import { authRoutes } from './api/auth'
 import { folderRoutes } from './api/folders'
+import { guestRoutes, ownerPeopleRoutes } from './api/people'
 import { settingsRoutes } from './api/settings'
 import { shareRoutes } from './api/share'
 import { uploadRoutes } from './api/uploads'
 import { runCleanup } from './cleanup'
 import { getDb } from './db'
 import { IS_DEV, type AppEnv, type Env } from './env'
-import { lookupFolder } from './lib/access'
+import { currentUser, folderViewer, lookupFolder } from './lib/access'
 import { ApiError, errorResponse, mapD1Error, r2ErrorCode } from './lib/errors'
 
 const SHELL_CSP = {
@@ -34,6 +40,14 @@ const SHELL_CSP = {
 
 /** A production build run locally (`vite preview`, `wrangler dev`) has no https. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Pages of the web app besides /admin and the folder links. */
+const APP_PATHS = new Set([
+  ACCOUNT_PATH,
+  INVITE_PATH,
+  SHARED_PATH,
+  SIGN_IN_LINK_PATH
+])
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -89,6 +103,8 @@ const api = new Hono<AppEnv>()
   .route('/', authRoutes)
   .route('/', settingsRoutes)
   .route('/', folderRoutes)
+  .route('/', ownerPeopleRoutes)
+  .route('/', guestRoutes)
   .route('/', shareRoutes)
   .route('/', uploadRoutes)
   .all('*', () => {
@@ -158,8 +174,7 @@ const app = new Hono<AppEnv>()
         path === '/' ||
         path === '/admin' ||
         path.startsWith('/admin/') ||
-        path === ACCOUNT_PATH ||
-        path === SIGN_IN_LINK_PATH
+        APP_PATHS.has(path)
       ) {
         return shell(c, 200)
       }
@@ -175,7 +190,14 @@ const app = new Hono<AppEnv>()
         return shell(c, 404)
       }
 
-      const canonical = sharePath(f.slug, f.showSlug, f.code)
+      // EXTERNAL: a link in an email or chat opens without the session cookie (SameSite=Strict), so this
+      // may be somebody with access. The app asks the API, which then gets the cookie.
+      if (!(await folderViewer(c, f, await currentUser(c)))) {
+        return shell(c, 200)
+      }
+
+      const { slug, showSlug, code } = f.folder
+      const canonical = sharePath(slug, showSlug, code)
 
       if (path !== canonical) {
         return c.redirect(canonical + new URL(c.req.url).search, 302)

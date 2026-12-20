@@ -114,13 +114,17 @@ export type UploadStore = ReturnType<typeof createUploadStore>
 
 export function createUploadStore(
   code: string,
-  handlers: { onFileReady: (file: FileDto) => void; onLinkInvalid: () => void }
+  handlers: {
+    uploaderName: () => string | undefined
+    onFileReady: (file: FileDto) => void
+    onLinkInvalid: () => void
+    /** Signed out, or the role in the folder changed. */
+    onRefused: () => void
+  }
 ) {
   const uppy = new Uppy<UploadMeta, UploadBody>({ autoProceed: true }).use(
     KlappeUploader,
-    {
-      code
-    }
+    { code, uploaderName: handlers.uploaderName }
   )
 
   const snapshot = signal<UploadSnapshot>(EMPTY_SNAPSHOT)
@@ -143,8 +147,13 @@ export function createUploadStore(
       errors.set(file.id, errorCode(e))
     }
 
-    if (errorCode(e) === 'LINK_INVALID') {
-      handlers.onLinkInvalid()
+    switch (errorCode(e)) {
+      case 'LINK_INVALID':
+        return handlers.onLinkInvalid()
+      case 'UNAUTHORIZED':
+      case 'NO_ACCESS':
+      case 'FORBIDDEN':
+        return handlers.onRefused()
     }
   })
 

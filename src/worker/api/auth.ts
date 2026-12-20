@@ -24,6 +24,7 @@ const ROUTES: Record<string, FeatureId | null> = {
   'POST /sign-in/email': 'passwordSignIn',
   'POST /sign-in/magic-link': 'magicLink',
   'POST /magic-link/verify': 'magicLink',
+  'POST /accept-invite': null,
   'POST /sign-out': null,
   'GET /get-session': null,
   'GET /list-sessions': null,

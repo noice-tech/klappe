@@ -166,6 +166,12 @@ it('accounts: sign in by link, set a password, end sessions, refuse everything e
   const on = await setFeatures(owner, { passwordSignIn: true })
   expect(on.body.features).toEqual([
     {
+      id: 'anyoneWithLink',
+      enabled: true,
+      requires: [],
+      unavailableReason: null
+    },
+    {
       id: 'passwordSignIn',
       enabled: true,
       requires: ['workersPaid'],
@@ -409,9 +415,9 @@ it('accounts: a guest gains nothing, and unlisted endpoints do not exist', async
     body: { userId: savedGuest.id, role: 'member' }
   })
   expectError(await call('/api/admin/folders', { cookie }), 403, 'FORBIDDEN')
-  expect((await call(`/api/s/${folder.code}`, { cookie })).body.isOwner).toBe(
-    true
-  )
+  expect(
+    (await call(`/api/s/${folder.code}`, { cookie })).body.viewer.kind
+  ).toBe('team')
 
   const plain = await SELF.fetch(
     'http://klappe.test/api/auth/sign-in/owner-password?a=1',
@@ -455,13 +461,13 @@ it('accounts: without email or a secret, links keep working and sign-in explains
     await call('/api/admin/folders', {
       method: 'POST',
       cookie,
-      json: { name: 'Links' }
+      json: { name: 'Links', anyoneWithLink: true }
     })
   ).body
 
   expect((await call('/api/sign-in-methods')).body.magicLink).toBe(false)
   expect(
-    (await setFeatures(cookie, { magicLink: true })).body.features[1]
+    (await setFeatures(cookie, { magicLink: true })).body.features[2]
   ).toMatchObject({ enabled: true, unavailableReason: 'EMAIL_FROM_MISSING' })
   expectError(
     await post('/sign-in/magic-link', { email: OWNER }),
@@ -521,7 +527,7 @@ it('accounts: without email or a secret, links keep working and sign-in explains
 
       const view = await fetch(`/api/s/${folder.code}`)
       expect(view.status).toBe(200)
-      expect(await view.json()).toMatchObject({ isOwner: false })
+      expect(await view.json()).toMatchObject({ viewer: { kind: 'link' } })
     } finally {
       env.BETTER_AUTH_SECRET = secret
       vi.resetModules()
@@ -539,7 +545,7 @@ it('accounts: a visitor without a session cookie costs no queries for sign-in', 
     await call('/api/admin/folders', {
       method: 'POST',
       cookie,
-      json: { name: 'Quiet' }
+      json: { name: 'Quiet', anyoneWithLink: true }
     })
   ).body
 
@@ -577,7 +583,6 @@ it('accounts: a visitor without a session cookie costs no queries for sign-in', 
 
   expect(queries.map((q) => /(?:from|update) "(\w+)"/.exec(q)?.[1])).toEqual([
     'folders',
-    'settings',
     'files',
     'uploads'
   ])

@@ -39,7 +39,7 @@ export async function sendEmail(
     to,
     from: {
       email: env.EMAIL_FROM!.trim(),
-      name: senderName.replace(/\s+/g, ' ').trim() || 'Klappe'
+      name: oneLine(senderName) || 'Klappe'
     },
     ...content
   })
@@ -54,6 +54,8 @@ export function emailLocale(chosen: unknown, headers?: Headers): EmailLocale {
 
   return language.trim().toLowerCase().startsWith('de') ? 'de' : 'en'
 }
+
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 const escapeHtml = (s: string) =>
   s.replace(
@@ -99,7 +101,7 @@ export function signInEmail(
   instance: string,
   url: string
 ): EmailContent {
-  const name = instance.replace(/\s+/g, ' ').trim() || 'Klappe'
+  const name = oneLine(instance) || 'Klappe'
 
   return layout(
     locale,
@@ -117,6 +119,44 @@ export function signInEmail(
           button: 'Sign in',
           url,
           note: 'Didn’t ask for this link? You can ignore this email.'
+        }
+  )
+}
+
+/** Names only the instance, never who pressed the button: guests do not learn who is on the team. */
+export function inviteEmail(
+  locale: EmailLocale,
+  instance: string,
+  to: { person: string; folder: string },
+  url: string
+): EmailContent {
+  const from = oneLine(instance)
+
+  const { person, folder } = {
+    person: oneLine(to.person),
+    folder: oneLine(to.folder)
+  }
+
+  return layout(
+    locale,
+    locale === 'de'
+      ? {
+          subject: from
+            ? `${from} hat den Ordner „${folder}“ mit Ihnen geteilt`
+            : `Der Ordner „${folder}“ wurde mit Ihnen geteilt`,
+          intro: `Guten Tag, ${person}! ${from ? `${from} hat den Ordner „${folder}“ mit Ihnen geteilt.` : `Der Ordner „${folder}“ wurde mit Ihnen geteilt.`} Mit diesem Link melden Sie sich an und öffnen ihn. Er gilt 7 Tage und nur einmal.`,
+          button: 'Ordner öffnen',
+          url,
+          note: 'Sie haben das nicht erwartet? Dann können Sie diese E-Mail ignorieren.'
+        }
+      : {
+          subject: from
+            ? `${from} shared the folder “${folder}” with you`
+            : `The folder “${folder}” was shared with you`,
+          intro: `Hi ${person}, ${from ? `${from} shared the folder “${folder}” with you.` : `the folder “${folder}” was shared with you.`} This link signs you in and opens it. It works once, for 7 days.`,
+          button: 'Open the folder',
+          url,
+          note: 'Weren’t expecting this? You can ignore this email.'
         }
   )
 }

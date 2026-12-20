@@ -20,11 +20,15 @@ export const de: Record<MessageKey, string> = {
     'Der Ordner hat sich seit Beginn des Downloads geändert. Bitte starten Sie den Download neu.',
   'error.UNAUTHORIZED': 'Bitte melden Sie sich erneut an.',
   'error.FORBIDDEN': 'Ihr Konto darf das nicht.',
+  'error.NO_ACCESS':
+    'Dieser Ordner ist nicht mit Ihnen geteilt. Bitte fragen Sie die Person, die ihn geteilt hat.',
+  'error.ALREADY_ON_TEAM':
+    'Diese Person gehört zum Team und kann schon jeden Ordner öffnen.',
   'error.AUTH_NOT_CONFIGURED':
     'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret BETTER_AUTH_SECRET (mindestens 32 Zeichen) im Cloudflare-Dashboard an.',
   'error.FEATURE_DISABLED': 'Das ist auf dieser Instanz ausgeschaltet.',
   'error.INVALID_TOKEN':
-    'Dieser Anmeldelink wurde schon benutzt oder ist abgelaufen. Bitte fordern Sie einen neuen an.',
+    'Dieser Link wurde schon benutzt oder ist abgelaufen. Bitte fordern Sie einen neuen an.',
   'error.LOGIN_DISABLED':
     'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret OWNER_PASSWORD im Cloudflare-Dashboard an.',
   'error.INVALID_EMAIL_OR_PASSWORD':
@@ -53,7 +57,7 @@ export const de: Record<MessageKey, string> = {
   'error.PARTS_MISSING': 'Einige Teile fehlen noch. Neuer Versuch …',
   'error.FILE_NOT_FOUND': 'Diese Datei ist nicht mehr verfügbar.',
   'error.FILE_NOT_YOURS':
-    'Sie können nur Dateien löschen, die Sie in diesem Browser hochgeladen haben.',
+    'Sie können nur Dateien löschen, die Sie selbst hochgeladen haben.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'Dieser Download hat sich geändert. Bitte laden Sie die Seite neu.',
   'error.LOGO_INVALID': 'Bitte verwenden Sie ein PNG-, JPEG- oder WebP-Bild.',
@@ -83,6 +87,7 @@ export const de: Record<MessageKey, string> = {
 
   'nav.label': 'Hauptnavigation',
   'nav.dashboard': 'Ordner',
+  'nav.shared': 'Mit Ihnen geteilt',
   'nav.settings': 'Einstellungen',
   'nav.account': 'Konto',
   'nav.logout': 'Abmelden',
@@ -145,7 +150,6 @@ export const de: Record<MessageKey, string> = {
   'login.wrongPassword':
     'Das Passwort ist nicht korrekt. Bitte versuchen Sie es erneut.',
   'login.back': 'Zur Startseite',
-  'login.subtitle': 'Melden Sie sich an, um Ihre Transfer-Ordner zu verwalten.',
   'login.password': 'Passwort',
   'login.passwordRequired': 'Bitte geben Sie das Passwort ein.',
   'login.email': 'E-Mail',
@@ -163,6 +167,8 @@ export const de: Record<MessageKey, string> = {
   'login.ownerPassword': 'Inhaber-Passwort',
   'login.ownerPasswordHint':
     'Das Secret OWNER_PASSWORD aus dem Cloudflare-Dashboard.',
+  'login.invitedHint':
+    'Sie wurden zu einem Ordner eingeladen? Öffnen Sie den Link aus Ihrer Einladung.',
   'login.withEmail': 'Mit E-Mail anmelden',
   'login.submit': 'Anmelden',
   'login.signingIn': 'Anmeldung läuft …',
@@ -178,7 +184,7 @@ export const de: Record<MessageKey, string> = {
     'mindestens 32 zufällige Zeichen, zum Beispiel aus einem Passwort-Manager',
   'login.setupStep3': 'Laden Sie diese Seite neu und melden Sie sich an.',
   'login.setupSecure':
-    'Bis dahin kann sich niemand anmelden. Bereits verschickte Links funktionieren weiter.',
+    'Bis dahin kann sich niemand anmelden. Ordner, die für alle mit dem Link offen sind, funktionieren weiter.',
 
   'dashboard.pageTitle': 'Ordner',
   'dashboard.title': 'Transfer-Ordner',
@@ -215,6 +221,7 @@ export const de: Record<MessageKey, string> = {
   'dashboard.copyLinkFor': 'Link zu {name} kopieren',
   'dashboard.open': 'Öffnen',
   'dashboard.openFolder': '{name} öffnen',
+  'dashboard.shareFolder': '{name} teilen',
   'dashboard.extend': 'Verlängern …',
   'dashboard.extendFor': '{name} verlängern',
   'dashboard.extendTitle': 'Ablauf von „{name}“',
@@ -223,12 +230,14 @@ export const de: Record<MessageKey, string> = {
   'dashboard.extendLabel': 'Neuer Ablauf',
   'dashboard.deleteFor': '{name} löschen',
   'dashboard.emptyTitle': 'Noch keine Transfer-Ordner',
-  'dashboard.emptyBody': 'Legen Sie einen Ordner an und teilen Sie den Link.',
+  'dashboard.emptyBody':
+    'Legen Sie einen Ordner an. Laden Sie dann Personen ein oder verschicken Sie den Link.',
 
   'newFolder.title': 'Neuer Ordner',
   'newFolder.name': 'Name',
   'newFolder.namePlaceholder': 'z. B. Projekt X – Rohschnitt',
-  'newFolder.nameHint': 'Alle mit dem Link sehen diesen Namen.',
+  'newFolder.nameHint':
+    'Alle, die den Ordner öffnen können, sehen diesen Namen.',
   'newFolder.nameRequired': 'Bitte geben Sie einen Namen ein.',
   'newFolder.nameTooLong': 'Der Name darf höchstens 200 Zeichen lang sein.',
   'newFolder.expiry': 'Link läuft ab nach',
@@ -239,14 +248,16 @@ export const de: Record<MessageKey, string> = {
     'Deaktivieren Sie die Option, um den Ordnernamen nicht im Link zu zeigen.',
   'newFolder.create': 'Ordner anlegen',
   'newFolder.creating': 'Wird angelegt …',
-  'newFolder.createdTitle': 'Link bereit',
+  'newFolder.createdTitle': 'Ordner angelegt',
   'newFolder.createdBody':
     'Teilen Sie diesen Link zu „{name}“. Alle mit dem Link können in diesem Ordner Dateien hoch- und herunterladen.',
-  'newFolder.linkLabel': 'Link zum Teilen',
+  'newFolder.createdClosed':
+    'Bisher kann nur Ihr Team „{name}“ öffnen. Laden Sie die Personen ein, mit denen Sie den Ordner teilen möchten.',
+  'newFolder.invite': 'Personen einladen',
+  'newFolder.linkLabel': 'Link zum Ordner',
   'newFolder.linkHint': 'Der Link ist bis {date} gültig.',
   'newFolder.linkHintNever': 'Der Link läuft nicht ab.',
   'newFolder.openFolder': 'Ordner öffnen',
-  'newFolder.linkHelp': 'Prüfen Sie die Adresse unten, bevor Sie sie senden.',
 
   'settings.pageTitle': 'Einstellungen',
   'settings.title': 'Einstellungen',
@@ -313,12 +324,17 @@ export const de: Record<MessageKey, string> = {
   'settings.featureUnavailable': 'Nicht verfügbar',
   'settings.featureWorkersPaid':
     'Braucht den Tarif Workers Paid. Klappe kann Ihren Tarif nicht prüfen: Im kostenlosen Tarif kann die Anmeldung mit Passwort scheitern.',
+  'settings.sharing': 'Teilen',
+  'settings.sharingDesc': 'Wer Ihre Ordner öffnen kann.',
   'feature.passwordSignIn': 'Anmelden mit E-Mail und Passwort',
   'feature.magicLink': 'Anmelden mit einem Link per E-Mail',
+  'feature.anyoneWithLink': 'Ordner für alle mit dem Link öffnen',
   'featureHint.passwordSignIn':
     'Alle legen ihr eigenes Passwort auf der Kontoseite fest.',
   'featureHint.magicLink':
     'Klappe schickt einen Link, der 15 Minuten und nur einmal gilt.',
+  'featureHint.anyoneWithLink':
+    'Sie entscheiden das für jeden Ordner. Ist es hier ausgeschaltet, öffnet sich jeder Ordner nur für Personen, mit denen er geteilt ist. Das gilt auch für schon verschickte Links. Schalten Sie es wieder ein, ist jeder Ordner wie zuvor.',
   'featureUnavailable.EMAIL_BINDING_MISSING':
     'Diese Instanz hat kein E-Mail-Binding. Ergänzen Sie „send_email“ in wrangler.jsonc und deployen Sie erneut.',
   'featureUnavailable.EMAIL_FROM_MISSING':
@@ -443,7 +459,7 @@ export const de: Record<MessageKey, string> = {
   'attention.progress': '{done} von {total} empfangen',
   'attention.progressLabel': 'Bisher angekommen von {name}',
   'attention.lastActivity': 'zuletzt aktiv {date}',
-  'attention.byOwner': 'von {ownerName}',
+  'attention.by': 'von {name}',
   'attention.byYou': 'von Ihnen',
   'attention.cancel': 'Verwerfen',
   'attention.cancelLabel': 'Unfertigen Upload von {name} verwerfen',
@@ -489,7 +505,8 @@ export const de: Record<MessageKey, string> = {
   'progress.titlePartial': '{done} von {total} Dateien sind angekommen',
   'progress.doneGuest':
     '{ownerName} sieht die Dateien jetzt. Sie können diese Seite schließen.',
-  'progress.doneOwner': 'Alle mit dem Link sehen die Dateien jetzt.',
+  'progress.doneOwner':
+    'Alle mit Zugriff auf diesen Ordner sehen die Dateien jetzt.',
   'progress.nextStep.rename':
     'Benennen Sie die Datei um und senden Sie sie erneut.',
   'progress.nextStep.space':
@@ -499,6 +516,7 @@ export const de: Record<MessageKey, string> = {
 
   'ownerFiles.title': 'Für Sie geteilt',
   'ownerFiles.titleOwner': 'Von Ihnen',
+  'ownerFiles.titleTeam': 'Von Ihrem Team',
   'ownerFiles.titleNamed': 'Von {ownerName}',
 
   'video.watchLabel': '{name} ansehen',
@@ -519,6 +537,7 @@ export const de: Record<MessageKey, string> = {
   'files.title': 'Dateien',
   'files.empty':
     'Noch keine Dateien. Ziehen Sie Dateien in das Feld oben, um sie zu senden.',
+  'files.emptyView': 'Noch keine Dateien.',
   'files.emptyReceived': 'Noch nichts erhalten.',
   'files.downloadAll': 'Alles herunterladen',
   'files.downloadZip': 'Als ZIP herunterladen',
@@ -536,9 +555,16 @@ export const de: Record<MessageKey, string> = {
   'files.uploadedAt': 'Hochgeladen',
   'files.modifiedAt': 'Zuletzt geändert',
   'files.uploadedBy': 'Von',
-  'files.byYou': 'Sie',
-  'files.byOwner': 'Person, die den Link geteilt hat',
-  'files.byLink': 'Über den Link',
+  'uploader.you': 'Sie',
+  'uploader.youNamed': '{name} (Sie)',
+  'uploader.team': 'Die Person, die den Ordner geteilt hat',
+  'uploader.guestNamed': '{name} (Gast)',
+  'uploader.guest': 'Ein Gast',
+  'uploader.link': 'Jemand mit dem Link',
+  'uploader.unverified': 'Jemand mit dem Link: „{name}“ (nicht geprüft)',
+  'uploader.nameLabel': 'Ihr Name (optional)',
+  'uploader.nameHint':
+    'Steht bei den Dateien, die Sie hochladen, mit dem Hinweis „nicht geprüft“.',
   'files.renamed': 'umbenannt',
   'files.renamedFrom': 'Hochgeladen als',
   'files.renamedHint':
@@ -548,17 +574,17 @@ export const de: Record<MessageKey, string> = {
   'files.delete': 'Löschen',
   'files.deleteLabel': '{name} löschen',
   'files.deleteTitle': '„{name}“ löschen?',
-  'files.deleteBody': '„{path}“ wird für alle mit dem Link endgültig gelöscht.',
+  'files.deleteBody': '„{path}“ wird für alle endgültig gelöscht.',
   'files.deleteConfirm': 'Datei löschen',
   'files.deleteFolderLabel': 'Ordner {name} löschen',
   'files.deleteFolderBody_one':
-    '{count} Datei ({size}) in „{path}“ wird für alle mit dem Link endgültig gelöscht.',
+    '{count} Datei ({size}) in „{path}“ wird für alle endgültig gelöscht.',
   'files.deleteFolderBody_other':
-    '{count} Dateien ({size}) in „{path}“ werden für alle mit dem Link endgültig gelöscht.',
+    '{count} Dateien ({size}) in „{path}“ werden für alle endgültig gelöscht.',
   'files.deleteFolderPartBody_one':
-    '{count} Datei ({size}) in „{path}“ wird für alle mit dem Link endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
+    '{count} Datei ({size}) in „{path}“ wird für alle endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
   'files.deleteFolderPartBody_other':
-    '{count} Dateien ({size}) in „{path}“ werden für alle mit dem Link endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
+    '{count} Dateien ({size}) in „{path}“ werden für alle endgültig gelöscht. Andere Dateien in diesem Ordner bleiben.',
   'files.deleteCount_one': '{count} Datei löschen',
   'files.deleteCount_other': '{count} Dateien löschen',
   'files.downloadAllSize': 'Alles herunterladen · {size}',
@@ -611,5 +637,73 @@ export const de: Record<MessageKey, string> = {
   'notFound.pageTitle': 'Seite nicht gefunden',
   'notFound.title': 'Seite nicht gefunden',
   'notFound.body': 'Unter dieser Adresse gibt es nichts.',
-  'notFound.home': 'Zur Startseite'
+  'notFound.home': 'Zur Startseite',
+  'noAccess.slate': 'Kein Zugriff',
+  'noAccess.title': 'Sie haben keinen Zugriff auf diesen Ordner',
+  'noAccess.ask':
+    'Bitte fragen Sie die Person, die ihn geteilt hat, nach einer Einladung.',
+  'noAccess.signedInAs': 'Sie sind als {email} angemeldet.',
+  'noAccess.switch': 'Mit einem anderen Konto anmelden',
+  'shared.title': 'Mit Ihnen geteilt',
+  'shared.by': 'von {ownerName}',
+  'shared.empty': 'Zurzeit ist kein Ordner mit Ihnen geteilt.',
+  'invite.pageTitle': 'Einladung',
+  'invite.body':
+    'Ein Ordner wurde mit Ihnen geteilt. Klicken Sie auf die Schaltfläche, um ihn zu öffnen.',
+  'invite.open': 'Ordner öffnen',
+  'invite.invalid':
+    'Diese Einladung wurde schon benutzt, ist abgelaufen oder wurde zurückgezogen. Wenn Sie sie schon einmal geöffnet haben, melden Sie sich an. Sonst fragen Sie die Person, die den Ordner geteilt hat, nach einer neuen.',
+  'invite.signedIn':
+    'Sie sind in diesem Browser als {name} angemeldet. Ist die Einladung für eine andere Person, werden Sie beim Öffnen abgemeldet.',
+  'invite.signedInTeam':
+    'Sie sind in diesem Browser als {name} angemeldet. Beim Öffnen wird die Einladung verbraucht und Sie werden abgemeldet. Zum Testen verwenden Sie ein privates Fenster.',
+  'sharing.open': 'Teilen',
+  'sharing.title': '„{name}“ teilen',
+  'sharing.email': 'E-Mail-Adresse',
+  'sharing.emailRequired': 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
+  'sharing.name': 'Name',
+  'sharing.role': 'Diese Person darf',
+  'sharing.roleOption.view': 'Ansehen und herunterladen',
+  'sharing.roleOption.upload': 'Ansehen, herunterladen und hochladen',
+  'sharing.roleLabel.view': 'Darf ansehen',
+  'sharing.roleLabel.upload': 'Darf hochladen',
+  'sharing.invite': 'Einladen',
+  'sharing.inviting': 'Wird eingeladen …',
+  'sharing.sent':
+    'Einladung an {email} gesendet. Der Link gilt 7 Tage und nur einmal.',
+  'sharing.emailFailed': 'Die E-Mail an {email} konnte nicht gesendet werden.',
+  'sharing.sendLink': 'Bitte schicken Sie {name} diesen Link selbst.',
+  'sharing.sendFolderLink':
+    '{name} hat hier schon ein Konto. Bitte schicken Sie den Link zum Ordner selbst.',
+  'sharing.linkFor': 'Link für {name}',
+  'sharing.linkHint':
+    'Er gilt 7 Tage und nur einmal. Wer ihn zuerst öffnet, ist als diese Person angemeldet.',
+  'sharing.folderLinkHint':
+    'Er öffnet den Ordner nach der Anmeldung. Dafür braucht die Person einen Anmeldelink per E-Mail oder ein Passwort.',
+  'sharing.ownAddressHint':
+    'Laden Sie nicht Ihre eigene Adresse ein. Legen Sie sie stattdessen im Cloudflare-Dashboard als Variable OWNER_EMAIL an.',
+  'sharing.sharedWith': 'Geteilt mit',
+  'sharing.nobody': 'Noch mit niemandem.',
+  'sharing.teamHint': 'Ihr Team kann jeden Ordner öffnen.',
+  'sharing.pending': 'Eingeladen',
+  'sharing.inviteExpired': 'Einladung abgelaufen',
+  'sharing.inviteUntil': 'Einladung gilt bis {date}',
+  'sharing.resend': 'Erneut senden',
+  'sharing.resendFor': 'Einladung an {name} erneut senden',
+  'sharing.cancel': 'Einladung zurückziehen',
+  'sharing.cancelFor': 'Einladung an {name} zurückziehen',
+  'sharing.cancelTitle': 'Einladung an {name} zurückziehen?',
+  'sharing.cancelBody':
+    'Der Link in der Einladung funktioniert sofort nicht mehr.',
+  'sharing.remove': 'Entfernen',
+  'sharing.removeFor': '{name} aus diesem Ordner entfernen',
+  'sharing.removeTitle': '{name} entfernen?',
+  'sharing.removeBody':
+    'Diese Person verliert sofort den Zugriff auf diesen Ordner. Ihre hochgeladenen Dateien bleiben.',
+  'sharing.removeOpenBody':
+    'Diese Person kann den Ordner weiter über seinen Link öffnen und Dateien hochladen, bis Sie „Alle mit dem Link“ ausschalten. Ihre hochgeladenen Dateien bleiben.',
+  'sharing.anyone': 'Alle mit dem Link',
+  'sharing.anyoneHint':
+    'Wer den Link hat, kann diesen Ordner ohne Anmeldung öffnen und Dateien hochladen.',
+  'sharing.anyoneOff': 'In den Einstellungen für alle Ordner ausgeschaltet.'
 }

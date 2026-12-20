@@ -16,6 +16,7 @@ import IArchiveBox from '~icons/heroicons/archive-box-16-solid'
 import IChevronRight from '~icons/heroicons/chevron-right-16-solid'
 import IChevronDown from '~icons/heroicons/chevron-down-16-solid'
 import IInformationCircle from '~icons/heroicons/information-circle-16-solid'
+import IUserPlus from '~icons/heroicons/user-plus-16-solid'
 import ITrash from '~icons/heroicons/trash-16-solid'
 import ILink from '~icons/heroicons/link-16-solid'
 import ICheck from '~icons/heroicons/check-16-solid'
@@ -50,6 +51,7 @@ const icons = {
   'chevron-right': IChevronRight,
   'chevron-down': IChevronDown,
   'information-circle': IInformationCircle,
+  'user-plus': IUserPlus,
   trash: ITrash,
   link: ILink,
   check: ICheck,

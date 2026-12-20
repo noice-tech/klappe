@@ -4,6 +4,7 @@
  */
 import { z } from 'zod'
 import { FEATURE_IDS } from './features'
+import { FOLDER_ROLES } from './roles'
 import { MAX_FILE_BYTES, MAX_FILES_PER_DELETE } from './constants'
 import { isValidId } from './ids'
 import { validatePath } from './paths'
@@ -23,8 +24,16 @@ export const expirySchema = z.discriminatedUnion('kind', [
 
 export const loginSchema = z.object({ password: z.string().min(1).max(1024) })
 
-/** A person's name (user.name). */
-export const displayNameSchema = z.string().trim().min(1).max(100)
+/** Characters that show nothing themselves but can disguise the text around them. */
+const DISGUISING =
+  /[\p{Cc}\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu
+
+/** A person's name (user.name, or typed by someone with the link). */
+export const displayNameSchema = z
+  .string()
+  .max(1000)
+  .transform((s) => s.replace(DISGUISING, ' ').replace(/\s+/g, ' '))
+  .pipe(z.string().trim().min(1).max(100))
 
 export const signInLinkSchema = z.object({ token: z.string().min(1).max(200) })
 
@@ -34,15 +43,30 @@ export const createFolderSchema = z.object({
   expiry: expirySchema.optional(),
   showSlug: z.boolean().default(true),
   /** Omitted → settings.defaultQuotaBytes. */
-  quotaBytes: bytes.optional()
+  quotaBytes: bytes.optional(),
+  anyoneWithLink: z.boolean().default(false)
 })
 
 export const updateFolderSchema = z.object({
   name: folderName.optional(),
   showSlug: z.boolean().optional(),
   expiry: expirySchema.optional(),
-  quotaBytes: bytes.optional()
+  quotaBytes: bytes.optional(),
+  anyoneWithLink: z.boolean().optional()
 })
+
+/** The language of the email. */
+const locale = z.enum(['en', 'de']).optional()
+
+/** Inviting somebody again changes their role and replaces their invite. */
+export const inviteSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  name: displayNameSchema,
+  role: z.enum(FOLDER_ROLES),
+  locale
+})
+
+export const resendInviteSchema = z.object({ locale })
 
 function isTimeZone(tz: string): boolean {
   try {
@@ -88,7 +112,9 @@ export const initUploadSchema = z.object({
       params: { code: 'FILE_TOO_LARGE', maxFileBytes: MAX_FILE_BYTES }
     }),
   /** File.lastModified (ms). */
-  lastModified: z.number().int()
+  lastModified: z.number().int(),
+  /** Ignored for signed-in people, who have a name. */
+  uploaderName: displayNameSchema.optional()
 })
 
 /** Exact ids, not a path: files that arrive after the confirmation are never deleted. */
@@ -125,6 +151,8 @@ export type ExpiryInput = z.input<typeof expirySchema>
 export type CreateFolderRequest = z.input<typeof createFolderSchema>
 
 export type UpdateFolderRequest = z.input<typeof updateFolderSchema>
+
+export type InviteRequest = z.input<typeof inviteSchema>
 
 export type SettingsUpdateRequest = z.input<typeof settingsUpdateSchema>
 

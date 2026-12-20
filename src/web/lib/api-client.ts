@@ -7,6 +7,7 @@ import type { AnyErrorCode, ApiErrorBody } from '../../shared/api'
 import type {
   CreateFolderRequest,
   InitUploadRequest,
+  InviteRequest,
   SettingsUpdateRequest,
   UpdateFolderRequest
 } from '../../shared/schemas'
@@ -121,6 +122,32 @@ export const api = {
     call(
       client.admin.folders[':folderId']['regenerate-code'].$post(folder(id))
     ),
+
+  people: (id: string, signal?: AbortSignal) =>
+    call(
+      client.admin.folders[':folderId'].access.$get(folder(id), {
+        init: { signal }
+      })
+    ),
+  invite: (id: string, json: InviteRequest) =>
+    call(
+      client.admin.folders[':folderId'].access.$post({ ...folder(id), json })
+    ),
+  resendInvite: (folderId: string, userId: string, locale: 'en' | 'de') =>
+    call(
+      client.admin.folders[':folderId'].access[':userId'].invite.$post({
+        param: { folderId, userId },
+        json: { locale }
+      })
+    ),
+  removePerson: (folderId: string, userId: string) =>
+    call(
+      client.admin.folders[':folderId'].access[':userId'].$delete({
+        param: { folderId, userId }
+      })
+    ),
+  sharedFolders: (signal?: AbortSignal) =>
+    call(client['shared-folders'].$get(undefined, { init: { signal } })),
 
   share: (code: string, signal?: AbortSignal) =>
     call(client.s[':code'].$get(share(code), { init: { signal } })),

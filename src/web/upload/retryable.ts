@@ -13,6 +13,9 @@ const NOT_RETRYABLE: ReadonlySet<AnyErrorCode> = new Set<AnyErrorCode>([
   'FILE_TOO_LARGE',
   'PAYLOAD_TOO_LARGE',
   'LINK_INVALID',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NO_ACCESS',
   'FORBIDDEN_ORIGIN'
 ])
 

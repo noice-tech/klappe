@@ -1,8 +1,8 @@
 # Klappe
 
-**File transfer for video editors and studios, running on your own Cloudflare account.**
-One private link per folder. You and whoever has the link both upload and download through it:
-camera cards, proxies, exports, whole project folders.
+**File transfer for video editors and teams, running on your own Cloudflare account.**
+One private link per folder. Invite people by email or let anyone with the link in, and they upload and
+download: camera cards, proxies, exports, whole project folders.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/noice-tech/klappe)
 
@@ -16,7 +16,8 @@ camera cards, proxies, exports, whole project folders.
   storage and traffic, nothing else.
 - **Often free.** Cloudflare's free tier is generous, so a solo editor or small team may never see a bill.
 - **Made for video.** Huge files, whole folders, uploads that resume after a dropped connection,
-  downloads that resume too. Built for editors, studios and the people they work with.
+  downloads that resume too. Built for editors and the people they work with.
+- **You decide who gets in.** Invite guests to a folder to view or to upload, or open it for anyone with the link.
 - **You own it.** Clicking "Deploy" copies the code to your GitHub account. The app is yours: change
   it however you like.
 - **Your domain, your brand.** Use `transfer.your-name.com` with your name, logo and colors.
@@ -40,10 +41,11 @@ Klappe runs on Cloudflare's free plan and without email. A few features need mor
 
 <!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
 
-| Feature                         | Needs                                   | At first |
-| ------------------------------- | --------------------------------------- | -------- |
-| Sign in with email and password | Workers Paid plan                       | Off      |
-| Sign in with an emailed link    | Email sending set up on your own domain | On       |
+| Feature                               | Needs                                   | At first |
+| ------------------------------------- | --------------------------------------- | -------- |
+| Open folders for anyone with the link |                                         | On       |
+| Sign in with email and password       | Workers Paid plan                       | Off      |
+| Sign in with an emailed link          | Email sending set up on your own domain | On       |
 
 ## License
 

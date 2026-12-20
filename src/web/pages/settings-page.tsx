@@ -38,8 +38,7 @@ import { buttonColorsFor, darkAccentFor } from '../lib/color'
 import { settingsQuery, settingsSaved } from '../queries/settings'
 import { isHexColor, pageTitle } from '../state/branding'
 import { showToast } from '../state/toast'
-import { navigate } from '../state/router'
-import { handleOwnerError, loginUrl, session } from '../state/session'
+import { handleOwnerError, useTeamPage } from '../state/session'
 
 const GB = 1e9
 const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
@@ -124,13 +123,13 @@ function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
 }
 
 export function SettingsPage(): JSX.Element {
-  const s = session.value
+  const enabled = useTeamPage()
 
   const {
     data: settings,
     error: loadError,
     refetch
-  } = useQuery({ ...settingsQuery(), enabled: s?.authenticated === true })
+  } = useQuery({ ...settingsQuery(), enabled })
 
   /** Only the fields the owner changed: a background refresh updates the others, never these. */
   const [edits, setEdits] = useState<Partial<Form>>({})
@@ -151,13 +150,7 @@ export function SettingsPage(): JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    if (s && !s.authenticated) {
-      navigate(loginUrl(), { replace: true })
-    }
-  }, [s?.authenticated])
-
-  if (!s?.authenticated) {
+  if (!enabled) {
     return <div class="py-24" aria-busy="true" />
   }
 
@@ -675,19 +668,24 @@ export function SettingsPage(): JSX.Element {
             <StorageCost />
           </Section>
 
-          <Section
-            id={`${id}-s4`}
-            title={t('settings.signIn')}
-            desc={t('settings.signInDesc')}
-          >
-            <FeatureSwitches
-              features={settings.features}
-              edits={featureEdits}
-              onEdit={(feature, enabled) =>
-                setFeatureEdits({ ...featureEdits, [feature]: enabled })
-              }
-            />
-          </Section>
+          {(['sharing', 'signIn'] as const).map((group) => (
+            <Section
+              key={group}
+              id={`${id}-${group}`}
+              title={t(`settings.${group}`)}
+              desc={t(`settings.${group}Desc`)}
+            >
+              <FeatureSwitches
+                features={settings.features.filter(
+                  (f) => (f.id === 'anyoneWithLink') === (group === 'sharing')
+                )}
+                edits={featureEdits}
+                onEdit={(feature, enabled) =>
+                  setFeatureEdits({ ...featureEdits, [feature]: enabled })
+                }
+              />
+            </Section>
+          ))}
 
           <div
             class={`flex items-center justify-end gap-3 border-t border-line ${dirty ? 'sticky bottom-0 z-10 bg-paper/95 py-3 backdrop-blur-sm' : 'pt-6'}`}

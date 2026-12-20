@@ -4,7 +4,12 @@
  */
 import { QueryClientProvider } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
-import { ACCOUNT_PATH, SIGN_IN_LINK_PATH } from '../shared/constants'
+import {
+  ACCOUNT_PATH,
+  INVITE_PATH,
+  SHARED_PATH,
+  SIGN_IN_LINK_PATH
+} from '../shared/constants'
 import { parseSharePath } from '../shared/slug'
 import { t } from './i18n'
 import { Header, LangSwitch } from './components/header'
@@ -12,10 +17,12 @@ import { ToastHost } from './components/toast'
 import { container, credit, focusRing } from './components/ui'
 import { AccountPage } from './pages/account-page'
 import { DashboardPage } from './pages/dashboard-page'
+import { InvitePage } from './pages/invite-page'
 import { LandingPage } from './pages/landing-page'
 import { LoginPage } from './pages/login-page'
 import { SettingsPage } from './pages/settings-page'
 import { SharePage } from './pages/share-page'
+import { SharedPage } from './pages/shared-page'
 import { SignInLinkPage } from './pages/sign-in-link-page'
 import { NotFoundPage } from './pages/status-pages'
 import { queryClient } from './queries/client'
@@ -46,6 +53,14 @@ function Route(): JSX.Element {
 
   if (path === ACCOUNT_PATH) {
     return <AccountPage />
+  }
+
+  if (path === SHARED_PATH) {
+    return <SharedPage />
+  }
+
+  if (path === INVITE_PATH) {
+    return <InvitePage />
   }
 
   if (path === SIGN_IN_LINK_PATH) {

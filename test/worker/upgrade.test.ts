@@ -1,10 +1,14 @@
 /**
  * An instance in use on 0004 moves to accounts: its folders, files and an upload in progress stay as
  * they are and belong to the owner's account, which keeps its identity when OWNER_EMAIL is added later.
+ * Links, the browsers that uploaded through them and their unfinished uploads keep working without an
+ * account, while new folders start closed.
  */
 import { applyD1Migrations, env } from 'cloudflare:test'
 import { expect, it } from 'vitest'
-import { MiB } from '../../src/shared/constants'
+import type { FileDto } from '../../src/shared/api'
+import { MiB, UPLOADER_COOKIE } from '../../src/shared/constants'
+import { sha256Hex } from '../../src/worker/lib/hash'
 import {
   bytes,
   call,
@@ -20,6 +24,7 @@ const T0 = 1_750_000_000_000
 const OPEN = 'aaaabbbbcccc'
 const OTHER = 'ddddeeeeffff'
 const SIZE = 17 * MiB
+const BROWSER = 'aaaaaaaaaaaaaaaaaaaa'
 
 const rows = async (sql: string) =>
   (await env.DB.prepare(sql).raw()) as unknown[][]
@@ -27,6 +32,8 @@ const rows = async (sql: string) =>
 /** Back to an empty database: the setup file has already applied every migration. */
 async function reset() {
   for (const table of [
+    'folder_invites',
+    'folder_access',
     'upload_parts',
     'uploads',
     'files',
@@ -55,6 +62,8 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
   const first = data.subarray(0, 16 * MiB)
   const part = await mpu.uploadPart(1, first)
 
+  const browser = await sha256Hex(BROWSER)
+
   const folder = env.DB.prepare(
     'INSERT INTO folders (id, code, name, quota_bytes, created_at, last_activity_at) VALUES (?, ?, ?, ?, ?, ?)'
   )
@@ -82,12 +91,16 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
       null,
       T0
     ),
-    file.bind('f2', 'folder1', 'a.mov', 'a.mov', 20, T0, 'k2', 0, 'hash', T0),
+    file.bind('f2', 'folder1', 'a.mov', 'a.mov', 20, T0, 'k2', 0, browser, T0),
     file.bind('f3', 'folder2', 'old.mov', 'old.mov', 3, T0, 'k3', 0, null, T0),
     env.DB.prepare(
       `INSERT INTO uploads (id, folder_id, path, path_fold, client_path, size, last_modified, part_size, part_count, r2_key, r2_upload_id, by_owner, created_at, updated_at)
        VALUES ('upload1', 'folder1', 'b.mov', 'b.mov', 'b.mov', ?, ?, ?, 2, ?, ?, 1, ?, ?)`
     ).bind(SIZE, T0, 16 * MiB, key, mpu.uploadId, T0, T0),
+    env.DB.prepare(
+      `INSERT INTO uploads (id, folder_id, path, path_fold, client_path, size, last_modified, part_size, part_count, r2_key, by_owner, uploader, created_at, updated_at)
+       VALUES ('upload2', 'folder2', 'c.mov', 'c.mov', 'c.mov', 500, ?, ?, 1, 'f/folder2/upload2', 0, ?, ?, ?)`
+    ).bind(T0, 16 * MiB, browser, T0, T0),
     env.DB.prepare(
       `INSERT INTO upload_parts (upload_id, part_number, state, size, etag, crc32, completed_at)
        VALUES ('upload1', 1, 'done', ?, ?, ?, ?)`
@@ -106,7 +119,9 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
     rows('SELECT r2_key, r2_upload_id, created_at FROM r2_deletions')
 
   const progress = () =>
-    rows('SELECT id, status, done_parts, done_bytes, updated_at FROM uploads')
+    rows(
+      'SELECT id, status, done_parts, done_bytes, updated_at FROM uploads ORDER BY id'
+    )
 
   const before = [await counters(), await deletions(), await progress()]
   expect(before[0]![0]).toEqual([
@@ -130,7 +145,7 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
     )
   ).toEqual([
     ['f1', 'owner', null],
-    ['f2', null, 'hash'],
+    ['f2', null, browser],
     ['f3', null, null]
   ])
   expect(await rows('SELECT created_by_user_id FROM folders')).toEqual([
@@ -146,27 +161,38 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
 
   expect(columns).not.toMatch(/by_owner|session_epoch/)
 
-  const view = (await call(`/api/s/${OPEN}`)).body
+  expect(await rows('SELECT anyone_with_link FROM folders')).toEqual([[1], [1]])
+  expect(await rows('SELECT signed_in FROM user')).toEqual([[1]])
+
+  const uploaderCookie = `${UPLOADER_COOKIE}=${BROWSER}`
+  const view = (await call(`/api/s/${OPEN}`, { cookie: uploaderCookie })).body
+  expect(view).toMatchObject({ viewer: { kind: 'link', canUpload: true } })
   expect(
-    view.files.map((f: { path: string; uploadedByOwner: boolean }) => [
-      f.path,
-      f.uploadedByOwner
-    ])
+    view.files.map((f: FileDto) => [f.path, f.uploader, f.canDelete])
   ).toEqual([
-    ['a.mov', false],
-    ['cut.mov', true]
-  ])
-  expect(view.incompleteUploads).toMatchObject([
-    { path: 'b.mov', byOwner: true }
+    ['a.mov', { kind: 'link', name: null, you: true }, true],
+    ['cut.mov', { kind: 'team', name: 'Nordlicht Film', you: false }, false]
   ])
 
-  const resumed = (await init(OPEN, 'b.mov', SIZE, T0)).body.upload
+  const started = (await init(OTHER, 'c.mov', 500, T0)).body.upload
+  expect(started.id).toBe('upload2')
+  expect(
+    (await putPart(OTHER, started, bytes(500), 1)).body.file
+  ).toMatchObject({ path: 'c.mov', uploader: { kind: 'link', you: false } })
+  const cookie = await login()
+  expect(
+    (await call(`/api/s/${OPEN}`, { cookie })).body.incompleteUploads
+  ).toMatchObject([{ path: 'b.mov', uploader: { kind: 'team', you: true } }])
+
+  const resumed = (await init(OPEN, 'b.mov', SIZE, T0, cookie)).body.upload
+  expect(resumed).toMatchObject({ id: 'upload1', path: 'b.mov' })
   expect(resumed.parts).toHaveLength(1)
-  const tail = await putPart(OPEN, resumed, data, 2)
+  const tail = await putPart(OPEN, resumed, data, 2, { cookie })
   expect(tail.status).toBe(200)
 
   const done = await call(`/api/s/${OPEN}/uploads/upload1/complete`, {
     method: 'POST',
+    cookie,
     json: {
       crc32: combinedCrc(
         resumed,
@@ -178,7 +204,10 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
     }
   })
 
-  expect(done.body.file).toMatchObject({ path: 'b.mov', uploadedByOwner: true })
+  expect(done.body.file).toMatchObject({
+    path: 'b.mov',
+    uploader: { kind: 'team', you: true }
+  })
 
   const signIns = await Promise.all(
     ['1', '2', '3'].map((n) =>
@@ -195,10 +224,18 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
     ['owner', 'owner@klappe.invalid', 'owner']
   ])
 
-  const cookie = await login()
   expect(
     (await call('/api/admin/folders', { cookie })).body.folders
   ).toHaveLength(2)
+  expect(
+    (
+      await call('/api/admin/folders', {
+        method: 'POST',
+        cookie,
+        json: { name: 'New' }
+      })
+    ).body.anyoneWithLink
+  ).toBe(false)
 
   env.OWNER_EMAIL = ' Mara@Example.com '
 

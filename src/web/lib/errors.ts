@@ -9,6 +9,15 @@ export function errorCodeOf(e: unknown): AnyErrorCode {
   return e instanceof ApiClientError ? e.code : 'UNKNOWN'
 }
 
+const ACCESS_LOST: ReadonlySet<AnyErrorCode> = new Set<AnyErrorCode>([
+  'LINK_INVALID',
+  'UNAUTHORIZED',
+  'NO_ACCESS'
+])
+
+/** The folder no longer opens for this person: no other request for it can succeed either. */
+export const accessLost = (code: AnyErrorCode) => ACCESS_LOST.has(code)
+
 /** For sign-in and password forms: says how long to wait after too many attempts. */
 export function signInErrorText(e: unknown): string {
   const code = errorCodeOf(e)

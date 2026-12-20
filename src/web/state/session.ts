@@ -3,7 +3,10 @@
  * these changes empties the query cache: what it holds was loaded for whoever was signed in before.
  */
 import { signal } from '@preact/signals'
-import type { SessionDto } from '../../shared/api'
+import { useEffect } from 'preact/hooks'
+import type { AcceptInviteDto, SessionDto } from '../../shared/api'
+import { SHARED_PATH } from '../../shared/constants'
+import { isTeamRole } from '../../shared/roles'
 import { lang } from '../i18n'
 import { ApiClientError } from '../lib/api-client'
 import { authClient, postAuth } from '../lib/auth-client'
@@ -18,6 +21,27 @@ export interface SessionState extends SessionDto {
 
 /** null while the first request is in flight. */
 export const session = signal<SessionState | null>(null)
+
+/** Signed in as an owner or team member. */
+export const isTeam = (): boolean => isTeamRole(session.value?.user?.role)
+
+/** Where somebody starts: their folders when signed in. */
+export const homePath = (): string =>
+  !session.value?.user ? '/' : isTeam() ? '/admin' : SHARED_PATH
+
+/** For pages only the team may open: sends everybody else to the sign-in page or their own folders. */
+export function useTeamPage(): boolean {
+  const s = session.value
+  const allowed = isTeam()
+
+  useEffect(() => {
+    if (s && !allowed) {
+      navigate(s.authenticated ? homePath() : loginUrl(), { replace: true })
+    }
+  }, [s, allowed])
+
+  return allowed
+}
 
 export async function loadSession(): Promise<void> {
   try {
@@ -65,14 +89,29 @@ export const signInWithPassword = (email: string, password: string) =>
 export const signInWithLink = (token: string) =>
   signIn(postAuth('/magic-link/verify', { token }))
 
+/**
+ * Uses an invite up and answers with the folder to open. It usually signs in, but not to an account that
+ * is in use already; then the folder asks for it.
+ */
+export async function acceptInvite(token: string): Promise<string> {
+  const { sharePath } = (await postAuth('/accept-invite', {
+    token
+  })) as AcceptInviteDto
+
+  clearServerData()
+  await loadSession()
+
+  return sharePath
+}
+
 /** Succeeds for unknown addresses too. The link leads back to `next`. */
 export async function requestSignInLink(
   email: string,
-  next: string
+  next: string | null
 ): Promise<void> {
   await authClient.signIn.magicLink({
     email,
-    callbackURL: next,
+    ...(next !== null && { callbackURL: next }),
     metadata: { locale: lang.value }
   })
 }

@@ -1135,6 +1135,7 @@ async function main() {
       {
         name: `Large transfer ${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')}`,
         expiry: { kind: 'never' },
+        anyoneWithLink: true,
         quotaBytes: Math.max(
           settings.defaultQuotaBytes,
           Math.ceil(o.size * 1.1)

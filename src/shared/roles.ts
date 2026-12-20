@@ -4,6 +4,18 @@ import { defaultStatements } from 'better-auth/plugins/admin/access'
 
 export type Role = 'owner' | 'member' | 'guest'
 
+/** Owners and team members, who can do everything in every folder. */
+export const isTeamRole = (role: Role | undefined) =>
+  role === 'owner' || role === 'member'
+
+/**
+ * What a guest may do in a folder shared with them. `view`: browse and download. `upload`: also upload, and
+ * delete what they uploaded.
+ */
+export const FOLDER_ROLES = ['view', 'upload'] as const
+
+export type FolderRole = (typeof FOLDER_ROLES)[number]
+
 export const accessControl = createAccessControl(defaultStatements)
 
 const none = { user: [], session: [] } as const

@@ -63,7 +63,8 @@ export interface CreatedFolder {
 }
 
 /**
- * Creates a folder through the dashboard's "New folder" dialog (the page must be an owner page).
+ * Creates a folder that anyone with the link can open through the dashboard's "New folder" dialog (the
+ * page must be an owner page).
  * Asserts that the result shows the full link with the Copy button focused.
  */
 export async function createFolderViaUi(
@@ -88,6 +89,7 @@ export async function createFolderViaUi(
     await page.getByTestId('new-folder-date').fill(expiry.custom)
   }
 
+  await page.getByTestId('anyone-with-link').check()
   await page.getByTestId('new-folder-submit').click()
   const linkInput = page.getByTestId('share-link-input')
   await expect(linkInput).toBeVisible()

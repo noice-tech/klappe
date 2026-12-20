@@ -12,6 +12,7 @@ import type {
 } from '../../shared/api'
 import { baseName } from '../../shared/paths'
 import { ApiClientError } from '../lib/api-client'
+import { accessLost } from '../lib/errors'
 import {
   getZipManifest,
   isZipArchiveCurrent,
@@ -347,13 +348,13 @@ export function createDownloadStore(
       try {
         current = await isZipArchiveCurrent(archive)
       } catch (e) {
-        if (e instanceof ApiClientError && e.code === 'LINK_INVALID') {
+        if (e instanceof ApiClientError && accessLost(e.code)) {
           if (req === zipRequest) {
             job.value = {
               ...cur,
               status: 'error',
               manifest: null,
-              error: 'LINK_INVALID',
+              error: e.code,
               refreshed: false
             }
           }

@@ -19,6 +19,12 @@ interface FeatureDefinition {
 }
 
 export const FEATURES = {
+  /** Each folder has its own switch. Off here: every folder opens only for people it is shared with. */
+  anyoneWithLink: {
+    label: 'Open folders for anyone with the link',
+    requires: [],
+    default: true
+  },
   /** Off by default: hashing a password takes more CPU time than the Free plan allows. */
   passwordSignIn: {
     label: 'Sign in with email and password',

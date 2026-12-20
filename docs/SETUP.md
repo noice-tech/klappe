@@ -2,7 +2,7 @@
 
 For the person who will use Klappe every day; no developer knowledge needed. It takes about
 20 minutes. At the end you have your own transfer site, your password and a first folder
-link to share. Deutsch: [SETUP.de.md](SETUP.de.md)
+to share. Deutsch: [SETUP.de.md](SETUP.de.md)
 
 **You need** a free **Cloudflare** account, a free **GitHub** account
 ([github.com/signup](https://github.com/signup)), where Cloudflare keeps your copy of Klappe, and
@@ -41,35 +41,53 @@ Do this **before** step 2: on a new account the deploy cannot create the storage
    **"Abort incomplete multipart uploads"** and set it to **30 days**. Otherwise Cloudflare drops
    an unfinished large upload 7 days after it _started_, even while someone is still uploading.
 
-## 3. Sign in and send your first link
+## 3. Sign in and share your first folder
 
 1. **Workers & Pages → klappe** shows your address, for example
    `https://klappe.your-name.workers.dev`. Open it with **/admin** at the end, enter your password
-   and bookmark the page. You stay signed in on that browser as long as you come back at least once a year. People
-   with the link never need a password.
-2. Optional: under **Settings**, set your display name, logo and accent color (everyone with a link sees them on
-   every shared page), the default expiry and the storage limits.
+   and bookmark the page. You stay signed in on that browser as long as you come back at least once a year.
+2. Optional: under **Settings**, set your display name, logo and accent color (everyone who opens a folder sees them), the default expiry and the storage limits.
 3. Click **New folder**, type a name the recipient recognises (for example
    "Müller Imagefilm – Rohmaterial"), choose how long the link works (7, 30 or 90 days, a date, or
-   never) and click **Create folder**. Copy the link and send it to whoever should get it.
+   never) and click **Create folder**.
+4. Click **Invite people** and share the folder, or tick **Anyone with the link** before you create it and just
+   send the link.
 
 The link looks like `https://…/mueller-imagefilm-rohmaterial-k7p2xq9mfa3d`. The 12 characters at
-the end are the key: anyone with the link can upload to the folder and download from it.
+the end are the key.
 
-**People with the link** see your name and logo, the folder name, the files already there, and
-**Download all**. They drag camera cards or folders onto the page (or use **Choose files** /
+**Share a folder with guests:** open the folder and click **Share**. Enter an email address and a name and choose
+what the person may do: **Can view** is for browsing and downloading, **Can upload** also for uploading and for
+deleting their own files. They get an email with a link that works once, for 7 days, and signs them in; after that
+they find the folder under **Shared with you**. The same dialog shows who has access, sends an invite again, and
+removes people. Removing somebody locks them out at once, unless **Anyone with the link** is on. Guests see your display name on your files, never your
+own name or email address, and the names of other guests in the same folder.
+
+Without email on your instance ([section 5](#sign-in-links-by-email)), Klappe shows the invite link instead, and you
+send it yourself. Whoever opens it first is signed in as that guest, so send it only to that person. To sign
+in again later or on another device, such a guest needs a new link: click **Resend**. Or switch on passwords
+(section 5), so they can set one on their **Account** page.
+
+**Anyone with the link:** folders are closed at first. In the same dialog you can let everybody who has the link open
+the folder and upload, without signing in. The dashboard marks these folders. A folder link doesn't expire with a
+person, so switch it off when you no longer need it; people you invited keep their access. **Settings → Sharing**
+switches it off for all folders at once.
+
+**Whoever opens a folder** sees your name and logo, the folder name, the files already there, and
+**Download all**. To upload, they drag camera cards or folders onto the page (or use **Choose files** /
 **Choose folder**), and the folder structure is kept. Files you upload appear under your
 name. They can delete files they uploaded themselves: click **ⓘ** next to the file, then
-**Delete file**, or the bin next to a folder. This works only in the browser that uploaded the files,
-as long as its cookies are kept. You can delete any file or folder.
+**Delete file**, or the bin next to a folder. Without an account this works only in the browser that uploaded the files,
+as long as its cookies are kept, and the name they can type in is shown as not verified. You can delete any file or folder.
 
 **Watch a video** by clicking its name, without downloading it first. What plays depends on the
 browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be downloaded.
 
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
-finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts.
+finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts. Guests
+must be signed in as the same person.
 
-**Opening a folder link while signed in** adds a bar at the top: change the expiry, see how much
+**Opening a folder link while signed in** adds your controls at the top: share it, change the expiry, see how much
 space the folder uses, copy the link, make a **new link** (the old one stops working at once), and
 delete files or the whole folder.
 
@@ -89,14 +107,15 @@ hour. Klappe copies links with the address you are using, so open the dashboard 
 
 The **owner password** (`OWNER_PASSWORD`) always works and needs nothing else. With an email address you can
 also sign in with an emailed link or with your own password. Klappe shows what is possible on your instance
-under **Settings → Sign-in**, where you can switch it on or off:
+under **Settings**, where you can switch it on or off:
 
 <!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
 
-| Feature                         | Needs                                   | At first |
-| ------------------------------- | --------------------------------------- | -------- |
-| Sign in with email and password | Workers Paid plan                       | Off      |
-| Sign in with an emailed link    | Email sending set up on your own domain | On       |
+| Feature                               | Needs                                   | At first |
+| ------------------------------------- | --------------------------------------- | -------- |
+| Open folders for anyone with the link |                                         | On       |
+| Sign in with email and password       | Workers Paid plan                       | Off      |
+| Sign in with an emailed link          | Email sending set up on your own domain | On       |
 
 All secrets and variables below are under **Workers & Pages → klappe → Settings → Variables and Secrets**. Save
 and deploy after a change.
@@ -115,7 +134,8 @@ Without email, everything else keeps working.
    **OWNER_EMAIL** must be set too.
 3. **On the free plan**, Cloudflare delivers only to addresses you have verified: add yours under **Compute →
    Email Service → Email Routing → Destination Addresses** and confirm the email you get. Workers Paid sends to
-   everyone; 3,000 emails a month are included.
+   everyone; 3,000 emails a month are included. The same is true for invites: if an email can't be sent to a guest,
+   Klappe shows you the link to send yourself.
 4. On the sign-in page, enter your address and click **Email me a sign-in link**. The link works once, for
    15 minutes. Klappe doesn't say whether an address has an account, so check it if nothing arrives.
 
@@ -187,6 +207,8 @@ or macOS Archive Utility.
 | **No sign-in link arrives**                                | Look in the spam folder and check the address. On the free plan, the address must be verified at Cloudflare (section 5). Until then, use **Recover with the owner password**. |
 | **You forgot your own password**                           | Sign in with an emailed link or the owner password, then set a new one on the **Account** page (section 5). Your folders are not affected.                                    |
 | **"Too many attempts"**                                    | Wrong passwords or links were tried too often. Wait a minute.                                                                                                                 |
+| A guest sees **"You don't have access"**                   | They are signed in with an address the folder is not shared with. The page shows which one; invite that address or let them switch accounts.                                  |
+| Someone with a folder link must **sign in**                | The folder is closed. Invite the person, or switch on **Anyone with the link** for this folder (section 3).                                                                   |
 | Someone sees **"expired or the link is wrong"**            | Check on the dashboard whether the folder expired, whether you made a new link, and whether the whole link was copied.                                                        |
 | **Daily allowance is used up** / Cloudflare error **1027** | Wait until 00:00 UTC; uploads continue on their own. Reloading does not help. See section 6.                                                                                  |
 | **"This transfer folder is full"** / **"Storage is full"** | Raise the limit in Settings, delete old folders, or cancel unfinished uploads on the folder page.                                                                             |

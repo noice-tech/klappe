@@ -12,14 +12,13 @@ import { SignInPanel } from '../components/sign-in-panel'
 import { body, btn, btnSm } from '../components/ui'
 import { pageTitle } from '../state/branding'
 import { navigate, safeNextPath, search } from '../state/router'
-import { signInWithLink } from '../state/session'
+import { homePath, signInWithLink } from '../state/session'
 
 export function SignInLinkPage(): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const next =
-    safeNextPath(new URLSearchParams(search.value).get('next')) ?? '/admin'
+  const next = safeNextPath(new URLSearchParams(search.value).get('next'))
 
   useEffect(() => {
     pageTitle.value = t('login.pageTitle')
@@ -43,7 +42,7 @@ export function SignInLinkPage(): JSX.Element {
 
     try {
       await signInWithLink(token)
-      navigate(next, { replace: true })
+      navigate(next ?? homePath(), { replace: true })
     } catch (err) {
       setError(signInErrorText(err))
       setBusy(false)
@@ -71,7 +70,11 @@ export function SignInLinkPage(): JSX.Element {
         </button>
         {error && (
           <Link
-            href={`/admin/login?next=${encodeURIComponent(next)}`}
+            href={
+              next
+                ? `/admin/login?next=${encodeURIComponent(next)}`
+                : '/admin/login'
+            }
             class={`${btnSm.ghost} self-center`}
           >
             {t('login.linkAgain')}

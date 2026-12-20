@@ -215,6 +215,16 @@ letzten 20 Zeilen der Ausgabe. Lass Passwörter, Ordner-Links und deine `databas
 Hier stehen nur Versionen, bei denen du etwas tun musst oder die sich beim Aktualisieren anders verhalten. Die
 neueste zuerst. Überspringst du mehrere Versionen, erledige alle, die älteste zuerst.
 
+### Nach 0.1.0: Ordner mit Gästen teilen
+
+Nichts einzurichten. Alle Ordner, die du schon hast, bleiben für **alle mit dem Link** offen. Verschickte Links
+funktionieren also weiter, unfertige Uploads auch. Das Dashboard markiert diese Ordner; klicke auf **Teilen**, um
+Personen einzuladen und den offenen Link auszuschalten. **Neue Ordner sind geschlossen**, bis du Personen einlädst
+oder den Link öffnest.
+
+Beim Aktualisieren gilt dasselbe wie unten bei den Konten: Sorge dafür, dass gerade niemand hochlädt. Dieses Update
+enthält die Migration `0006`, die nur Tabellen und Spalten hinzufügt.
+
 ### Nach 0.1.0: Konten
 
 Klappe hat jetzt ein Konto für den Inhaber statt nur eines Passworts. Lege **vor** dem Update ein neues Secret an,

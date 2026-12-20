@@ -6,6 +6,12 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 
 ## Unreleased
 
+- Share a folder with guests by email: they can view, or also upload, find their folders under "Shared with you", and
+  lose access as soon as you remove them. Without email, Klappe gives you an invite link to send. Migration `0006`.
+- New folders open only for people you invite. "Anyone with the link" is now a switch per folder; it stays on for
+  folders you already have, so their links keep working.
+- Files show who uploaded them. People with the link can type in a name, which is shown as not verified.
+- An unfinished upload of a signed-in person can only be continued or discarded by that person or by you.
 - Accounts: sign in with an emailed link or your own password, see where you are signed in and sign out
   everywhere. The owner password keeps working. **Before updating, add the `BETTER_AUTH_SECRET` secret**, or
   nobody can sign in: see [what each release needs](docs/UPDATE.md#6-what-each-release-needs). Migration `0005`.

@@ -16,7 +16,7 @@ import type {
   FeatureRequirement,
   FeatureUnavailableReason
 } from './features'
-import type { Role } from './roles'
+import type { FolderRole, Role } from './roles'
 
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
@@ -40,11 +40,15 @@ export const ERROR_CODES = [
   'UNAUTHORIZED',
   /** 403 signed in, but this role may not do it */
   'FORBIDDEN',
+  /** 403 signed in, but the folder is not shared with this person. Says nothing about the folder. */
+  'NO_ACCESS',
+  /** 409 inviting an owner or team member, who can open every folder already */
+  'ALREADY_ON_TEAM',
   /** 503 BETTER_AUTH_SECRET missing or too short: nobody can sign in, links keep working */
   'AUTH_NOT_CONFIGURED',
   /** 403 the feature is switched off or unavailable (details.feature) */
   'FEATURE_DISABLED',
-  /** 400 sign-in link unknown, used or expired */
+  /** 400 sign-in or invite link unknown, used or expired */
   'INVALID_TOKEN',
   /** 401 from Better Auth: no such account, or a wrong password */
   'INVALID_EMAIL_OR_PASSWORD',
@@ -84,7 +88,7 @@ export const ERROR_CODES = [
   'PARTS_MISSING',
   /** 404 */
   'FILE_NOT_FOUND',
-  /** 403 a link holder may delete only files uploaded from the same browser */
+  /** 403 only the team may delete files somebody else uploaded */
   'FILE_NOT_YOURS',
   /** 404 archive index outside 1..archives.length */
   'ZIP_ARCHIVE_NOT_FOUND',
@@ -203,12 +207,75 @@ export interface FolderSummaryDto {
   incompleteCount: number
   createdAt: number
   lastActivityAt: number
+  /** The folder's own switch. It also needs the feature `anyoneWithLink`. */
+  anyoneWithLink: boolean
 }
 
 /** GET /api/admin/folders */
 export interface FolderListDto {
   /** ordered by lastActivityAt desc */
   folders: FolderSummaryDto[]
+}
+
+/** Somebody a folder is shared with. */
+export interface FolderPersonDto {
+  userId: string
+  name: string
+  email: string
+  role: FolderRole
+  /** They have never signed in. */
+  pending: boolean
+  /** Their invite to this folder that is still open, also when they already have an account. */
+  invite: { expiresAt: number } | null
+}
+
+/** GET /api/admin/folders/:folderId/access */
+export interface FolderAccessDto {
+  /** In the order they were invited. */
+  people: FolderPersonDto[]
+}
+
+/** POST /api/admin/folders/:folderId/access, POST .../access/:userId/invite */
+export interface InviteResultDto {
+  person: FolderPersonDto
+  /**
+   * How they learn about it. `link`: no email went out, send `path` yourself; it signs them in once.
+   * `folder`: no email went out, and they have to sign in themselves, so `path` is the folder's own link.
+   */
+  delivery: 'email' | 'link' | 'folder'
+  path: string | null
+  /** Email is set up, but Cloudflare refused the message. */
+  emailFailed: boolean
+}
+
+/** POST /api/auth/accept-invite */
+export interface AcceptInviteDto {
+  sharePath: string
+}
+
+/** GET /api/shared-folders: what is shared with the signed-in person. */
+export interface SharedFolderListDto {
+  /** ordered by lastActivityAt desc, without expired ones */
+  folders: {
+    name: string
+    sharePath: string
+    role: FolderRole
+    expiresAt: number | null
+    lastActivityAt: number
+  }[]
+}
+
+/**
+ * Who uploaded a file, as far as the requester may know. Only the team gets the name of a team member;
+ * everybody else gets the instance's display name. Never an id, an email address or an instance role.
+ */
+export interface UploaderDto {
+  /** `link`: not signed in. Their `name` is whatever they typed: always show it as not verified. */
+  kind: 'team' | 'guest' | 'link'
+  /** null when there is none, or when the requester may not know it. */
+  name: string | null
+  /** The requester: this account, or this browser. */
+  you: boolean
 }
 
 export interface FileDto {
@@ -220,9 +287,8 @@ export interface FileDto {
   lastModified: number
   /** Completion time. */
   createdAt: number
-  /** Uploaded by someone signed in. */
-  uploadedByOwner: boolean
-  /** The requester may delete it: the owner any file, others what this browser uploaded. */
+  uploader: UploaderDto
+  /** The requester may delete it: the team any file, others their own unless they can only view. */
   canDelete: boolean
   /** Client path that collided, when this file was stored under a "(2)" name. */
   renamedFrom: string | null
@@ -237,7 +303,7 @@ export interface IncompleteUploadDto {
   size: number
   lastModified: number
   doneBytes: number
-  byOwner: boolean
+  uploader: UploaderDto
   updatedAt: number
 }
 
@@ -257,13 +323,17 @@ export interface ShareViewDto {
     lastActivityAt: number
   }
   branding: BrandingDto
-  /** True for a signed-in owner or team member. */
-  isOwner: boolean
-  /** Present only when isOwner: the folder id for /api/admin/folders/:folderId actions. */
-  ownerFolderId?: string
+  viewer: {
+    /** `guest`: the folder is shared with them. `link`: signed in or not, they only have the open link. */
+    kind: 'team' | 'guest' | 'link'
+    /** Upload, and delete their own files. */
+    canUpload: boolean
+  }
+  /** Only for the team: what /api/admin/folders/:folderId needs, and the folder's own link switch. */
+  manage?: { folderId: string; anyoneWithLink: boolean }
   /** Completed files, sorted by path (UTF-8 byte order). */
   files: FileDto[]
-  /** Unfinished upload sessions, sorted by clientPath. */
+  /** Unfinished uploads the requester may resume or cancel, sorted by clientPath. */
   incompleteUploads: IncompleteUploadDto[]
 }
 

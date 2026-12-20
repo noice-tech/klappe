@@ -13,6 +13,8 @@ import {
   FieldError,
   NewFolderDialog
 } from '../components/admin/new-folder-dialog'
+import { openLinksOn } from '../components/admin/open-link-field'
+import { ShareDialog } from '../components/admin/share-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
@@ -34,13 +36,11 @@ import {
 } from '../queries/folders'
 import { settingsQuery } from '../queries/settings'
 import { pageTitle } from '../state/branding'
-import { navigate } from '../state/router'
-import { handleOwnerError, loginUrl, session } from '../state/session'
+import { handleOwnerError, useTeamPage } from '../state/session'
 import { showToast } from '../state/toast'
 
 export function DashboardPage(): JSX.Element {
-  const s = session.value
-  const enabled = s?.authenticated === true
+  const enabled = useTeamPage()
 
   const { data: folders, error: foldersError } = useQuery({
     ...foldersQuery(),
@@ -54,6 +54,7 @@ export function DashboardPage(): JSX.Element {
 
   const error = foldersError ?? settingsError
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [sharing, setSharing] = useState<FolderSummaryDto | null>(null)
   const [extending, setExtending] = useState<FolderSummaryDto | null>(null)
   const [deleting, setDeleting] = useState<FolderSummaryDto | null>(null)
 
@@ -65,13 +66,7 @@ export function DashboardPage(): JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    if (s && !s.authenticated) {
-      navigate(loginUrl(), { replace: true })
-    }
-  }, [s?.authenticated])
-
-  if (!s?.authenticated) {
+  if (!enabled) {
     return <div class="py-24" aria-busy="true" />
   }
 
@@ -175,12 +170,17 @@ export function DashboardPage(): JSX.Element {
         ) : (
           <FolderTable
             folders={folders}
+            openLinks={openLinksOn(settings)}
+            onShare={setSharing}
             onEditExpiry={setExtending}
             onDelete={setDeleting}
           />
         )}
       </div>
 
+      {sharing && (
+        <ShareDialog folder={sharing} onClose={() => setSharing(null)} />
+      )}
       {extending && (
         <ExtendDialog
           folder={extending}
@@ -226,6 +226,10 @@ export function DashboardPage(): JSX.Element {
         <NewFolderDialog
           defaultExpiryDays={settings.defaultExpiryDays}
           onCreated={folderSaved}
+          onShare={(folder) => {
+            setDialogOpen(false)
+            setSharing(folder)
+          }}
           onClose={() => setDialogOpen(false)}
         />
       )}

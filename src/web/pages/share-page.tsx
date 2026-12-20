@@ -11,7 +11,7 @@ import { MAX_FILES_PER_DELETE } from '../../shared/constants'
 import { baseName } from '../../shared/paths'
 import { t, tn } from '../i18n'
 import { api } from '../lib/api-client'
-import { errorCodeOf, errorText } from '../lib/errors'
+import { accessLost, errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
 import { AttentionBanner } from '../components/share/attention-banner'
 import { DropZone, type DropPresentation } from '../components/share/drop-zone'
@@ -26,20 +26,24 @@ import {
 import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
 import { ProgressPanel } from '../components/share/progress-panel'
+import {
+  UploaderNameField,
+  uploaderName
+} from '../components/share/uploader-name-field'
 import { VideoDialog } from '../components/share/video-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
-import { body, btn, container, page } from '../components/ui'
+import { body, btn, container, credit, page } from '../components/ui'
 import { shareQuery } from '../queries/share'
 import { branding, pageTitle } from '../state/branding'
 import { createDownloadStore } from '../state/downloads'
 import { navigate, pathname, setLeaveGuard } from '../state/router'
-import { ownerSessionEnded, session } from '../state/session'
+import { handleOwnerError, ownerSessionEnded, session } from '../state/session'
 import { createShareStore } from '../state/share'
 import { showToast } from '../state/toast'
 import { createUploadStore, type FileUploadState } from '../upload'
-import { ExpiredPage } from './status-pages'
+import { ExpiredPage, NoAccessPage } from './status-pages'
 
 /** Warn before closing the tab while transfers run (registered only while needed: keeps bfcache). */
 function useBeforeUnload(active: boolean): void {
@@ -65,11 +69,13 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const uploads = useMemo(
     () =>
       createUploadStore(code, {
+        uploaderName,
         onFileReady: (file) => {
           store.insertFile(file)
           store.scheduleRefresh()
         },
-        onLinkInvalid: () => store.markLinkInvalid()
+        onLinkInvalid: () => store.markLinkInvalid(),
+        onRefused: () => void store.refresh()
       }),
     [code, store]
   )
@@ -90,8 +96,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
   const [watching, setWatching] = useState<FileDto | null>(null)
 
-  /** Signing out empties the cache: rendering again loads the folder as a guest. */
-  void session.value
+  /** Signing out empties the cache: rendering again loads the folder as somebody with the link. */
+  const signedIn = session.value?.authenticated === true
 
   const {
     data: view,
@@ -218,6 +224,10 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     return <ExpiredPage rateLimited={!linkInvalid} />
   }
 
+  if (error === 'NO_ACCESS') {
+    return <NoAccessPage />
+  }
+
   if (!view) {
     return (
       <div class={container}>
@@ -254,13 +264,14 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     )
   }
 
-  const isOwner = view.isOwner && Boolean(view.ownerFolderId)
-  const ownerFiles = view.files.filter((f) => f.uploadedByOwner)
+  const { viewer, manage } = view
+  const isOwner = viewer.kind === 'team'
+  const ownerFiles = view.files.filter((f) => f.uploader.kind === 'team')
 
   const receivedFiles =
     ownerFiles.length === 0
       ? view.files
-      : view.files.filter((f) => !f.uploadedByOwner)
+      : view.files.filter((f) => f.uploader.kind !== 'team')
 
   const displayName = branding.value.displayName.trim()
   const ownerName = displayName || t('share.ownerFallback')
@@ -325,10 +336,18 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       try {
         await api.deleteFiles(code, ids)
       } catch (e) {
+        if (handleOwnerError(e)) {
+          return
+        }
+
         if (isOwner && errorCodeOf(e) === 'FILE_NOT_YOURS') {
           ownerSessionEnded()
 
           return
+        }
+
+        if (accessLost(errorCodeOf(e)) || errorCodeOf(e) === 'FORBIDDEN') {
+          void store.refresh()
         }
 
         throw e
@@ -369,11 +388,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
         <div class={page}>
           <FolderHeading
             view={view}
-            owner={
-              isOwner
-                ? { folderId: view.ownerFolderId!, store, uploading }
-                : undefined
-            }
+            owner={manage && { ...manage, store, uploading }}
             actions={
               view.files.length > 0 && (
                 <DownloadAll
@@ -392,46 +407,52 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             }
           />
           <DownloadPanel store={downloads} />
-          <DropZone
-            onSources={uploads.add}
-            filesInput={filesInput}
-            folderInput={folderInput}
-            presentation={presentation}
-            ownerName={ownerName}
-            owner={isOwner}
-          />
-          <AttentionBanner
-            items={pendingIncomplete}
-            byOwnerLabel={
-              isOwner
-                ? t('attention.byYou')
-                : t('attention.byOwner', { ownerName })
-            }
-            onCancel={cancelIncomplete}
-            onChooseFiles={() => filesInput.current?.click()}
-            onChooseFolder={() => folderInput.current?.click()}
-          />
-          <ProgressPanel
-            snapshot={snapshot}
-            ownerName={ownerName}
-            owner={isOwner}
-            onPause={uploads.pause}
-            onResume={uploads.resume}
-            onCancel={(key) => {
-              const uploadId = snapshot.files.find(
-                (f) => f.key === key
-              )?.uploadId
+          {viewer.canUpload ? (
+            <>
+              <DropZone
+                onSources={uploads.add}
+                filesInput={filesInput}
+                folderInput={folderInput}
+                presentation={presentation}
+                ownerName={ownerName}
+                owner={isOwner}
+              />
+              {viewer.kind === 'link' && !signedIn && <UploaderNameField />}
+              <AttentionBanner
+                items={pendingIncomplete}
+                onCancel={cancelIncomplete}
+                onChooseFiles={() => filesInput.current?.click()}
+                onChooseFolder={() => folderInput.current?.click()}
+              />
+              <ProgressPanel
+                snapshot={snapshot}
+                ownerName={ownerName}
+                owner={isOwner}
+                onPause={uploads.pause}
+                onResume={uploads.resume}
+                onCancel={(key) => {
+                  const uploadId = snapshot.files.find(
+                    (f) => f.key === key
+                  )?.uploadId
 
-              void uploads.cancelFile(key).then(() => {
-                if (uploadId) {
-                  store.removeIncomplete(uploadId)
-                }
-              })
-            }}
-            onRetry={uploads.retryFile}
-            onDiscardAndRetry={(f) => void discardAndRetry(f)}
-            onClearFinished={uploads.clearFinished}
-          />
+                  void uploads.cancelFile(key).then(() => {
+                    if (uploadId) {
+                      store.removeIncomplete(uploadId)
+                    }
+                  })
+                }}
+                onRetry={uploads.retryFile}
+                onDiscardAndRetry={(f) => void discardAndRetry(f)}
+                onClearFinished={uploads.clearFinished}
+              />
+            </>
+          ) : (
+            view.files.length === 0 && (
+              <p class={credit} data-testid="folder-empty">
+                {t('files.emptyView')}
+              </p>
+            )
+          )}
           <OwnerFiles
             files={ownerFiles}
             allFiles={view.files}
@@ -495,7 +516,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
           onCancel={() => setPendingDelete(null)}
           fallbackFocus={() =>
             document.getElementById(
-              pendingDelete.files[0]?.uploadedByOwner
+              pendingDelete.files[0]?.uploader.kind === 'team'
                 ? 'owner-files-title'
                 : 'file-tree-title'
             ) ??

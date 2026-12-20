@@ -338,10 +338,18 @@ describe('zip handlers (local D1 + R2)', () => {
     fileCount: 0,
     createdAt: 1,
     lastActivityAt: 1,
-    createdByUserId: null
+    createdByUserId: null,
+    anyoneWithLink: true
   }
 
-  const share: ShareContext = { code: folder.code, folder, user: null }
+  const share: ShareContext = {
+    code: folder.code,
+    folder,
+    settings: {} as ShareContext['settings'],
+    viewer: { kind: 'link', canUpload: true },
+    user: null
+  }
+
   const contents = new Map<string, Uint8Array>()
   const ids = new Map<string, string>()
 

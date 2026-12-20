@@ -2,16 +2,17 @@
  * D1 schema (Drizzle) and shared queries. The SQL lives in migrations/; triggers there keep the folder
  * byte counters, path reservations and R2 cleanup queue, so application code never writes them.
  */
-import { and, eq, lt, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, lt, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import type { FileDto } from '../shared/api'
+import type { FileDto, IncompleteUploadDto } from '../shared/api'
 import type { FeatureId } from '../shared/features'
-import type { Role } from '../shared/roles'
+import type { FolderRole, Role } from '../shared/roles'
 import { ACTIVITY_DEBOUNCE_MS } from '../shared/constants'
 import { sharePath } from '../shared/slug'
 import type { SessionUser } from './lib/auth'
 import { ApiError } from './lib/errors'
+import { toUploaderDto } from './lib/uploader'
 
 export const settings = sqliteTable('settings', {
   id: integer().primaryKey(),
@@ -43,8 +44,35 @@ export const folders = sqliteTable('folders', {
   fileCount: integer().notNull().default(0),
   createdAt: integer().notNull(),
   lastActivityAt: integer().notNull(),
-  createdByUserId: text()
+  createdByUserId: text(),
+  /** Opens without signing in, while the feature of the same name is on. */
+  anyoneWithLink: integer({ mode: 'boolean' }).notNull().default(false)
 })
+
+export const folderAccess = sqliteTable(
+  'folder_access',
+  {
+    folderId: text().notNull(),
+    userId: text().notNull(),
+    role: text().$type<FolderRole>().notNull(),
+    invitedByUserId: text(),
+    createdAt: integer().notNull()
+  },
+  (t) => [primaryKey({ columns: [t.folderId, t.userId] })]
+)
+
+export const folderInvites = sqliteTable(
+  'folder_invites',
+  {
+    folderId: text().notNull(),
+    userId: text().notNull(),
+    tokenHash: text().notNull(),
+    emailed: integer({ mode: 'boolean' }).notNull(),
+    expiresAt: integer().notNull(),
+    createdAt: integer().notNull()
+  },
+  (t) => [primaryKey({ columns: [t.folderId, t.userId] })]
+)
 
 export const files = sqliteTable('files', {
   id: text().primaryKey(),
@@ -59,6 +87,8 @@ export const files = sqliteTable('files', {
   uploadedByUserId: text(),
   /** See lib/uploader.ts; null for signed-in people. */
   uploader: text(),
+  /** Typed by someone with the link, checked by nobody. */
+  uploaderName: text(),
   renamedFrom: text(),
   createdAt: integer().notNull()
 })
@@ -78,6 +108,7 @@ export const uploads = sqliteTable('uploads', {
   r2UploadId: text('r2_upload_id'),
   uploadedByUserId: text(),
   uploader: text(),
+  uploaderName: text(),
   status: text({ enum: ['active', 'completed'] })
     .notNull()
     .default('active'),
@@ -123,7 +154,9 @@ export const user = sqliteTable('user', {
   role: text().$type<Role>().notNull().default('guest'),
   banned: integer({ mode: 'boolean' }).notNull().default(false),
   banReason: text(),
-  banExpires: timestamp()
+  banExpires: timestamp(),
+  /** Someone signed in to this account at least once. Better Auth does not know this column. */
+  signedIn: integer({ mode: 'boolean' }).notNull().default(false)
 })
 
 export const session = sqliteTable('session', {
@@ -165,7 +198,9 @@ export const verification = sqliteTable('verification', {
 
 export type Db = ReturnType<typeof getDb>
 
-export type Settings = typeof settings.$inferSelect
+const { id: _id, ...settingsColumns } = getTableColumns(settings)
+
+export type Settings = Omit<typeof settings.$inferSelect, 'id'>
 
 export type Folder = typeof folders.$inferSelect
 
@@ -184,20 +219,47 @@ export const r2Keys = {
   logo: (id: string) => `branding/logo-${id}`
 } as const
 
-/** A resolved, non-expired share. */
+/** What somebody may do in one folder. Nobody else gets past `shareAccess`. */
+export interface FolderViewer {
+  /** `guest`: the folder is shared with them. `link`: signed in or not, they only have the open link. */
+  kind: 'team' | 'guest' | 'link'
+  /** Upload, resume and cancel uploads, and delete their own files. The team may change every file. */
+  canUpload: boolean
+}
+
+/** A resolved, non-expired share that this request may open. */
 export interface ShareContext {
   code: string
   folder: Folder
+  settings: Settings
+  viewer: FolderViewer
   /** Who is signed in on this request. */
   user: SessionUser | null
 }
 
-/** Owners and team members, who can do everything in every folder. */
-export const isTeam = (user: SessionUser | null) =>
-  user?.role === 'owner' || user?.role === 'member'
-
 export const settingsQuery = (db: Db) =>
-  db.select().from(settings).where(eq(settings.id, 1))
+  db.select(settingsColumns).from(settings).where(eq(settings.id, 1))
+
+/** In one query, because every request to a shared folder needs both. */
+export const folderByCode = (db: Db, code: string) =>
+  db
+    .select({ folder: folders, settings: settingsColumns })
+    .from(folders)
+    .innerJoin(settings, eq(settings.id, 1))
+    .where(eq(folders.code, code))
+
+/** The account a file or an upload belongs to, for its name (lib/uploader.ts). */
+export const uploaderAccount = { name: user.name, role: user.role }
+
+export const filesWithUploader = (db: Db) =>
+  db
+    .select({ file: files, account: uploaderAccount })
+    .from(files)
+    .leftJoin(user, eq(user.id, files.uploadedByUserId))
+
+export type FileWithUploader = Awaited<
+  ReturnType<typeof filesWithUploader>
+>[number]
 
 export async function loadSettings(db: Db): Promise<Settings> {
   const [s] = await settingsQuery(db)
@@ -240,10 +302,12 @@ export function toFolderSummary(f: Folder, incomplete: number, now: number) {
 
 /** `uploader` is the requesting browser's id (lib/uploader.ts). */
 export function toFileDto(
-  f: FileRow,
+  { file: f, account }: FileWithUploader,
   share: ShareContext,
   uploader: string | null
 ): FileDto {
+  const by = toUploaderDto(f, account, share, uploader)
+
   return {
     id: f.id,
     path: f.path,
@@ -251,13 +315,29 @@ export function toFileDto(
     crc32: f.crc32,
     lastModified: f.lastModified,
     createdAt: f.createdAt,
-    uploadedByOwner: f.uploadedByUserId !== null,
+    uploader: by,
     canDelete:
-      isTeam(share.user) ||
-      (share.user !== null && f.uploadedByUserId === share.user.id) ||
-      (uploader !== null && f.uploader === uploader),
+      share.viewer.kind === 'team' || (share.viewer.canUpload && by.you),
     renamedFrom: f.renamedFrom,
     downloadUrl: `/api/s/${share.code}/files/${f.id}`
+  }
+}
+
+export function toIncompleteDto(
+  u: Upload,
+  account: FileWithUploader['account'],
+  share: ShareContext,
+  uploader: string | null
+): IncompleteUploadDto {
+  return {
+    id: u.id,
+    clientPath: u.clientPath,
+    path: u.path,
+    size: u.size,
+    lastModified: u.lastModified,
+    doneBytes: u.doneBytes,
+    uploader: toUploaderDto(u, account, share, uploader),
+    updatedAt: u.updatedAt
   }
 }
 

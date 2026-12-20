@@ -113,6 +113,7 @@ export const folderRoutes = new Hono<OwnerEnv>()
               ? null
               : now + settings.defaultExpiryDays * DAY_MS,
           quotaBytes: body.quotaBytes ?? settings.defaultQuotaBytes,
+          anyoneWithLink: body.anyoneWithLink,
           createdAt: now,
           lastActivityAt: now,
           createdByUserId: c.var.user.id
@@ -143,7 +144,10 @@ export const folderRoutes = new Hono<OwnerEnv>()
         ...(body.expiry && {
           expiresAt: expiresAt(body.expiry, c.var.now, true)
         }),
-        ...(body.quotaBytes !== undefined && { quotaBytes: body.quotaBytes })
+        ...(body.quotaBytes !== undefined && { quotaBytes: body.quotaBytes }),
+        ...(body.anyoneWithLink !== undefined && {
+          anyoneWithLink: body.anyoneWithLink
+        })
       }
 
       if (Object.keys(changes).length > 0) {

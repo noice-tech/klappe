@@ -1,7 +1,7 @@
 /**
  * Title block of the shared page: folder name (h1) and a credit line.
  * Guests: file count, size, expiry (warning color in the last days) and "almost full".
- * Owner: file count, expiry (opens Link settings), storage of the quota; Copy link and a ⋯ menu
+ * Owner: file count, expiry (opens Link settings), storage of the quota; Share, Copy link and a ⋯ menu
  * (Link settings: expiry and New link; Delete folder) beside the title from `sm`, below the stats
  * on mobile. `actions` (Download all) and `note` (the download hint) form their own row under the
  * title block, so a long folder name keeps the full width.
@@ -26,13 +26,15 @@ import { navigate } from '../../state/router'
 import { handleOwnerError } from '../../state/session'
 import type { ShareStore } from '../../state/share'
 import { showToast } from '../../state/toast'
+import { ShareDialog } from '../admin/share-dialog'
 import { ConfirmDialog } from '../confirm-dialog'
 import { CopyButton } from '../copy-button'
 import { Dialog } from '../dialog'
 import { ExpiryFields, toExpiryInput, type ExpiryValue } from '../expiry-fields'
+import { Icon } from '../icon'
 import { MenuButton } from '../menu'
 import { showMeter } from '../progress-bar'
-import { btn, credit, field, focusRing, titleShare } from '../ui'
+import { btn, btnLead, credit, field, focusRing, titleShare } from '../ui'
 
 const DAY_MS = 86_400_000
 
@@ -44,6 +46,7 @@ const ALMOST_FULL = 0.8
 
 export interface OwnerControls {
   folderId: string
+  anyoneWithLink: boolean
   store: ShareStore
   /** True while uploads run on this page (the new-link confirmation warns about it). */
   uploading: boolean
@@ -98,7 +101,7 @@ export function FolderHeading({
   note?: ComponentChildren
 }): JSX.Element {
   const [dialog, setDialog] = useState<
-    'settings' | 'newLink' | 'delete' | null
+    'share' | 'settings' | 'newLink' | 'delete' | null
   >(null)
 
   const count = view.files.length
@@ -204,6 +207,15 @@ export function FolderHeading({
             data-testid="owner-bar"
             class="flex shrink-0 items-center gap-2 sm:mt-1"
           >
+            <button
+              type="button"
+              class={btnLead.secondary}
+              onClick={() => setDialog('share')}
+              data-testid="owner-share"
+            >
+              <Icon name="user-plus" />
+              {t('sharing.open')}
+            </button>
             <CopyButton
               text={() => shareUrl(folder.sharePath)}
               variant="secondary"
@@ -239,6 +251,16 @@ export function FolderHeading({
         </div>
       )}
 
+      {owner && dialog === 'share' && (
+        <ShareDialog
+          folder={{
+            id: owner.folderId,
+            name: folder.name,
+            anyoneWithLink: owner.anyoneWithLink
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {owner && dialog === 'settings' && (
         <LinkSettingsDialog
           folder={folder}

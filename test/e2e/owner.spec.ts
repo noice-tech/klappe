@@ -298,11 +298,11 @@ test.describe('owner', () => {
 
     expect(forged.status).toBe(401)
     const guestView = await guestApi.share(a.code)
-    expect(guestView.isOwner).toBe(false)
-    expect(guestView.ownerFolderId).toBeUndefined()
+    expect(guestView.viewer.kind).toBe('link')
+    expect(guestView.manage).toBeUndefined()
     const ownerView = await owner.share(a.code)
-    expect(ownerView.isOwner).toBe(true)
-    expect(ownerView.ownerFolderId).toBe(a.id)
+    expect(ownerView.viewer.kind).toBe('team')
+    expect(ownerView.manage?.folderId).toBe(a.id)
 
     const csrf = await owner.fetch(`/api/admin/folders/${a.id}`, {
       method: 'DELETE',

@@ -6,11 +6,13 @@ import {
   APIError,
   createAuthEndpoint,
   createAuthMiddleware,
+  getSessionFromCtx,
   sensitiveSessionMiddleware,
   setPassword
 } from 'better-auth/api'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { setSessionCookie } from 'better-auth/cookies'
+import { revokeUnprovenAccountAccess } from 'better-auth/db'
 import { betterAuth, type BetterAuthOptions } from 'better-auth/minimal'
 import { admin } from 'better-auth/plugins/admin'
 import { magicLink } from 'better-auth/plugins/magic-link'
@@ -25,11 +27,19 @@ import {
   SESSION_TTL_SECONDS,
   SIGN_IN_LINK_PATH
 } from '../../shared/constants'
+import type { AcceptInviteDto } from '../../shared/api'
 import { accessControl, roles, type Role } from '../../shared/roles'
-import { displayNameSchema, loginSchema } from '../../shared/schemas'
+import {
+  displayNameSchema,
+  loginSchema,
+  signInLinkSchema
+} from '../../shared/schemas'
+import { sharePath } from '../../shared/slug'
 import {
   account,
+  folders,
   getDb,
+  isExpired,
   loadSettings,
   session,
   user,
@@ -38,6 +48,7 @@ import {
 import { IS_DEV } from '../env'
 import { emailLocale, sendEmail, signInEmail, type EmailLocale } from './email'
 import { errorMessage } from './errors'
+import { claimFirstSignIn, copiedLinkSignsInAgain, takeInvite } from './invites'
 import { hashPassword, verifyPassword } from './password'
 
 /** The account of whoever runs the instance: OWNER_PASSWORD signs in to it. Migration 0005 uses the id too. */
@@ -231,6 +242,74 @@ const klappePlugin = {
         return ctx.json({ success: true })
       }
     ),
+    /**
+     * Uses up an invite link and answers with the folder's path. The link signs in to a guest's account
+     * when it was emailed (it proves the mailbox), when nobody has signed in to that account before, or
+     * with `copiedLinkSignsInAgain`. Otherwise whoever copied the link could become that person: they
+     * sign in as usual instead.
+     */
+    acceptInvite: createAuthEndpoint(
+      '/accept-invite',
+      { method: 'POST', body: signInLinkSchema },
+      async (ctx) => {
+        const { internalAdapter } = ctx.context
+        const invite = await takeInvite(db, ctx.body.token, Date.now())
+
+        const [[folder], invited] = invite
+          ? await Promise.all([
+              db.select().from(folders).where(eq(folders.id, invite.folderId)),
+              internalAdapter.findUserById(invite.userId)
+            ])
+          : [[], null]
+
+        if (
+          !invite ||
+          !invited ||
+          !folder ||
+          isExpired(folder.expiresAt, Date.now())
+        ) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'INVALID_TOKEN',
+            message: 'This invite is unknown, used or expired'
+          })
+        }
+
+        const answer: AcceptInviteDto = {
+          sharePath: sharePath(folder.slug, folder.showSlug, folder.code)
+        }
+
+        const proves = invite.emailed && !invited.emailVerified
+        const current = await getSessionFromCtx(ctx)
+
+        if (current?.user.id === invited.id && !proves) {
+          return ctx.json(answer)
+        }
+
+        if (
+          toSessionUser(invited).role !== 'guest' ||
+          !(
+            invite.emailed ||
+            copiedLinkSignsInAgain(env, invited) ||
+            (await claimFirstSignIn(db, invited.id))
+          )
+        ) {
+          return ctx.json(answer)
+        }
+
+        const guest = proves
+          ? ((await revokeUnprovenAccountAccess(ctx, invited.id)) ?? invited)
+          : invited
+
+        if (current && current.user.id !== guest.id) {
+          await internalAdapter.deleteSession(current.session.token)
+        }
+
+        const created = await internalAdapter.createSession(guest.id)
+        await setSessionCookie(ctx, { session: created, user: guest })
+
+        return ctx.json(answer)
+      }
+    ),
     /** A first password. Changing one needs the current password (`/change-password`) or the owner password. */
     setFirstPassword: createAuthEndpoint(
       '/set-password',
@@ -376,6 +455,13 @@ export const authOptions = (secret: string) =>
       database: { validateSchema: true }
     },
     databaseHooks: {
+      session: {
+        create: {
+          async after(created) {
+            await claimFirstSignIn(db, created.userId)
+          }
+        }
+      },
       user: {
         create: {
           async before(data, ctx) {

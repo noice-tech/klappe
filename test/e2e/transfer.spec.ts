@@ -89,7 +89,7 @@ test.describe('transfer', () => {
         f.mtimeMs
       )
       expect(dto.renamedFrom, f.uploadPath).toBeNull()
-      expect(dto.uploadedByOwner).toBe(false)
+      expect(dto.uploader.kind).toBe('link')
     }
 
     await expectFileTree(
@@ -209,8 +209,8 @@ test.describe('transfer', () => {
     }
 
     expect(
-      view.files.find((f) => f.path === exportFile.uploadPath)!.uploadedByOwner
-    ).toBe(true)
+      view.files.find((f) => f.path === exportFile.uploadPath)!.uploader.kind
+    ).toBe('team')
     expect(view.incompleteUploads).toEqual([])
     expect(view.folder.reservedBytes).toBe(0)
     expect(view.folder.usedBytes).toBe(
@@ -244,7 +244,7 @@ test.describe('transfer', () => {
     const dup = fx.byUploadPath('camera', 'Shoot_Day1/Camera-B/C0001.mov')
     await expectFileTree(
       guest,
-      view.files.filter((x) => !x.uploadedByOwner).map((x) => x.path)
+      view.files.filter((x) => x.uploader.kind !== 'team').map((x) => x.path)
     )
 
     const dupSaved = await saveDownload(
@@ -501,8 +501,8 @@ test.describe('transfer', () => {
     await ownerPage.getByTestId('confirm-ok').click()
     await expect(bin(ownerPage)).toHaveCount(0)
 
-    const { files, ownerFolderId } = await owner.share(folder.code)
+    const { files, manage } = await owner.share(folder.code)
     expect(files).toEqual([])
-    await owner.deleteFolder(ownerFolderId!)
+    await owner.deleteFolder(manage!.folderId)
   })
 })

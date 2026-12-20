@@ -156,7 +156,7 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   const created = await call('/api/admin/folders', {
     method: 'POST',
     cookie,
-    json: { name: 'Café Spot — Final' }
+    json: { name: 'Café Spot — Final', anyoneWithLink: true }
   })
 
   expect(created.status).toBe(201)
@@ -211,12 +211,12 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   expect((await call(`/api/s/${a.code}`)).body).toMatchObject({
     folder: { name: 'Café Spot — Final' },
     branding: { displayName: 'Nordlicht Film' },
-    isOwner: false,
+    viewer: { kind: 'link', canUpload: true },
     files: []
   })
   expect((await call(`/api/s/${a.code}`, { cookie })).body).toMatchObject({
-    isOwner: true,
-    ownerFolderId: a.id
+    viewer: { kind: 'team', canUpload: true },
+    manage: { folderId: a.id, anyoneWithLink: true }
   })
 
   const stale = await bytesOf(`/old-name-${a.code}?x=1`, {

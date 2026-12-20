@@ -403,7 +403,7 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     s.error = error
   }
 
-  /** LINK_INVALID or a lost permission: nothing else can succeed. */
+  /** The folder no longer opens, or a lost permission: nothing else can succeed. */
   private failAll(code: AnyErrorCode): void {
     if (this.fatal !== null) {
       return

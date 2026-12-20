@@ -80,6 +80,9 @@ function FullBadge({ ratio }: { ratio: number }): JSX.Element | null {
 
 export interface FolderTableProps {
   folders: readonly FolderSummaryDto[]
+  /** False while "Anyone with the link" is off in Settings: then no folder is open. */
+  openLinks: boolean
+  onShare: (folder: FolderSummaryDto) => void
   onEditExpiry: (folder: FolderSummaryDto) => void
   onDelete: (folder: FolderSummaryDto) => void
 }
@@ -88,6 +91,8 @@ const cellText = 'text-base/6 sm:text-sm/6'
 
 export function FolderTable({
   folders,
+  openLinks,
+  onShare,
   onEditExpiry,
   onDelete
 }: FolderTableProps): JSX.Element {
@@ -163,6 +168,14 @@ export function FolderTable({
                       date: formatDay(f.lastActivityAt, now)
                     })}
                   </time>
+                  {openLinks && f.anyoneWithLink && !f.expired && (
+                    <>
+                      {' · '}
+                      <Badge testid="folder-open-link">
+                        {t('sharing.anyone')}
+                      </Badge>
+                    </>
+                  )}
                 </p>
                 <p
                   class={`${credit} flex flex-wrap items-center gap-x-2 sm:hidden`}
@@ -254,6 +267,12 @@ export function FolderTable({
                   </>
                 ) : (
                   <>
+                    <IconButton
+                      icon="user-plus"
+                      label={t('dashboard.shareFolder', { name: f.name })}
+                      onClick={() => onShare(f)}
+                      testid="folder-share"
+                    />
                     <CopyButton
                       text={() => shareUrl(f.sharePath)}
                       variant="secondary"

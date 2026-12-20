@@ -304,13 +304,13 @@ interface StepContext {
   graceCutoff: number
 }
 
-/** Sessions nobody came back to, and sign-in links nobody used. */
+/** Sessions nobody came back to, and sign-in and invite links nobody used. */
 async function deleteExpiredSignIns({
   env,
   now,
   meter
 }: StepContext): Promise<void> {
-  for (const table of ['session', 'verification']) {
+  for (const table of ['session', 'verification', 'folder_invites']) {
     meter.d1()
     await env.DB.prepare(`DELETE FROM ${table} WHERE expires_at <= ?`)
       .bind(now)

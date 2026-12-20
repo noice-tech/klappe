@@ -15,6 +15,7 @@ import {
   formatDay,
   formatNumber
 } from '../../lib/format'
+import { uploaderLabel } from '../../lib/uploader-name'
 import { Badge } from '../badge'
 import { CopyButton } from '../copy-button'
 import { Icon, fileGlyph } from '../icon'
@@ -29,6 +30,7 @@ export interface FileRowProps {
   file: FileDto
   /** Indentation level in the tree (0 = top). */
   depth?: number
+  /** The team sees who of them uploaded a file; for everybody else the section title says it. */
   isOwner: boolean
   onDelete: (file: FileDto) => void
   onWatch: (file: FileDto) => void
@@ -37,13 +39,11 @@ export interface FileRowProps {
 function Details({
   file,
   id,
-  isOwner,
   onDelete,
   onKeyDown
 }: {
   file: FileDto
   id: string
-  isOwner: boolean
   onDelete: (file: FileDto) => void
   onKeyDown: (e: TargetedKeyboardEvent<HTMLDivElement>) => void
 }): JSX.Element {
@@ -76,10 +76,8 @@ function Details({
           {formatDateTime(file.lastModified)}
         </dd>
         <dt class="font-medium text-ink">{t('files.uploadedBy')}</dt>
-        <dd class="text-muted">
-          {file.uploadedByOwner
-            ? t(isOwner ? 'files.byYou' : 'files.byOwner')
-            : t(!isOwner && file.canDelete ? 'files.byYou' : 'files.byLink')}
+        <dd class="text-muted [overflow-wrap:anywhere]" data-field="uploader">
+          {uploaderLabel(file.uploader)}
         </dd>
         {file.renamedFrom && (
           <>
@@ -195,6 +193,14 @@ export function FileRow({
             <span aria-hidden="true"> · </span>
             {formatDay(file.createdAt)}
           </p>
+          {(isOwner || file.uploader.kind !== 'team') && (
+            <p
+              class={`${credit} [overflow-wrap:anywhere]`}
+              data-testid="file-uploader"
+            >
+              {uploaderLabel(file.uploader)}
+            </p>
+          )}
         </div>
       </div>
       <p class="text-right text-muted tabular-nums max-sm:hidden">
@@ -231,7 +237,6 @@ export function FileRow({
         <Details
           file={file}
           id={id}
-          isOwner={isOwner}
           onDelete={onDelete}
           onKeyDown={onDetailsKey}
         />

@@ -7,7 +7,7 @@ import { useEffect } from 'preact/hooks'
 import { t } from '../i18n'
 import { Link } from '../components/link'
 import { branding, pageTitle } from '../state/branding'
-import { session } from '../state/session'
+import { homePath, isTeam, logout, session } from '../state/session'
 import { body, btnSm, container, slate, titlePage } from '../components/ui'
 
 export function StatusLayout({
@@ -62,7 +62,7 @@ export function ExpiredPage({
     }
   }, [])
   const ownerName = branding.value.displayName.trim()
-  const owner = session.value?.authenticated === true
+  const home = homePath()
 
   return (
     <StatusLayout
@@ -70,8 +70,14 @@ export function ExpiredPage({
       eyebrow={t('expired.slate')}
       title={t('expired.title')}
       action={
-        <Link href={owner ? '/admin' : '/'} class={btnSm.secondary}>
-          {owner ? t('nav.dashboard') : t('notFound.home')}
+        <Link href={home} class={btnSm.secondary}>
+          {t(
+            home === '/'
+              ? 'notFound.home'
+              : isTeam()
+                ? 'nav.dashboard'
+                : 'nav.shared'
+          )}
         </Link>
       }
     >
@@ -82,6 +88,47 @@ export function ExpiredPage({
             ? t('expired.askOwnerNamed', { ownerName })
             : t('expired.askOwner')}
       </p>
+    </StatusLayout>
+  )
+}
+
+/** Signed in, but the folder is not shared with this account. It says nothing about the folder. */
+export function NoAccessPage(): JSX.Element {
+  useEffect(() => {
+    pageTitle.value = t('noAccess.title')
+
+    return () => {
+      pageTitle.value = ''
+    }
+  }, [])
+  const user = session.value?.user
+
+  return (
+    <StatusLayout
+      testid="no-access-page"
+      eyebrow={t('noAccess.slate')}
+      title={t('noAccess.title')}
+      action={
+        <div class="flex flex-wrap gap-3">
+          <Link href={homePath()} class={btnSm.secondary}>
+            {t('nav.shared')}
+          </Link>
+          <button
+            type="button"
+            class={btnSm.ghost}
+            onClick={() => void logout().catch(() => undefined)}
+          >
+            {t('noAccess.switch')}
+          </button>
+        </div>
+      }
+    >
+      <p>{t('noAccess.ask')}</p>
+      {user && (
+        <p class="[overflow-wrap:anywhere]">
+          {t('noAccess.signedInAs', { email: user.email ?? user.name })}
+        </p>
+      )}
     </StatusLayout>
   )
 }

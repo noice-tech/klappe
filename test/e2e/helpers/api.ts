@@ -196,8 +196,14 @@ export class KlappeApi {
     return this.ok<SessionDto>('GET', '/api/session')
   }
 
+  /** Open for anyone with the link, unless `req` says otherwise. */
   createFolder(req: CreateFolderRequest): Promise<FolderSummaryDto> {
-    return this.ok<FolderSummaryDto>('POST', '/api/admin/folders', req, 201)
+    return this.ok<FolderSummaryDto>(
+      'POST',
+      '/api/admin/folders',
+      { anyoneWithLink: true, ...req },
+      201
+    )
   }
 
   getFolder(folderId: string): Promise<FolderSummaryDto> {

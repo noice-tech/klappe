@@ -49,7 +49,7 @@ async function newFolder(cookie: string, name: string) {
     await call('/api/admin/folders', {
       method: 'POST',
       cookie,
-      json: { name, expiry: { kind: 'never' } }
+      json: { name, expiry: { kind: 'never' }, anyoneWithLink: true }
     })
   ).body as FolderSummaryDto
 }

@@ -1,23 +1,16 @@
 /**
- * Who uploaded a file, without accounts: a random id in an HttpOnly cookie identifies the browser.
+ * Who uploaded a file, and which name a viewer gets to see for it. Without accounts, a random id in an HttpOnly cookie identifies the browser.
  * D1 stores only its SHA-256, and a file can be deleted through the link by the browser that started it.
  */
 import type { Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { UPLOADER_COOKIE, UPLOADER_TTL_MS } from '../../shared/constants'
 import { isValidId, newId } from '../../shared/ids'
+import type { UploaderDto } from '../../shared/api'
+import type { FileRow, ShareContext } from '../db'
 import type { AppEnv } from '../env'
-
-async function hash(id: string): Promise<string> {
-  const buf = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(id)
-  )
-
-  return [...new Uint8Array(buf)]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-}
+import { sha256Hex } from './hash'
+import type { SessionUser } from './auth'
 
 /** Stored form of this browser's uploader id, or null when it has none. */
 export async function currentUploader<E extends AppEnv>(
@@ -25,7 +18,7 @@ export async function currentUploader<E extends AppEnv>(
 ): Promise<string | null> {
   const id = getCookie(c, UPLOADER_COOKIE)
 
-  return id && isValidId(id) ? hash(id) : null
+  return id && isValidId(id) ? sha256Hex(id) : null
 }
 
 /**
@@ -45,5 +38,41 @@ export async function ensureUploader<E extends AppEnv>(
     maxAge: UPLOADER_TTL_MS / 1000
   })
 
-  return hash(id)
+  return sha256Hex(id)
+}
+
+/**
+ * The only place that decides which name somebody sees on a file or upload. The team sees everybody's
+ * own name. Guests and people with the link get the instance's display name for the whole team, and only
+ * guests get the names of other guests.
+ */
+export function toUploaderDto(
+  by: Pick<FileRow, 'uploadedByUserId' | 'uploader' | 'uploaderName'>,
+  account: Pick<SessionUser, 'name' | 'role'> | null,
+  { viewer, user, settings }: ShareContext,
+  uploader: string | null
+): UploaderDto {
+  if (!account) {
+    return {
+      kind: 'link',
+      name: by.uploaderName,
+      you: uploader !== null && by.uploader === uploader
+    }
+  }
+
+  const you = user !== null && by.uploadedByUserId === user.id
+
+  if (account.role === 'guest') {
+    return {
+      kind: 'guest',
+      name: you || viewer.kind !== 'link' ? account.name : null,
+      you
+    }
+  }
+
+  return {
+    kind: 'team',
+    name: viewer.kind === 'team' ? account.name : settings.displayName || null,
+    you
+  }
 }

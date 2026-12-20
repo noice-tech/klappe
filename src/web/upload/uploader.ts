@@ -36,6 +36,8 @@ export type KlappeFile = UppyFile<UploadMeta, UploadBody>
 
 interface Options extends PluginOpts {
   code: string
+  /** Typed by someone with the link. */
+  uploaderName: () => string | undefined
 }
 
 /** A part PUT's progress may stall this long (half-open connection after sleep) before a retry. */
@@ -247,7 +249,8 @@ export class KlappeUploader extends BasePlugin<
     const init = await api.initUpload(code, {
       clientPath: file.meta.clientPath,
       size: data.size,
-      lastModified: data.lastModified
+      lastModified: data.lastModified,
+      uploaderName: this.opts.uploaderName()
     })
 
     signal.throwIfAborted()

@@ -213,6 +213,15 @@ Open an [issue](https://github.com/noice-tech/klappe/issues) with your old versi
 Only releases that need something from you, or that behave differently while updating, are listed here.
 Newest first. If you skip several versions, do all of them, oldest first.
 
+### After 0.1.0: sharing with guests
+
+Nothing to set up. Every folder you already have stays open for **anyone with the link**, so links you sent keep
+working, and so do unfinished uploads. The dashboard marks these folders; click **Share** to invite people and
+switch the open link off. **New folders are closed** until you invite people or open the link.
+
+While updating, the same applies as for accounts below: make sure that nobody is uploading. This update contains the
+migration `0006`, which only adds tables and columns.
+
 ### After 0.1.0: accounts
 
 Klappe now has an account for the owner instead of only a password. **Before** you update, add a new secret, or

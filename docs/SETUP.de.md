@@ -2,7 +2,7 @@
 
 Für die Person, die Klappe jeden Tag benutzt; Entwicklerwissen ist nicht nötig. Es dauert etwa
 20 Minuten. Am Ende hast du deine eigene Transfer-Seite, dein Passwort und einen ersten
-Ordner-Link zum Teilen. English: [SETUP.md](SETUP.md)
+Ordner zum Teilen. English: [SETUP.md](SETUP.md)
 
 **Du brauchst** ein kostenloses **Cloudflare**-Konto, ein kostenloses **GitHub**-Konto
 ([github.com/signup](https://github.com/signup)), in dem Cloudflare deine Kopie von Klappe ablegt,
@@ -45,36 +45,57 @@ wenn R2 eingeschaltet ist.
    **„Abort incomplete multipart uploads“** bearbeiten und auf **30 Tage** setzen. Sonst verwirft
    Cloudflare einen unfertigen großen Upload 7 Tage nach seinem _Start_, auch wenn noch jemand hochlädt.
 
-## 3. Anmelden und den ersten Link schicken
+## 3. Anmelden und den ersten Ordner teilen
 
 1. Unter **Workers & Pages → klappe** steht deine Adresse, zum Beispiel
    `https://klappe.dein-name.workers.dev`. Öffne sie mit **/admin** am Ende, gib dein Passwort ein
    und setze ein Lesezeichen. Du bleibst in diesem Browser angemeldet, solange du mindestens
-   einmal im Jahr vorbeikommst. Wer den Link hat, braucht nie ein Passwort.
-2. Optional: Unter **Einstellungen** legst du deinen Namen, Logo und Akzentfarbe fest (alle mit dem Link sehen sie auf jeder geteilten Seite), dazu die Standard-Laufzeit und die Speicherlimits.
-3. Klicke auf **Neuer Ordner**, gib einen Namen ein, den alle mit dem Link wiedererkennen (zum Beispiel
+   einmal im Jahr vorbeikommst.
+2. Optional: Unter **Einstellungen** legst du deinen Namen, Logo und Akzentfarbe fest (alle, die einen Ordner öffnen, sehen sie), dazu die Standard-Laufzeit und die Speicherlimits.
+3. Klicke auf **Neuer Ordner**, gib einen Namen ein, den alle Beteiligten wiedererkennen (zum Beispiel
    „Müller Imagefilm – Rohmaterial“), wähle, wie lange der Link gilt (7, 30 oder 90 Tage, ein Datum
-   oder unbegrenzt), und klicke auf **Ordner anlegen**. Kopiere den Link und schicke ihn an alle, die ihn brauchen.
+   oder unbegrenzt), und klicke auf **Ordner anlegen**.
+4. Klicke auf **Personen einladen** und teile den Ordner. Oder setze vor dem Anlegen den Haken bei **Alle mit dem
+   Link** und verschicke einfach den Link.
 
 Der Link sieht so aus: `https://…/mueller-imagefilm-rohmaterial-k7p2xq9mfa3d`. Die 12 Zeichen am
-Ende sind der Schlüssel: Wer den Link hat, kann in den Ordner hochladen und daraus herunterladen.
+Ende sind der Schlüssel.
 
-**Wer den Link hat**, sieht deinen Namen und dein Logo, den Ordnernamen, die vorhandenen Dateien und
-**Alles herunterladen**. Kamerakarten oder Ordner lassen sich auf die Seite ziehen (oder über
+**Einen Ordner mit Gästen teilen:** Öffne den Ordner und klicke auf **Teilen**. Gib E-Mail-Adresse und Namen ein und
+wähle, was die Person darf: **Darf ansehen** heißt ansehen und herunterladen, **Darf hochladen** heißt zusätzlich
+hochladen und eigene Dateien löschen. Die Person bekommt eine E-Mail mit einem Link, der 7 Tage und nur einmal gilt
+und sie anmeldet; danach findet sie den Ordner unter **Mit Ihnen geteilt**. Im selben Fenster siehst du, wer Zugriff
+hat, schickst eine Einladung noch einmal und entfernst Personen. Wer entfernt wird, ist sofort ausgesperrt, außer **Alle mit dem Link** ist eingeschaltet. Gäste
+sehen an deinen Dateien den Anzeigenamen aus den Einstellungen, nie deinen eigenen Namen oder deine E-Mail-Adresse,
+und außerdem die Namen der anderen Gäste im selben Ordner.
+
+Ohne E-Mail auf deiner Instanz ([Abschnitt 5](#anmeldelinks-per-e-mail)) zeigt Klappe dir den Einladungslink, und du
+verschickst ihn selbst. Wer ihn zuerst öffnet, ist als dieser Gast angemeldet; schicke ihn also nur an diese Person.
+Um sich später oder auf einem anderen Gerät wieder anzumelden, braucht ein solcher Gast einen neuen Link: Klicke auf
+**Erneut senden**. Oder schalte Passwörter ein (Abschnitt 5), dann kann er auf der Seite **Konto** eines festlegen.
+
+**Alle mit dem Link:** Ordner sind anfangs geschlossen. Im selben Fenster kannst du erlauben, dass alle, die den Link
+haben, den Ordner ohne Anmeldung öffnen und hochladen. Das Dashboard markiert diese Ordner. Schalte es aus, wenn du es
+nicht mehr brauchst; eingeladene Personen behalten ihren Zugriff. Unter **Einstellungen → Teilen** schaltest du es für
+alle Ordner auf einmal aus.
+
+**Wer einen Ordner öffnet**, sieht deinen Namen und dein Logo, den Ordnernamen, die vorhandenen Dateien und
+**Alles herunterladen**. Zum Hochladen lassen sich Kamerakarten oder Ordner auf die Seite ziehen (oder über
 **Dateien auswählen** / **Ordner auswählen** hinzufügen), und die Ordnerstruktur bleibt erhalten.
 Dateien, die du hochlädst, erscheinen unter deinem Namen. Selbst hochgeladene Dateien lassen sich
 wieder löschen: neben der Datei auf **ⓘ** klicken, dann auf **Datei löschen**, oder bei einem
-Ordner auf den Papierkorb. Das geht nur in dem Browser, aus dem die Dateien kamen, solange dessen
-Cookies erhalten bleiben. Du kannst jede Datei und jeden Ordner löschen.
+Ordner auf den Papierkorb. Ohne Konto geht das nur in dem Browser, aus dem die Dateien kamen, solange dessen
+Cookies erhalten bleiben; ein eingetippter Name erscheint als „nicht geprüft“. Du kannst jede Datei und jeden Ordner löschen.
 
 **Videos ansehen:** Ein Klick auf den Namen spielt das Video ab, ohne es vorher herunterzuladen. Was
 läuft, hängt vom Browser ab: H.264 in MP4 oder MOV geht überall, ProRes oder DNxHR muss man meist herunterladen.
 
 **Unterbrochene Uploads** (Laptop zugeklappt, WLAN weg, Browser neu gestartet) erscheinen als
 „N Dateien wurden nicht fertig hochgeladen“. Wer dieselben Dateien noch einmal auswählt oder
-hineinzieht, in jedem Browser, schickt nur die fehlenden Teile.
+hineinzieht, in jedem Browser, schickt nur die fehlenden Teile. Gäste müssen dafür als dieselbe Person
+angemeldet sein.
 
-**Öffnest du einen Ordner-Link angemeldet**, erscheint oben eine Leiste: Laufzeit ändern, belegten
+**Öffnest du einen Ordner-Link angemeldet**, erscheinen oben deine Bedienelemente: teilen, Laufzeit ändern, belegten
 Platz sehen, Link kopieren, **neuen Link** erzeugen (der alte gilt sofort nicht mehr) sowie Dateien
 oder den ganzen Ordner löschen.
 
@@ -96,14 +117,15 @@ Links funktionieren weiter.
 
 Das **Inhaber-Passwort** (`OWNER_PASSWORD`) funktioniert immer und braucht sonst nichts. Mit einer E-Mail-Adresse
 kannst du dich auch über einen Link per E-Mail oder mit einem eigenen Passwort anmelden. Was bei dir möglich ist,
-zeigt Klappe unter **Einstellungen → Anmeldung**; dort schaltest du es ein oder aus:
+zeigt Klappe unter **Einstellungen**; dort schaltest du es ein oder aus:
 
 <!-- features: checked against src/shared/features.ts by test/unit/docs.test.ts -->
 
-| Funktion                           | Braucht                                | Anfangs |
-| ---------------------------------- | -------------------------------------- | ------- |
-| Anmelden mit E-Mail und Passwort   | Tarif Workers Paid                     | Aus     |
-| Anmelden mit einem Link per E-Mail | E-Mail-Versand über eine eigene Domain | An      |
+| Funktion                            | Braucht                                | Anfangs |
+| ----------------------------------- | -------------------------------------- | ------- |
+| Ordner für alle mit dem Link öffnen |                                        | An      |
+| Anmelden mit E-Mail und Passwort    | Tarif Workers Paid                     | Aus     |
+| Anmelden mit einem Link per E-Mail  | E-Mail-Versand über eine eigene Domain | An      |
 
 Alle Secrets und Variablen unten findest du unter **Workers & Pages → klappe → Settings → Variables and Secrets**.
 Nach einer Änderung speichern und deployen.
@@ -123,7 +145,8 @@ E-Mail funktioniert alles andere weiter.
    `klappe@deine-domain.de`. Auch **OWNER_EMAIL** muss gesetzt sein.
 3. **Im kostenlosen Tarif** stellt Cloudflare nur an Adressen zu, die du bestätigt hast: Trage deine unter **Compute →
    Email Service → Email Routing → Destination Addresses** ein und bestätige die E-Mail, die du bekommst. Workers
-   Paid sendet an alle; 3.000 E-Mails im Monat sind enthalten.
+   Paid sendet an alle; 3.000 E-Mails im Monat sind enthalten. Das gilt auch für Einladungen: Lässt
+   sich eine E-Mail an einen Gast nicht senden, zeigt Klappe dir den Link zum Verschicken.
 4. Gib auf der Anmeldeseite deine Adresse ein und klicke auf **Anmeldelink per E-Mail senden**. Der Link gilt
    15 Minuten und nur einmal. Klappe verrät nicht, ob es zu einer Adresse ein Konto gibt. Prüfe sie also, wenn nichts
    ankommt.
@@ -204,6 +227,8 @@ Browsers und ZIPs über 4 GiB in Windows Explorer, 7-Zip oder dem macOS-Archivie
 | **Es kommt kein Anmeldelink an**                                    | Im Spam-Ordner nachsehen und die Adresse prüfen. Im kostenlosen Tarif muss die Adresse bei Cloudflare bestätigt sein (Abschnitt 5). Bis dahin hilft **Mit dem Inhaber-Passwort anmelden**. |
 | **Du hast dein eigenes Passwort vergessen**                         | Mit einem Anmeldelink oder dem Inhaber-Passwort anmelden und auf der Seite **Konto** ein neues festlegen (Abschnitt 5). Deine Ordner sind davon nicht betroffen.                           |
 | **„Zu viele Versuche“**                                             | Falsche Passwörter oder Links wurden zu oft probiert. Eine Minute warten.                                                                                                                  |
+| Ein Gast sieht **„Sie haben keinen Zugriff“**                       | Er ist mit einer Adresse angemeldet, mit der der Ordner nicht geteilt ist. Die Seite zeigt, mit welcher: Lade diese Adresse ein oder lass ihn das Konto wechseln.                          |
+| Jemand mit einem Ordner-Link muss sich **anmelden**                 | Der Ordner ist geschlossen. Lade die Person ein oder schalte für diesen Ordner **Alle mit dem Link** ein (Abschnitt 3).                                                                    |
 | Jemand sieht **„abgelaufen oder der Link ist falsch“**              | Im Dashboard prüfen, ob der Ordner abgelaufen ist, ob du einen neuen Link erzeugt hast und ob der ganze Link kopiert wurde.                                                                |
 | **Tageskontingent aufgebraucht** / Cloudflare-Fehler **1027**       | Bis 00:00 UTC warten; Uploads laufen von selbst weiter. Neu laden hilft nicht. Siehe Abschnitt 6.                                                                                          |
 | **„Dieser Transfer-Ordner ist voll“** / **„Der Speicher ist voll“** | Limit in den Einstellungen erhöhen, alte Ordner löschen oder unfertige Uploads auf der Ordnerseite abbrechen.                                                                              |

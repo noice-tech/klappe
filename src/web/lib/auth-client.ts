@@ -16,5 +16,7 @@ export const authClient = createAuthClient({
 })
 
 /** For the Worker's own sign-in endpoints, which Better Auth's client does not know. */
-export const postAuth = (path: string, body: Record<string, string>) =>
-  authClient.$fetch(path, { method: 'POST', body })
+export const postAuth = (
+  path: string,
+  body: Record<string, string>
+): Promise<unknown> => authClient.$fetch(path, { method: 'POST', body })

@@ -1,17 +1,27 @@
 /**
- * Who is asking, and the route guards: `ownerOnly` (signed in as an owner, else 401 or 403) and
- * `shareAccess` (a known, unexpired link code, else 404 LINK_INVALID; too many bad codes from one
- * client → 429).
+ * Who is asking and what they may do. `folderViewer` decides that for a folder, and the route guards
+ * apply it: `ownerOnly` (signed in as an owner, else 401 or 403), `shareAccess` (a known, unexpired link
+ * code, else 404 LINK_INVALID, and the folder must open for this person) and `uploadAccess`.
  */
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { SESSION_COOKIE } from '../../shared/constants'
 import { isValidCode } from '../../shared/ids'
-import { folders, isExpired, loadSettings, type Folder } from '../db'
+import { isTeamRole } from '../../shared/roles'
+import {
+  folderAccess,
+  folderByCode,
+  isExpired,
+  loadSettings,
+  type Folder,
+  type FolderViewer,
+  type Settings
+} from '../db'
 import type { AppEnv, OwnerEnv, ShareEnv } from '../env'
 import { auth, toSessionUser, type SessionUser } from './auth'
 import { ApiError } from './errors'
+import { featureActive } from './features'
 
 export const clientIp = <E extends AppEnv>(c: Context<E>) =>
   c.req.header('cf-connecting-ip') ?? 'local'
@@ -80,24 +90,61 @@ export const ownerOnly = createMiddleware<OwnerEnv>(async (c, next) => {
   await next()
 })
 
+export interface FoundFolder {
+  folder: Folder
+  settings: Settings
+}
+
 /** The folder behind a link code; a wrong or expired one counts against the client. */
 export async function lookupFolder<E extends AppEnv>(
   c: Context<E>,
   code: string
-): Promise<Folder | 'invalid' | 'rate_limited'> {
-  const db = c.var.db
+): Promise<FoundFolder | 'invalid' | 'rate_limited'> {
+  const [found] = isValidCode(code) ? await folderByCode(c.var.db, code) : []
 
-  const [folder] = isValidCode(code)
-    ? await db.select().from(folders).where(eq(folders.code, code))
-    : []
-
-  if (!folder || isExpired(folder.expiresAt, c.var.now)) {
+  if (!found || isExpired(found.folder.expiresAt, c.var.now)) {
     const { success } = await c.env.LINK_LIMITER.limit({ key: clientIp(c) })
 
     return success ? 'invalid' : 'rate_limited'
   }
 
-  return folder
+  return found
+}
+
+/**
+ * What `user` may do in a folder, or null when it does not open for them. Asked again on every request,
+ * so a change applies at once. The role of somebody the folder is shared with counts as it is, also
+ * while the link is open for everybody: "can view" never becomes more.
+ */
+export async function folderViewer<E extends AppEnv>(
+  c: Context<E>,
+  { folder, settings }: FoundFolder,
+  user: SessionUser | null
+): Promise<FolderViewer | null> {
+  if (isTeamRole(user?.role)) {
+    return { kind: 'team', canUpload: true }
+  }
+
+  const [access] = user
+    ? await c.var.db
+        .select({ role: folderAccess.role })
+        .from(folderAccess)
+        .where(
+          and(
+            eq(folderAccess.folderId, folder.id),
+            eq(folderAccess.userId, user.id)
+          )
+        )
+    : []
+
+  if (access) {
+    return { kind: 'guest', canUpload: access.role === 'upload' }
+  }
+
+  return folder.anyoneWithLink &&
+    featureActive(c.env, settings, 'anyoneWithLink')
+    ? { kind: 'link', canUpload: true }
+    : null
 }
 
 export const shareAccess = createMiddleware<ShareEnv>(async (c, next) => {
@@ -105,16 +152,16 @@ export const shareAccess = createMiddleware<ShareEnv>(async (c, next) => {
     return next()
   }
 
-  const [folder, user] = await Promise.all([
+  const [found, user] = await Promise.all([
     lookupFolder(c, c.req.param('code') ?? ''),
     currentUser(c)
   ])
 
-  if (folder === 'rate_limited') {
+  if (found === 'rate_limited') {
     throw rateLimited()
   }
 
-  if (folder === 'invalid') {
+  if (found === 'invalid') {
     throw new ApiError(
       404,
       'LINK_INVALID',
@@ -122,6 +169,23 @@ export const shareAccess = createMiddleware<ShareEnv>(async (c, next) => {
     )
   }
 
-  c.set('share', { code: folder.code, folder, user })
+  const viewer = await folderViewer(c, found, user)
+
+  if (!viewer) {
+    throw user
+      ? new ApiError(403, 'NO_ACCESS', 'No access to this folder')
+      : new ApiError(401, 'UNAUTHORIZED', 'Not signed in')
+  }
+
+  c.set('share', { ...found, code: found.folder.code, viewer, user })
+  await next()
+})
+
+/** After `shareAccess`. */
+export const uploadAccess = createMiddleware<ShareEnv>(async (c, next) => {
+  if (!c.var.share.viewer.canUpload) {
+    throw new ApiError(403, 'FORBIDDEN', 'This person can only view the folder')
+  }
+
   await next()
 })

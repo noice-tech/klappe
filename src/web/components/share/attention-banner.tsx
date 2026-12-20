@@ -9,6 +9,7 @@ import type { IncompleteUploadDto } from '../../../shared/api'
 import { t, tn } from '../../i18n'
 import { errorCodeOf, errorText } from '../../lib/errors'
 import { formatBytes, formatDay, formatNumber } from '../../lib/format'
+import { uploaderLabel } from '../../lib/uploader-name'
 import { restoreLostFocus } from '../dialog'
 import { Icon } from '../icon'
 import {
@@ -27,8 +28,6 @@ const VISIBLE_NAMES = 3
 
 export interface AttentionBannerProps {
   items: readonly IncompleteUploadDto[]
-  /** Tag on uploads the owner started ("from you", "from Nordlicht Film"). */
-  byOwnerLabel: string
   onCancel: (upload: IncompleteUploadDto) => Promise<void>
   onChooseFiles: () => void
   onChooseFolder: () => void
@@ -88,7 +87,6 @@ function joinNames(names: string[]): string {
 
 export function AttentionBanner({
   items,
-  byOwnerLabel,
   onCancel,
   onChooseFiles,
   onChooseFolder,
@@ -204,12 +202,10 @@ export function AttentionBanner({
                 })}
                 <span aria-hidden="true"> · </span>
                 {t('attention.lastActivity', { date: formatDay(u.updatedAt) })}
-                {u.byOwner && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    {byOwnerLabel}
-                  </>
-                )}
+                <span aria-hidden="true"> · </span>
+                {u.uploader.you
+                  ? t('attention.byYou')
+                  : t('attention.by', { name: uploaderLabel(u.uploader) })}
               </p>
             </div>
             <button

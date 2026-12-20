@@ -13,14 +13,16 @@ import { videoType } from '../../shared/video'
 import {
   activityBump,
   files,
-  isTeam,
-  loadSettings,
+  filesWithUploader,
   toBranding,
   toFileDto,
-  uploads
+  toIncompleteDto,
+  uploaderAccount,
+  uploads,
+  user
 } from '../db'
 import type { ShareEnv } from '../env'
-import { shareAccess } from '../lib/access'
+import { shareAccess, uploadAccess } from '../lib/access'
 import { ApiError } from '../lib/errors'
 import {
   contentDisposition,
@@ -31,6 +33,7 @@ import {
 } from '../lib/range'
 import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
+import { resumableBy } from './uploads'
 import { handleZipDownload, handleZipManifest } from '../zip'
 
 const fileNotFound = (what = 'File not found') =>
@@ -44,21 +47,21 @@ export const shareRoutes = new Hono<ShareEnv>()
     const f = share.folder
 
     const uploader = await ensureUploader(c)
-    const team = isTeam(share.user)
+    const { viewer } = share
 
-    const [settings, fileRows, uploadRows] = await Promise.all([
-      loadSettings(db),
+    const [fileRows, uploadRows] = await Promise.all([
       // EXTERNAL: SQLite BINARY collation on UTF-8 text is UTF-8 byte order, so ORDER BY path needs no JS sort.
-      db
-        .select()
-        .from(files)
+      filesWithUploader(db)
         .where(eq(files.folderId, f.id))
         .orderBy(asc(files.path)),
-      db
-        .select()
-        .from(uploads)
-        .where(eq(uploads.folderId, f.id))
-        .orderBy(asc(uploads.clientPath))
+      viewer.canUpload
+        ? db
+            .select({ upload: uploads, account: uploaderAccount })
+            .from(uploads)
+            .leftJoin(user, eq(user.id, uploads.uploadedByUserId))
+            .where(and(eq(uploads.folderId, f.id), resumableBy(share)))
+            .orderBy(asc(uploads.clientPath))
+        : []
     ])
 
     const view: ShareViewDto = {
@@ -75,20 +78,15 @@ export const shareRoutes = new Hono<ShareEnv>()
         createdAt: f.createdAt,
         lastActivityAt: f.lastActivityAt
       },
-      branding: toBranding(settings),
-      isOwner: team,
-      ...(team && { ownerFolderId: f.id }),
+      branding: toBranding(share.settings),
+      viewer,
+      ...(viewer.kind === 'team' && {
+        manage: { folderId: f.id, anyoneWithLink: f.anyoneWithLink }
+      }),
       files: fileRows.map((r) => toFileDto(r, share, uploader)),
-      incompleteUploads: uploadRows.map((u) => ({
-        id: u.id,
-        clientPath: u.clientPath,
-        path: u.path,
-        size: u.size,
-        lastModified: u.lastModified,
-        doneBytes: u.doneBytes,
-        byOwner: u.uploadedByUserId !== null,
-        updatedAt: u.updatedAt
-      }))
+      incompleteUploads: uploadRows.map((r) =>
+        toIncompleteDto(r.upload, r.account, share, uploader)
+      )
     }
 
     return c.json(view)
@@ -175,6 +173,7 @@ export const shareRoutes = new Hono<ShareEnv>()
   /** All or nothing per request; ids that are already gone are ignored. */
   .post(
     '/s/:code/files/delete',
+    uploadAccess,
     valid('json', deleteFilesSchema),
     async (c) => {
       const { share, db } = c.var
@@ -193,7 +192,7 @@ export const shareRoutes = new Hono<ShareEnv>()
         userId ? eq(files.uploadedByUserId, userId) : undefined
       )
 
-      const team = isTeam(share.user)
+      const team = share.viewer.kind === 'team'
 
       if (!team) {
         const [foreign] = own
@@ -205,11 +204,7 @@ export const shareRoutes = new Hono<ShareEnv>()
           : []
 
         if (!own || foreign) {
-          throw new ApiError(
-            403,
-            'FILE_NOT_YOURS',
-            'Not uploaded from this browser'
-          )
+          throw new ApiError(403, 'FILE_NOT_YOURS', 'Uploaded by somebody else')
         }
       }
 

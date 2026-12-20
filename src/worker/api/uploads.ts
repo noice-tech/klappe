@@ -3,7 +3,7 @@
  * parts are done. A part's bytes stream straight into R2 (no per-byte work: the Free plan allows
  * 10 ms CPU), and R2's ETag for it, the MD5 of what it stored, must equal the browser's MD5.
  */
-import { and, asc, eq, gte, inArray, lt, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
 import type { UploadSessionDto } from '../../shared/api'
@@ -30,15 +30,17 @@ import {
 import {
   activityBump,
   files,
+  filesWithUploader,
   r2Keys,
   toFileDto,
   uploadParts,
   uploads,
   type Db,
+  type ShareContext,
   type Upload
 } from '../db'
 import type { ShareEnv } from '../env'
-import { shareAccess } from '../lib/access'
+import { shareAccess, uploadAccess } from '../lib/access'
 import { ApiError, errorMessage, r2ErrorCode } from '../lib/errors'
 import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
@@ -74,6 +76,19 @@ export function checkPartEtag(r2Etag: string, md5: string, n: number): void {
     console.warn('R2 part ETag is not an MD5; parts are checked by length only')
   }
 }
+
+/**
+ * Unfinished uploads this person may continue or cancel. Whoever sends the missing parts decides what the
+ * file holds, so an upload that shows somebody's account stays with them and the team. Uploads made
+ * without signing in are open to everybody who may upload here.
+ */
+export const resumableBy = ({ viewer, user }: ShareContext) =>
+  viewer.kind === 'team'
+    ? undefined
+    : or(
+        isNull(uploads.uploadedByUserId),
+        user ? eq(uploads.uploadedByUserId, user.id) : undefined
+      )
 
 async function toSession(db: Db, u: Upload): Promise<UploadSessionDto> {
   const parts = await db
@@ -203,8 +218,8 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
     d1
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-           uploaded_by_user_id, uploader, renamed_from, created_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
+           uploaded_by_user_id, uploader, uploader_name, renamed_from, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
       )
       .bind(
         id,
@@ -217,6 +232,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
         u.r2Key,
         u.uploadedByUserId,
         u.uploader,
+        u.uploaderName,
         u.path === u.clientPath ? null : u.clientPath,
         now
       ),
@@ -227,7 +243,7 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
       .bind(now, u.folderId, now - ACTIVITY_DEBOUNCE_MS)
   ])
 
-  const [file] = await db.select().from(files).where(eq(files.r2Key, u.r2Key))
+  const [file] = await filesWithUploader(db).where(eq(files.r2Key, u.r2Key))
 
   if (!file) {
     c.executionCtx.waitUntil(c.env.FILES.delete(u.r2Key))
@@ -244,7 +260,8 @@ async function activeUpload(c: Context<ShareEnv>): Promise<Upload> {
     .where(
       and(
         eq(uploads.id, c.req.param('uploadId') ?? ''),
-        eq(uploads.folderId, c.var.share.folder.id)
+        eq(uploads.folderId, c.var.share.folder.id),
+        resumableBy(c.var.share)
       )
     )
 
@@ -266,8 +283,8 @@ async function storageExpired(c: Context<ShareEnv>, u: Upload): Promise<never> {
 }
 
 export const uploadRoutes = new Hono<ShareEnv>()
-  .use('/s/:code/uploads', shareAccess)
-  .use('/s/:code/uploads/*', shareAccess)
+  .use('/s/:code/uploads', shareAccess, uploadAccess)
+  .use('/s/:code/uploads/*', shareAccess, uploadAccess)
   /**
    * Start, resume or skip a file. Resumes the unfinished session of the same (path, size, mtime);
    * skips when a finished file of that path (or renamed from it) has the same size and mtime.
@@ -275,7 +292,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
   .post('/s/:code/uploads', valid('json', initUploadSchema), async (c) => {
     const { db, now, share } = c.var
     const folderId = share.folder.id
-    const { clientPath, size, lastModified } = c.req.valid('json')
+    const { clientPath, size, lastModified, uploaderName } = c.req.valid('json')
     const uploader = await ensureUploader(c)
     let mpu: R2MultipartUpload | null = null
 
@@ -291,13 +308,12 @@ export const uploadRoutes = new Hono<ShareEnv>()
                 eq(uploads.clientPath, clientPath),
                 eq(uploads.size, size),
                 eq(uploads.lastModified, lastModified),
-                eq(uploads.status, 'active')
+                eq(uploads.status, 'active'),
+                resumableBy(share)
               )
             )
             .limit(1),
-          db
-            .select()
-            .from(files)
+          filesWithUploader(db)
             .where(
               and(
                 eq(files.folderId, folderId),
@@ -357,6 +373,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
           r2UploadId: mpu?.uploadId ?? null,
           uploadedByUserId: share.user?.id ?? null,
           uploader: share.user ? null : uploader,
+          uploaderName: share.user ? null : (uploaderName ?? null),
           status: 'active' as const,
           doneParts: 0,
           doneBytes: 0,
@@ -519,12 +536,15 @@ export const uploadRoutes = new Hono<ShareEnv>()
           .select()
           .from(uploads)
           .where(
-            and(eq(uploads.id, id), eq(uploads.folderId, share.folder.id))
+            and(
+              eq(uploads.id, id),
+              eq(uploads.folderId, share.folder.id),
+              resumableBy(share)
+            )
           ),
-        db
-          .select()
-          .from(files)
-          .where(eq(files.r2Key, r2Keys.file(share.folder.id, id)))
+        filesWithUploader(db).where(
+          eq(files.r2Key, r2Keys.file(share.folder.id, id))
+        )
       ])
 
       if (!u || u.status !== 'active') {
@@ -596,7 +616,8 @@ export const uploadRoutes = new Hono<ShareEnv>()
         and(
           eq(uploads.id, c.req.param('uploadId')),
           eq(uploads.folderId, c.var.share.folder.id),
-          eq(uploads.status, 'active')
+          eq(uploads.status, 'active'),
+          resumableBy(c.var.share)
         )
       )
       .returning({ r2Key: uploads.r2Key, r2UploadId: uploads.r2UploadId })

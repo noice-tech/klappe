@@ -449,7 +449,11 @@ export function OwnerFiles({
   }
 
   const title = isOwner
-    ? t('ownerFiles.titleOwner')
+    ? t(
+        files.every((f) => f.uploader.you)
+          ? 'ownerFiles.titleOwner'
+          : 'ownerFiles.titleTeam'
+      )
     : displayName
       ? t('ownerFiles.titleNamed', { ownerName: displayName })
       : t('ownerFiles.title')

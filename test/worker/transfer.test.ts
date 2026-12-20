@@ -74,7 +74,7 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
     await call('/api/admin/folders', {
       method: 'POST',
       cookie,
-      json: { name: 'Shoot', quotaBytes: 64 * MiB }
+      json: { name: 'Shoot', quotaBytes: 64 * MiB, anyoneWithLink: true }
     })
   ).body as FolderSummaryDto
 
@@ -87,7 +87,7 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
     path: 'Day 1/A001.mov',
     size: clip.length,
     crc32: crc32(clip),
-    uploadedByOwner: false
+    uploader: { kind: 'link', name: null, you: false }
   })
 
   const full = await bytesOf(a.file.downloadUrl)
@@ -174,7 +174,7 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
 
   let v = await view(code)
   expect(v.incompleteUploads).toMatchObject([
-    { id: s.id, clientPath: 'Day 2/B001.mov', size: big.length, byOwner: false }
+    { id: s.id, clientPath: 'Day 2/B001.mov', size: big.length }
   ])
   expect(v.folder.reservedBytes).toBe(big.length)
 
@@ -312,8 +312,12 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
   const mine = (await init(code, 'From owner/brief.pdf', 10, undefined, cookie))
     .body.upload
 
-  const own = await putPart(code, mine, bytes(10, 4), 1)
-  expect((own.body.file as FileDto).uploadedByOwner).toBe(true)
+  const own = await putPart(code, mine, bytes(10, 4), 1, { cookie })
+  expect((own.body.file as FileDto).uploader).toEqual({
+    kind: 'team',
+    name: 'Owner',
+    you: true
+  })
 
   const del = await call(
     `/api/admin/folders/${folder.id}/files/${bigFile.id}`,
@@ -347,7 +351,7 @@ it('delete: a guest deletes only their own uploads, the owner any file', async (
     await call('/api/admin/folders', {
       method: 'POST',
       cookie: owner,
-      json: { name: 'Corrections' }
+      json: { name: 'Corrections', anyoneWithLink: true }
     })
   ).body as FolderSummaryDto
 
@@ -410,7 +414,7 @@ it('delete: a guest deletes only their own uploads, the owner any file', async (
     await call('/api/admin/folders', {
       method: 'POST',
       cookie: owner,
-      json: { name: 'Other' }
+      json: { name: 'Other', anyoneWithLink: true }
     })
   ).body as FolderSummaryDto
 
