@@ -8,7 +8,9 @@ import {
 } from '../../src/shared/constants'
 import { isValidCode, newCode } from '../../src/shared/ids'
 import {
+  assignDiskPaths,
   canonicalizeClientPath,
+  emptyDirs,
   validatePath,
   withCopySuffix
 } from '../../src/shared/paths'
@@ -91,6 +93,29 @@ describe('shared algorithms', () => {
     expect(validatePath('a/../b')).toBe('dot_segment')
     expect(withCopySuffix('a/clip.mov', 2)).toBe('a/clip (2).mov')
     expect(withCopySuffix('.env', 2)).toBe('.env (2)')
+  })
+})
+
+it('folders without files: which are empty, and their names on disk', () => {
+  expect(
+    emptyDirs(['Audio', 'Card/CLIP', 'Docs', 'Docs/Old'], ['card/clip/1.mov'])
+  ).toEqual(['Audio', 'Docs/Old'])
+
+  const names = assignDiskPaths(
+    [
+      { id: 'a', path: 'Card/1.mov' },
+      { id: 'b', path: 'CARD/2.mov' },
+      { id: 'c', path: 'x:y' }
+    ],
+    ['card/Empty', 'x?y']
+  )
+
+  expect(Object.fromEntries(names)).toEqual({
+    a: 'Card/1.mov',
+    b: 'Card/2.mov',
+    c: 'x_y',
+    'card/Empty/': 'Card/Empty',
+    'x?y/': 'x_y (2)'
   })
 })
 

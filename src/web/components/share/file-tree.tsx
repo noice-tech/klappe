@@ -1,35 +1,40 @@
 /**
- * Completed files. "From {ownerName}" and "Files" use the same tree: hairline rows
- * directly on the page, folders with a chevron toggle and ↓, files with ↓ and inline details.
- * The Files toolbar holds Collapse/Expand all. Download all (the one primary) and Download as ZIP
+ * What is in the open folder: hairline rows directly on the page, folders with a chevron that unfolds them
+ * in place, a link that opens them and ↓, files with ↓ and inline details. Files the owner put right into
+ * the open folder are listed apart as "From {ownerName}".
+ * The Files toolbar holds Collapse/Expand all and New folder. Download all (the one primary) and Download as ZIP
  * sit next to the folder title (DownloadAll), so they are above the fold on every screen.
- *
- * Test constraint: inside `file-tree` only folder toggles may carry `aria-expanded` (outside
- * file rows); e2e expands the tree by clicking every `[aria-expanded="false"]` there.
  */
 import type { ComponentChildren, JSX } from 'preact'
 import { useMemo, useState } from 'preact/hooks'
 import type { FileDto } from '../../../shared/api'
-import { lang, locale, t, tn } from '../../i18n'
+import { t, tn } from '../../i18n'
 import { formatBytes, formatNumber } from '../../lib/format'
-import { buildTree, deletableFiles, type DirNode } from '../../lib/tree'
+import { deletableFiles, filesIn, type DirNode } from '../../lib/tree'
 import type { DownloadStore } from '../../state/downloads'
 import { Icon } from '../icon'
 import { IconButton } from '../icon-button'
+import { Link } from '../link'
+import { MenuButton, type MenuItem } from '../menu'
 import {
   btnLead,
   btnSm,
   btnSmLead,
   credit,
   divided,
+  floating,
   focusRing,
   h2,
   touchTarget
 } from '../ui'
-import { FileRow, rowGrid } from './file-row'
+import { useDropTarget } from './dir-actions'
+import { FileRow, rowGrid, type FileMove } from './file-row'
 
 /** Above this many files the tree starts collapsed (rendering 10k rows at once is slow). */
 const EXPAND_ALL_LIMIT = 500
+
+/** Rows of one kind shown per folder, and added by "Show more". */
+const ROWS_STEP = 500
 const HINT_KEY = 'klappe.downloadHintSeen'
 
 /** What a delete button asks to delete: one file, or the deletable files of a folder. */
@@ -46,20 +51,31 @@ export interface DeleteTarget {
 interface TreeCtx {
   isOpen: (path: string) => boolean
   toggle: (path: string) => void
-  isOwner: boolean
+  dirUrl: (path: string) => string
   busy: boolean
-  /** null = no per-folder download (ownerName list). */
-  onDownload: ((prefix: string, zip: boolean) => void) | null
+  onDownload: (prefix: string, zip: boolean) => void
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
-  /** Does the folder at `path` hold more than `count` files, whoever sent them? */
-  hasOthers: (path: string, count: number) => boolean
+  /** Set for people who may rename, move and delete folders and move files. */
+  manage?: Manage
 }
 
-const hasOthersIn =
-  (all: readonly FileDto[]) =>
-  (path: string, count: number): boolean =>
-    all.filter((f) => f.path.startsWith(`${path}/`)).length > count
+export interface Manage {
+  /** The menu of a folder. */
+  menu: (dir: DirNode) => readonly MenuItem[]
+  move: FileMove
+}
+
+/** What deleting `dir` deletes: all of it for people who manage folders, else their own files in it. */
+export function deleteTarget(dir: DirNode, manage: boolean): DeleteTarget {
+  const files = manage ? filesIn(dir) : deletableFiles(dir)
+
+  return {
+    path: dir.path,
+    files,
+    dir: { partial: files.length < dir.fileCount }
+  }
+}
 
 function DirRow({
   dir,
@@ -70,71 +86,100 @@ function DirRow({
   depth: number
   ctx: TreeCtx
 }): JSX.Element {
-  const open = ctx.isOpen(dir.path)
+  const empty = dir.dirs.length === 0 && dir.files.length === 0
+  const open = !empty && ctx.isOpen(dir.path)
   const groupId = `tree-${dir.path}`
-  const deletable = useMemo(() => deletableFiles(dir), [dir])
+  const drag = ctx.manage?.move.drag
+  const { over, handlers } = useDropTarget(drag, dir.path)
+
+  const deletable = useMemo(
+    () => !ctx.manage && deletableFiles(dir).length > 0,
+    [dir, ctx.manage]
+  )
 
   return (
     <li data-testid="tree-folder" data-path={dir.path}>
-      <div class={rowGrid}>
+      <div
+        class={`${rowGrid} ${over ? 'rounded-control bg-hover outline-2 -outline-offset-2 outline-accent-ui' : ''}`}
+        data-over={over || undefined}
+        draggable={drag !== undefined}
+        onDragStart={drag && ((e) => drag.start(e, { dir: dir.path }))}
+        onDragEnd={drag?.end}
+        {...handlers}
+      >
         <div
           class="flex min-w-0 flex-col pl-(--indent) [--indent:calc(var(--depth)*--spacing(3))] sm:[--indent:calc(var(--depth)*--spacing(5))]"
           style={{ '--depth': String(depth) }}
         >
-          <button
-            type="button"
-            class={`-mx-1 flex min-w-0 items-start gap-2 self-start rounded-sm px-1 text-left hover:bg-hover ${focusRing}`}
-            aria-expanded={open}
-            aria-controls={open ? groupId : undefined}
-            onClick={() => ctx.toggle(dir.path)}
-          >
-            <Icon
-              name={open ? 'chevron-down' : 'chevron-right'}
-              class="fill-muted"
-            />
+          <div class="flex min-w-0 items-start gap-2">
+            {empty ? (
+              <span class="w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <button
+                type="button"
+                class={`relative -mx-1 shrink-0 rounded-sm px-1 hover:bg-hover ${focusRing}`}
+                aria-expanded={open}
+                aria-controls={open ? groupId : undefined}
+                aria-label={t('dirs.expandLabel', { name: dir.name })}
+                onClick={() => ctx.toggle(dir.path)}
+                data-testid="folder-toggle"
+              >
+                <span class={touchTarget} aria-hidden="true" />
+                <Icon
+                  name={open ? 'chevron-down' : 'chevron-right'}
+                  class="fill-muted"
+                />
+              </button>
+            )}
             <Icon name="folder" class="fill-faint" />
             <span class="min-w-0 [overflow-wrap:anywhere]">
-              <span class="font-medium text-ink">{dir.name}</span>
+              <Link
+                href={ctx.dirUrl(dir.path)}
+                class={`-mx-1 rounded-sm px-1 font-medium text-ink hover:underline hover:decoration-line-strong hover:underline-offset-4 ${focusRing}`}
+                data-testid="dir-open"
+              >
+                {dir.name}
+              </Link>
               <span class="text-muted">
                 <span aria-hidden="true"> · </span>
-                {tn('share.fileCount', dir.fileCount, {
-                  count: formatNumber(dir.fileCount)
-                })}
+                {dir.fileCount === 0
+                  ? t('dirs.empty')
+                  : tn('share.fileCount', dir.fileCount, {
+                      count: formatNumber(dir.fileCount)
+                    })}
               </span>
             </span>
-          </button>
-          <p class={`${credit} pl-12 tabular-nums sm:hidden`}>
-            {formatBytes(dir.size)}
-          </p>
+          </div>
+          {dir.fileCount > 0 && (
+            <p class={`${credit} pl-12 tabular-nums sm:hidden`}>
+              {formatBytes(dir.size)}
+            </p>
+          )}
         </div>
         <p class="text-right text-muted tabular-nums max-sm:hidden">
-          {formatBytes(dir.size)}
+          {dir.fileCount > 0 && formatBytes(dir.size)}
         </p>
         <span class="max-sm:hidden" aria-hidden="true" />
         <div class="flex justify-end gap-2 sm:-my-1 sm:gap-1">
-          {ctx.onDownload ? (
-            <IconButton
-              icon="arrow-down-tray"
-              label={t('files.downloadFolderLabel', { name: dir.name })}
-              onClick={() => ctx.onDownload?.(dir.path, false)}
-              disabled={ctx.busy}
-              testid="folder-download"
-              data-prefix={dir.path}
+          <IconButton
+            icon="arrow-down-tray"
+            label={t('files.downloadFolderLabel', { name: dir.name })}
+            onClick={() => ctx.onDownload(dir.path, false)}
+            disabled={ctx.busy}
+            testid="folder-download"
+            data-prefix={dir.path}
+          />
+          {ctx.manage ? (
+            <MenuButton
+              label={t('dirs.menu', { name: dir.name })}
+              testid="dir-menu"
+              items={ctx.manage.menu(dir)}
             />
-          ) : (
-            <span class="size-10 sm:size-7" aria-hidden="true" />
-          )}
-          {deletable.length > 0 ? (
+          ) : deletable ? (
             <IconButton
               icon="trash"
               label={t('files.deleteFolderLabel', { name: dir.name })}
-              onClick={() =>
-                ctx.onDelete({
-                  path: dir.path,
-                  files: deletable,
-                  dir: { partial: ctx.hasOthers(dir.path, deletable.length) }
-                })
-              }
+              onClick={() => ctx.onDelete(deleteTarget(dir, false))}
               testid="folder-delete"
               data-prefix={dir.path}
             />
@@ -152,51 +197,103 @@ function DirRow({
   )
 }
 
+/** `files`: the ones to list, when not all of the folder's own. */
 function DirChildren({
   dir,
+  files = dir.files,
   depth,
   ctx
 }: {
   dir: DirNode
+  files?: readonly FileDto[]
   depth: number
   ctx: TreeCtx
 }): JSX.Element {
   return (
     <>
-      {dir.dirs.map((d) => (
-        <DirRow key={`d:${d.path}`} dir={d} depth={depth} ctx={ctx} />
-      ))}
-      {dir.files.map((f) => (
-        <FileRow
-          key={f.id}
-          file={f}
-          depth={depth}
-          isOwner={ctx.isOwner}
-          onDelete={(f) => ctx.onDelete({ path: f.path, files: [f] })}
-          onWatch={ctx.onWatch}
-        />
-      ))}
+      <Rows
+        items={dir.dirs}
+        render={(d) => (
+          <DirRow key={`d:${d.path}`} dir={d} depth={depth} ctx={ctx} />
+        )}
+      />
+      <FileRows files={files} depth={depth} ctx={ctx} />
     </>
   )
 }
 
-function useTree(files: readonly FileDto[]) {
-  const currentLocale = locale()
-  void lang.value
-
-  const root = useMemo(
-    () => buildTree(files, currentLocale),
-    [files, currentLocale]
+function FileRows({
+  files,
+  depth,
+  ctx
+}: {
+  files: readonly FileDto[]
+  depth: number
+  ctx: Pick<TreeCtx, 'onDelete' | 'onWatch' | 'manage'> & {
+    showUploader?: boolean
+  }
+}): JSX.Element {
+  return (
+    <Rows
+      items={files}
+      render={(f) => (
+        <FileRow
+          key={f.id}
+          file={f}
+          depth={depth}
+          showUploader={ctx.showUploader}
+          onDelete={(f) => ctx.onDelete({ path: f.path, files: [f] })}
+          onWatch={ctx.onWatch}
+          move={ctx.manage?.move}
+        />
+      )}
+    />
   )
+}
 
+/** List items, at most ROWS_STEP at first: thousands of rows at once make the page slow. */
+function Rows<T>({
+  items,
+  render
+}: {
+  items: readonly T[]
+  render: (item: T) => JSX.Element
+}): JSX.Element {
+  const [limit, setLimit] = useState(ROWS_STEP)
+  const rest = items.length - limit
+
+  return (
+    <>
+      {(rest > 0 ? items.slice(0, limit) : items).map(render)}
+      {rest > 0 && (
+        <li class="py-3 sm:py-2.5">
+          <button
+            type="button"
+            class={btnSm.ghost}
+            onClick={() => setLimit(limit + ROWS_STEP)}
+            data-testid="rows-more"
+          >
+            <span class={touchTarget} aria-hidden="true" />
+            {t('files.showMore', {
+              count: formatNumber(Math.min(rest, ROWS_STEP)),
+              rest: formatNumber(rest)
+            })}
+          </button>
+        </li>
+      )}
+    </>
+  )
+}
+
+/** Which folders are unfolded in place. */
+function useExpanded(fileCount: number) {
   const [defaultOpen, setDefaultOpen] = useState(
-    () => files.length <= EXPAND_ALL_LIMIT
+    () => fileCount <= EXPAND_ALL_LIMIT
   )
 
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
 
   return {
-    root,
     allOpen: defaultOpen && toggled.size === 0,
     isOpen: (p: string) => defaultOpen !== toggled.has(p),
     toggle: (p: string) =>
@@ -231,12 +328,14 @@ function totalSize(files: readonly FileDto[]): number {
 function SectionHead({
   id,
   title,
-  files,
+  count,
+  size,
   children
 }: {
   id: string
   title: string
-  files: readonly FileDto[]
+  count: number
+  size: number
   children?: ComponentChildren
 }): JSX.Element {
   return (
@@ -245,13 +344,13 @@ function SectionHead({
         <h2 id={id} class={h2}>
           {title}
         </h2>
-        <p class={`${credit} tabular-nums`}>
-          {tn('share.fileCount', files.length, {
-            count: formatNumber(files.length)
-          })}
-          <span aria-hidden="true"> · </span>
-          {formatBytes(totalSize(files))}
-        </p>
+        {count > 0 && (
+          <p class={`${credit} tabular-nums`}>
+            {tn('share.fileCount', count, { count: formatNumber(count) })}
+            <span aria-hidden="true"> · </span>
+            {formatBytes(size)}
+          </p>
+        )}
       </div>
       {children}
     </div>
@@ -286,45 +385,45 @@ export function useDownloadHint(): { seen: boolean; markSeen: () => void } {
 }
 
 export interface DownloadAllProps {
-  /** Every completed file of the folder (Download all covers all of them). */
-  allFiles: readonly FileDto[]
+  /** The folder to download: the root, or the open subfolder. */
+  node: DirNode
   downloads: DownloadStore
   onDownload: (prefix: string, zip: boolean) => void
 }
 
 /** Download as ZIP + Download all (buttons only; the hint is DownloadHint). */
 export function DownloadAll({
-  allFiles,
+  node,
   downloads,
   onDownload
-}: DownloadAllProps): JSX.Element | null {
+}: DownloadAllProps): JSX.Element {
   const busy = downloads.isBusy()
-
-  if (allFiles.length === 0) {
-    return null
-  }
+  const root = node.path === ''
 
   return (
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
       <button
         type="button"
-        class={`${btnLead.primary} whitespace-nowrap`}
-        onClick={() => onDownload('', false)}
+        class={`${root ? btnLead.primary : btnLead.secondary} whitespace-nowrap`}
+        onClick={() => onDownload(node.path, false)}
         disabled={busy}
-        data-testid="download-all"
+        data-testid={root ? 'download-all' : 'dir-download'}
       >
-        <Icon name="arrow-down-tray" class="fill-on-accent" />
-        {t('files.downloadAllSize', {
-          size: formatBytes(totalSize(allFiles))
+        <Icon
+          name="arrow-down-tray"
+          class={root ? 'fill-on-accent' : 'fill-muted'}
+        />
+        {t(root ? 'files.downloadAllSize' : 'files.downloadFolderSize', {
+          size: formatBytes(node.size)
         })}
       </button>
       {downloads.directorySupported && (
         <button
           type="button"
           class={`${btnSmLead.ghost} whitespace-nowrap max-sm:self-start`}
-          onClick={() => onDownload('', true)}
+          onClick={() => onDownload(node.path, true)}
           disabled={busy}
-          data-testid="download-all-zip"
+          data-testid={root ? 'download-all-zip' : 'dir-download-zip'}
         >
           <span class={touchTarget} aria-hidden="true" />
           <Icon name="archive-box" class="fill-muted" />
@@ -357,39 +456,41 @@ export function DownloadHint({
 }
 
 export interface FileTreeProps {
-  /** Files to show in the tree (files received through the link; the owner's files are listed separately). */
-  files: readonly FileDto[]
-  /** Every completed file of the folder (Download all covers all of them). */
-  allFiles: readonly FileDto[]
-  isOwner: boolean
+  /** The open folder. Its own files from the owner are in OwnerFiles; everything in its folders is here. */
+  node: DirNode
+  dirUrl: (path: string) => string
   downloads: DownloadStore
   onDownload: (prefix: string, zip: boolean) => void
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
+  manage?: Manage
+  /** Set for people who may create folders. */
+  onNewDir?: () => void
 }
 
 export function FileTree({
-  files,
-  allFiles,
-  isOwner,
+  node,
+  dirUrl,
   downloads,
   onDownload,
   onDelete,
-  onWatch
+  onWatch,
+  manage,
+  onNewDir
 }: FileTreeProps): JSX.Element {
-  const tree = useTree(files)
-  const busy = downloads.isBusy()
-  const totalCount = allFiles.length
+  const tree = useExpanded(node.fileCount)
+  const received = node.files.filter((f) => f.uploader.kind !== 'team')
+  const owned = node.files.filter((f) => f.uploader.kind === 'team')
 
   const ctx: TreeCtx = {
     isOpen: tree.isOpen,
     toggle: tree.toggle,
-    isOwner,
-    busy,
+    dirUrl,
+    busy: downloads.isBusy(),
     onDownload,
     onDelete,
     onWatch,
-    hasOthers: hasOthersIn(allFiles)
+    manage
   }
 
   return (
@@ -397,27 +498,59 @@ export function FileTree({
       data-testid="file-tree"
       aria-labelledby="file-tree-title"
       class="flex flex-col gap-4"
-      hidden={totalCount === 0}
     >
-      <SectionHead id="file-tree-title" title={t('files.title')} files={files}>
-        {tree.root.dirs.length > 0 && (
-          <button
-            type="button"
-            class={`${btnSm.ghost} max-sm:-ml-2 sm:ml-auto`}
-            onClick={() => tree.setAll(!tree.allOpen)}
-          >
-            <span class={touchTarget} aria-hidden="true" />
-            {tree.allOpen ? t('files.collapseAll') : t('files.expandAll')}
-          </button>
-        )}
+      <SectionHead
+        id="file-tree-title"
+        title={t('files.title')}
+        count={node.fileCount - owned.length}
+        size={node.size - totalSize(owned)}
+      >
+        <div class="flex items-center gap-2 max-sm:-ml-2 sm:ml-auto">
+          {node.dirs.some((d) => d.fileCount > 0 || d.dirs.length > 0) && (
+            <button
+              type="button"
+              class={btnSm.ghost}
+              onClick={() => tree.setAll(!tree.allOpen)}
+            >
+              <span class={touchTarget} aria-hidden="true" />
+              {tree.allOpen ? t('files.collapseAll') : t('files.expandAll')}
+            </button>
+          )}
+          {onNewDir && (
+            <button
+              type="button"
+              class={btnSmLead.ghost}
+              onClick={onNewDir}
+              data-testid="dir-new"
+            >
+              <span class={touchTarget} aria-hidden="true" />
+              <Icon name="folder-plus" class="fill-muted" />
+              {t('dirs.new')}
+            </button>
+          )}
+        </div>
       </SectionHead>
-      {files.length === 0 ? (
+      {node.dirs.length === 0 && received.length === 0 ? (
         <p class={`${credit} border-t border-line pt-3`}>
-          {t('files.emptyReceived')}
+          {t(
+            owned.length > 0
+              ? 'files.emptyReceived'
+              : node.path !== ''
+                ? 'dirs.emptyHere'
+                : onNewDir
+                  ? 'files.empty'
+                  : 'files.emptyView'
+          )}
         </p>
       ) : (
         <ul role="list" class={divided} aria-label={t('files.title')}>
-          <DirChildren dir={tree.root} depth={0} ctx={ctx} />
+          <DirChildren
+            key={node.path}
+            dir={node}
+            files={received}
+            depth={0}
+            ctx={ctx}
+          />
         </ul>
       )}
     </section>
@@ -425,24 +558,24 @@ export function FileTree({
 }
 
 export interface OwnerFilesProps {
-  files: readonly FileDto[]
-  /** Every completed file of the folder. */
-  allFiles: readonly FileDto[]
+  /** The open folder: its own files from the owner are listed. */
+  node: DirNode
   displayName: string
   isOwner: boolean
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
+  manage?: Manage
 }
 
 export function OwnerFiles({
-  files,
-  allFiles,
+  node,
   displayName,
   isOwner,
   onDelete,
-  onWatch
+  onWatch,
+  manage
 }: OwnerFilesProps): JSX.Element | null {
-  const tree = useTree(files)
+  const files = node.files.filter((f) => f.uploader.kind === 'team')
 
   if (files.length === 0) {
     return null
@@ -458,27 +591,78 @@ export function OwnerFiles({
       ? t('ownerFiles.titleNamed', { ownerName: displayName })
       : t('ownerFiles.title')
 
-  const ctx: TreeCtx = {
-    isOpen: tree.isOpen,
-    toggle: tree.toggle,
-    isOwner,
-    busy: false,
-    onDownload: null,
-    onDelete,
-    onWatch,
-    hasOthers: hasOthersIn(allFiles)
-  }
-
   return (
     <section
       data-testid="owner-files"
       aria-labelledby="owner-files-title"
       class="flex flex-col gap-4"
     >
-      <SectionHead id="owner-files-title" title={title} files={files} />
+      <SectionHead
+        id="owner-files-title"
+        title={title}
+        count={files.length}
+        size={totalSize(files)}
+      />
       <ul role="list" class={divided} aria-label={title}>
-        <DirChildren dir={tree.root} depth={0} ctx={ctx} />
+        <FileRows
+          key={node.path}
+          files={files}
+          depth={0}
+          ctx={{ showUploader: isOwner, onDelete, onWatch, manage }}
+        />
       </ul>
     </section>
+  )
+}
+
+/** What the checkboxes selected. Stays in view while scrolling through a long list. */
+export function SelectionBar({
+  count,
+  total,
+  onSelectAll,
+  onMove,
+  onClear
+}: {
+  count: number
+  /** Files lying directly in the open folder. */
+  total: number
+  onSelectAll: () => void
+  onMove: () => void
+  onClear: () => void
+}): JSX.Element {
+  return (
+    <div
+      role="region"
+      aria-label={t('dirs.selection')}
+      data-testid="selection-bar"
+      class={`${floating} sticky bottom-4 z-10 flex flex-wrap items-center gap-2 p-3 sm:self-center`}
+    >
+      <p
+        class="px-1 text-base/6 font-medium text-ink tabular-nums sm:text-sm/6"
+        role="status"
+      >
+        {tn('dirs.selected', count, { count: formatNumber(count) })}
+      </p>
+      <button
+        type="button"
+        class={btnSmLead.primary}
+        onClick={onMove}
+        data-testid="selection-move"
+      >
+        <span class={touchTarget} aria-hidden="true" />
+        <Icon name="folder" class="fill-on-accent" />
+        {t('dirs.moveItem')}
+      </button>
+      {count < total && (
+        <button type="button" class={btnSm.ghost} onClick={onSelectAll}>
+          <span class={touchTarget} aria-hidden="true" />
+          {t('dirs.selectAll')}
+        </button>
+      )}
+      <button type="button" class={btnSm.ghost} onClick={onClear}>
+        <span class={touchTarget} aria-hidden="true" />
+        {t('dirs.clearSelection')}
+      </button>
+    </div>
   )
 }

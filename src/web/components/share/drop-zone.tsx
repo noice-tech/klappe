@@ -26,6 +26,8 @@ export interface DropZoneProps {
   filesInput: RefObject<HTMLInputElement | null>
   folderInput: RefObject<HTMLInputElement | null>
   presentation: DropPresentation
+  /** Name of the open subfolder the files go into, or null at the top level. */
+  dirName: string | null
   /** Owner's display name for the copy ("Send files to Nordlicht Film"). */
   ownerName: string
   disabled?: boolean
@@ -57,6 +59,7 @@ export function DropZone({
   filesInput,
   folderInput,
   presentation,
+  dirName,
   ownerName,
   disabled = false,
   owner = false
@@ -246,7 +249,11 @@ export function DropZone({
       aria-hidden="true"
     >
       <p class="text-center text-2xl font-semibold text-balance text-ink">
-        {owner ? t('drop.releaseOwner') : t('drop.release', { ownerName })}
+        {dirName !== null
+          ? t('drop.releaseDir', { folder: dirName })
+          : owner
+            ? t('drop.releaseOwner')
+            : t('drop.release', { ownerName })}
       </p>
     </div>
   )
@@ -341,7 +348,11 @@ export function DropZone({
         >
           <Icon name="arrow-up-tray" class="fill-muted" />
           <span>
-            {owner ? t('drop.stripOwner') : t('drop.strip', { ownerName })}
+            {dirName !== null
+              ? t('drop.stripDir', { folder: dirName })
+              : owner
+                ? t('drop.stripOwner')
+                : t('drop.strip', { ownerName })}
             <span class="text-muted pointer-coarse:hidden">
               {' '}
               {t('drop.stripDrop')}

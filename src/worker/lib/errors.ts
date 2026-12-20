@@ -95,6 +95,24 @@ export function mapD1Error(e: unknown): ApiError | null {
     return new ApiError(507, 'QUOTA_INSTANCE', 'Instance storage cap exceeded')
   }
 
+  if (msg.includes('KLAPPE_DIR_NOT_FOUND')) {
+    return new ApiError(404, 'DIR_NOT_FOUND', 'Folder not found')
+  }
+
+  if (msg.includes('KLAPPE_DIR_BUSY')) {
+    return new ApiError(409, 'DIR_BUSY', 'Files are being uploaded into it')
+  }
+
+  if (msg.includes('KLAPPE_NAME_TAKEN')) {
+    return new ApiError(409, 'NAME_TAKEN', 'The name is already used there')
+  }
+
+  if (msg.includes('KLAPPE_PATH_TOO_LONG')) {
+    return new ApiError(400, 'INVALID_PATH', 'A path would get too long', {
+      reason: 'too_long'
+    })
+  }
+
   if (
     msg.includes('KLAPPE_PATH_TAKEN') ||
     /UNIQUE constraint failed: (uploads|files)\.folder_id, \1\.path_fold/.test(

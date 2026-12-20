@@ -3,10 +3,10 @@
  * parts are done. A part's bytes stream straight into R2 (no per-byte work: the Free plan allows
  * 10 ms CPU), and R2's ETag for it, the MD5 of what it stored, must equal the browser's MD5.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { Hono } from 'hono'
-import type { UploadSessionDto } from '../../shared/api'
+import type { FileDto, UploadSessionDto } from '../../shared/api'
 import {
   ACTIVITY_DEBOUNCE_MS,
   partCountFor,
@@ -31,7 +31,9 @@ import {
   activityBump,
   files,
   filesWithUploader,
+  folderDirs,
   r2Keys,
+  statement,
   toFileDto,
   uploadParts,
   uploads,
@@ -41,6 +43,7 @@ import {
 } from '../db'
 import type { ShareEnv } from '../env'
 import { shareAccess, uploadAccess } from '../lib/access'
+import { checkUploadPath } from '../lib/dirs'
 import { ApiError, errorMessage, r2ErrorCode } from '../lib/errors'
 import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
@@ -100,6 +103,7 @@ async function toSession(db: Db, u: Upload): Promise<UploadSessionDto> {
   return {
     id: u.id,
     path: u.path,
+    clientPath: u.clientPath,
     renamed: u.path !== u.clientPath,
     size: u.size,
     partSize: u.partSize,
@@ -121,7 +125,7 @@ async function targetPath(
   const [dirLo, dirHi] = foldedDirRange(p)
   const [sufLo, sufHi] = foldedCopySuffixRange(p)
 
-  const hits = (t: typeof files | typeof uploads) =>
+  const hits = (t: typeof files | typeof uploads | typeof folderDirs) =>
     [
       db
         .select({ p: t.pathFold })
@@ -147,14 +151,15 @@ async function targetPath(
         .limit(1000)
     ] as const
 
-  const [fileHits, uploadHits] = await Promise.all([
+  const [fileHits, uploadHits, dirHits] = await Promise.all([
     Promise.all(hits(files)),
-    Promise.all(hits(uploads))
+    Promise.all(hits(uploads)),
+    Promise.all(hits(folderDirs))
   ])
 
-  const exact = new Set([...fileHits[0], ...uploadHits[0]].map((r) => r.p))
+  const taken = new Set([...fileHits[0], ...uploadHits[0]].map((r) => r.p))
 
-  if (ancestors.some((x) => exact.has(x))) {
+  if (ancestors.some((x) => taken.has(x))) {
     throw new ApiError(
       400,
       'INVALID_PATH',
@@ -165,9 +170,15 @@ async function targetPath(
     )
   }
 
-  const nearby = [...fileHits[1], ...uploadHits[1]].map((r) => r.p)
+  for (const { p: dir } of dirHits[0]) {
+    taken.add(dir)
+  }
 
-  if (!exact.has(foldPath(p)) && !nearby.some((x) => x >= dirLo && x < dirHi)) {
+  const nearby = [...fileHits[1], ...uploadHits[1], ...dirHits[1]].map(
+    (r) => r.p
+  )
+
+  if (!taken.has(foldPath(p)) && !nearby.some((x) => x >= dirLo && x < dirHi)) {
     return p
   }
 
@@ -199,18 +210,27 @@ async function targetPath(
   }
 }
 
-/** Turn an active session into a file (in one batch; a concurrent completion yields its file). */
-async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
-  const { db, now, share } = c.var
+/**
+ * Turn an active session into a file (in one batch; a concurrent completion yields its file). When its
+ * folder was renamed since `u` was read, nothing happens and it runs again with the new path.
+ */
+async function finish(
+  c: Context<ShareEnv>,
+  u: Upload,
+  crc32: number
+): Promise<FileDto> {
+  const { db, share } = c.var
   const d1 = c.env.DB
   const id = newId()
+  /** Not when the request began: the part it carried may have taken minutes. */
+  const now = Date.now()
 
   await d1.batch([
     d1
       .prepare(
-        "UPDATE uploads SET status = 'completed' WHERE id = ? AND status = 'active'"
+        "UPDATE uploads SET status = 'completed' WHERE id = ? AND status = 'active' AND path = ?"
       )
-      .bind(u.id),
+      .bind(u.id, u.path),
     d1
       .prepare("DELETE FROM uploads WHERE id = ? AND status = 'completed'")
       .bind(u.id),
@@ -246,6 +266,15 @@ async function finish(c: Context<ShareEnv>, u: Upload, crc32: number) {
   const [file] = await filesWithUploader(db).where(eq(files.r2Key, u.r2Key))
 
   if (!file) {
+    const [renamed] = await db
+      .select()
+      .from(uploads)
+      .where(and(eq(uploads.id, u.id), eq(uploads.status, 'active')))
+
+    if (renamed) {
+      return finish(c, renamed, crc32)
+    }
+
     c.executionCtx.waitUntil(c.env.FILES.delete(u.r2Key))
     throw uploadNotFound()
   }
@@ -287,12 +316,21 @@ export const uploadRoutes = new Hono<ShareEnv>()
   .use('/s/:code/uploads/*', shareAccess, uploadAccess)
   /**
    * Start, resume or skip a file. Resumes the unfinished session of the same (path, size, mtime);
-   * skips when a finished file of that path (or renamed from it) has the same size and mtime.
+   * skips when a finished file of that path (or renamed from it) has the same size and mtime. With
+   * `uploadId` the path may have changed since.
    */
   .post('/s/:code/uploads', valid('json', initUploadSchema), async (c) => {
     const { db, now, share } = c.var
     const folderId = share.folder.id
-    const { clientPath, size, lastModified, uploaderName } = c.req.valid('json')
+
+    const {
+      clientPath,
+      size,
+      lastModified,
+      uploaderName,
+      uploadId = ''
+    } = c.req.valid('json')
+
     const uploader = await ensureUploader(c)
     let mpu: R2MultipartUpload | null = null
 
@@ -305,21 +343,26 @@ export const uploadRoutes = new Hono<ShareEnv>()
             .where(
               and(
                 eq(uploads.folderId, folderId),
-                eq(uploads.clientPath, clientPath),
+                or(
+                  eq(uploads.id, uploadId),
+                  eq(uploads.clientPath, clientPath)
+                ),
                 eq(uploads.size, size),
                 eq(uploads.lastModified, lastModified),
                 eq(uploads.status, 'active'),
                 resumableBy(share)
               )
             )
+            .orderBy(desc(eq(uploads.id, uploadId)))
             .limit(1),
           filesWithUploader(db)
             .where(
               and(
                 eq(files.folderId, folderId),
                 or(
-                  eq(files.path, clientPath),
-                  eq(files.renamedFrom, clientPath)
+                  eq(files.pathFold, foldPath(clientPath)),
+                  eq(files.renamedFrom, clientPath),
+                  eq(files.r2Key, r2Keys.file(folderId, uploadId))
                 ),
                 eq(files.size, size),
                 eq(files.lastModified, lastModified)
@@ -382,7 +425,10 @@ export const uploadRoutes = new Hono<ShareEnv>()
         }
 
         try {
-          await db.insert(uploads).values(row)
+          await c.env.DB.batch([
+            checkUploadPath(db, folderId, path),
+            statement(db, db.insert(uploads).values(row))
+          ])
         } catch (e) {
           if (
             /KLAPPE_PATH_TAKEN|UNIQUE constraint failed: uploads\.folder_id/.test(

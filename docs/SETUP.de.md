@@ -87,6 +87,12 @@ wieder löschen: neben der Datei auf **ⓘ** klicken, dann auf **Datei löschen*
 Ordner auf den Papierkorb. Ohne Konto geht das nur in dem Browser, aus dem die Dateien kamen, solange dessen
 Cookies erhalten bleiben; ein eingetippter Name erscheint als „nicht geprüft“. Du kannst jede Datei und jeden Ordner löschen.
 
+**Ordner im Ordner:** Ein Klick auf den Namen öffnet einen Ordner. Uploads landen dann darin, und er lässt sich
+einzeln herunterladen. Wer hochladen darf, kann mit **Neuer Ordner** weitere anlegen; umbenennen, verschieben und
+löschen kannst nur du (**⋯** neben dem Ordner), ebenso Dateien verschieben (auf einen Ordner ziehen oder auswählen und
+auf **Verschieben …** klicken). Solange in einen Ordner hochgeladen wird und einige Sekunden danach, lässt er sich nicht
+umbenennen oder verschieben. Auch löschen lässt er sich erst, wenn keine Uploads mehr laufen.
+
 **Videos ansehen:** Ein Klick auf den Namen spielt das Video ab, ohne es vorher herunterzuladen. Was
 läuft, hängt vom Browser ab: H.264 in MP4 oder MOV geht überall, ProRes oder DNxHR muss man meist herunterladen.
 

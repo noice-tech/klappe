@@ -4,13 +4,14 @@
  *     her folder again, is turned down where she may not go, and is locked out when she is removed.
  *  2. Closed and open links: a guest who may only view, the sign-in page and the no-access page, the typed
  *     name of somebody with the link, the switch in Settings.
- *  3. Without email: the invite link is copied by hand and works once.
+ *  3. A subfolder link opened while signed out leads back to it after signing in, with the rights of the guest.
+ *  4. Without email: the invite link is copied by hand and works once.
  */
 import type { Page } from '@playwright/test'
 import { emailAfter, runSql } from './helpers/dev'
 import { ownerEmail } from './helpers/env'
 import { expect, test } from './helpers/test'
-import { fileRow, openShare, waitForUploads } from './helpers/ui'
+import { dirRow, fileRow, openShare, waitForUploads } from './helpers/ui'
 
 const uniqueEmail = (name: string) =>
   `${name}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
@@ -269,6 +270,99 @@ test.describe('sharing', () => {
     await openShare(ownerPage, folder.sharePath)
     await ownerPage.getByTestId('owner-share').click()
     await expect(ownerPage.getByTestId('anyone-with-link')).toBeDisabled()
+
+    await owner.deleteFolder(folder.id)
+  })
+
+  test('a subfolder link leads back to the subfolder after signing in', async ({
+    owner,
+    ownerPage,
+    newContext,
+    base
+  }) => {
+    const folder = await owner.createFolder({
+      name: `Subfolders ${Date.now()}`,
+      expiry: { kind: 'never' },
+      anyoneWithLink: false
+    })
+
+    const dir = 'Tag 1 & Ton/Übersicht'
+    await owner.uploadBytes(folder.code, `${dir}/cut.txt`, Buffer.from('cut'))
+    await owner.ok('POST', `/api/s/${folder.code}/dirs`, { path: 'Empty' })
+    const link = `${folder.sharePath}?folder=${encodeURIComponent(dir)}`
+
+    await openShare(ownerPage, folder.sharePath)
+    await ownerPage.getByTestId('owner-share').click()
+
+    const join = async (name: string, role: 'view' | 'upload') => {
+      const email = uniqueEmail(name.toLowerCase())
+
+      const mail = await emailAfter(base, email, () =>
+        invite(ownerPage, email, name, role)
+      )
+
+      const first = await (await newContext()).newPage()
+      await first.goto(mail.link)
+      await first.getByTestId('invite-open').click()
+      await expect(first.getByTestId('folder-title')).toBeVisible()
+
+      /** Another browser, signed out. */
+      const page = await (await newContext()).newPage()
+      await page.goto(link)
+      await page.waitForURL((u) => u.pathname === '/admin/login')
+      await expect(page.locator('body')).not.toContainText(/Subfolders|Tag 1/)
+      await page.getByTestId('login-email').fill(email)
+
+      const signIn = await emailAfter(base, email, () =>
+        page.getByTestId('login-send-link').click()
+      )
+
+      await page.goto(signIn.link)
+      await page.getByTestId('link-sign-in').click()
+      await expect(page.getByTestId('dir-bar')).toHaveAttribute(
+        'data-path',
+        dir
+      )
+      expect(new URL(page.url()).searchParams.get('folder')).toBe(dir)
+      await expect(fileRow(page, `${dir}/cut.txt`)).toBeVisible()
+
+      return page
+    }
+
+    const ben = await join('Ben', 'view')
+    await expect(ben.getByTestId('dir-download')).toBeVisible()
+    await ben.getByTestId('dir-crumb').first().click()
+    await expect(ben.getByTestId('dir-bar')).toHaveCount(0)
+    await expect(fileRow(ben, `${dir}/cut.txt`)).toContainText('Jade Films')
+
+    for (const id of [
+      'input-files',
+      'dir-new',
+      'dir-menu',
+      'file-select',
+      'folder-delete'
+    ]) {
+      await expect(ben.getByTestId(id)).toHaveCount(0)
+    }
+
+    await dirRow(ben, 'Empty').getByTestId('dir-open').click()
+    await expect(ben.getByTestId('file-tree')).toContainText(
+      'This folder is empty.'
+    )
+
+    const anna = await join('Anna', 'upload')
+    await expect(anna.getByTestId('dir-bar-menu')).toHaveCount(0)
+    await anna.getByTestId('input-files').setInputFiles(textFile('anna.txt'))
+    await waitForUploads(anna, [`${dir}/anna.txt`])
+    await expect(fileRow(anna, `${dir}/anna.txt`)).toContainText('Anna (you)')
+    await anna.getByTestId('dir-new').click()
+    await anna.getByTestId('dir-name').fill('Takes')
+    await anna.getByTestId('dir-submit').click()
+    await expect(dirRow(anna, `${dir}/Takes`)).toBeVisible()
+    await expect(anna.getByTestId('dir-menu')).toHaveCount(0)
+
+    await ben.goto(link)
+    await expect(fileRow(ben, `${dir}/anna.txt`)).toContainText('Anna (guest)')
 
     await owner.deleteFolder(folder.id)
   })

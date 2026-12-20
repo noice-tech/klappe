@@ -22,6 +22,8 @@ import {
   chooseFiles,
   chooseFolder,
   createFolderViaUi,
+  dirMenu,
+  dirRow,
   expectFileTree,
   fileRow,
   openShare,
@@ -497,9 +499,9 @@ test.describe('transfer', () => {
     await expect(bin(guest2)).toHaveCount(0)
 
     await ownerPage.reload()
-    await bin(ownerPage).click()
+    await dirMenu(ownerPage, root, 'folder-delete')
     await ownerPage.getByTestId('confirm-ok').click()
-    await expect(bin(ownerPage)).toHaveCount(0)
+    await expect(dirRow(ownerPage, root)).toHaveCount(0)
 
     const { files, manage } = await owner.share(folder.code)
     expect(files).toEqual([])

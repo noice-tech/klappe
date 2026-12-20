@@ -4,6 +4,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { newCode, newId } from '../../shared/ids'
+import { dirName } from '../../shared/paths'
 import {
   createFolderSchema,
   updateFolderSchema,
@@ -19,6 +20,7 @@ import {
 } from '../db'
 import type { OwnerEnv } from '../env'
 import { ownerOnly } from '../lib/access'
+import { keepDirs } from '../lib/dirs'
 import { ApiError, errorMessage } from '../lib/errors'
 import { valid } from '../lib/validate'
 
@@ -187,12 +189,13 @@ export const folderRoutes = new Hono<OwnerEnv>()
           eq(files.folderId, c.req.param('folderId'))
         )
       )
-      .returning({ r2Key: files.r2Key })
+      .returning({ r2Key: files.r2Key, path: files.path })
 
     if (!row) {
       throw new ApiError(404, 'FILE_NOT_FOUND', 'File not found')
     }
 
+    await keepDirs(c.var.db, c.req.param('folderId'), [dirName(row.path)]).run()
     c.executionCtx.waitUntil(c.env.FILES.delete(row.r2Key))
 
     return c.body(null, 204)

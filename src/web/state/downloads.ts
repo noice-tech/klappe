@@ -102,7 +102,11 @@ export function triggerDownload(url: string): void {
 
 export function createDownloadStore(
   code: string,
-  context: { files: () => readonly FileDto[]; folderName: () => string }
+  context: {
+    files: () => readonly FileDto[]
+    dirs: () => readonly string[]
+    folderName: () => string
+  }
 ): DownloadStore {
   const job = signal<DownloadJob | null>(null)
   let engine: DirectoryDownloadEngine | null = null
@@ -213,7 +217,13 @@ export function createDownloadStore(
 
     try {
       engine = startDirectoryDownload(
-        { code, prefix, files: context.files(), rootName },
+        {
+          code,
+          prefix,
+          files: context.files(),
+          dirs: context.dirs(),
+          rootName
+        },
         dir
       )
     } catch (e) {

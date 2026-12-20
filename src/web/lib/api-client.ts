@@ -151,9 +151,33 @@ export const api = {
 
   share: (code: string, signal?: AbortSignal) =>
     call(client.s[':code'].$get(share(code), { init: { signal } })),
-  deleteFiles: (code: string, ids: string[]) =>
+  /** `dir`: the folder they are deleted with. */
+  deleteFiles: (code: string, ids: string[], dir?: string) =>
     call(
-      client.s[':code'].files.delete.$post({ param: { code }, json: { ids } })
+      client.s[':code'].files.delete.$post({
+        param: { code },
+        json: { ids, dir }
+      })
+    ),
+  moveFiles: (code: string, ids: string[], to: string) =>
+    call(
+      client.s[':code'].files.move.$post({ param: { code }, json: { ids, to } })
+    ),
+  createDir: (code: string, path: string) =>
+    call(client.s[':code'].dirs.$post({ param: { code }, json: { path } })),
+  moveDir: (code: string, from: string, to: string) =>
+    call(
+      client.s[':code'].dirs.move.$post({
+        param: { code },
+        json: { from, to }
+      })
+    ),
+  deleteDir: (code: string, path: string, ids: string[]) =>
+    call(
+      client.s[':code'].dirs.delete.$post({
+        param: { code },
+        json: { path, ids }
+      })
     ),
   initUpload: (code: string, json: InitUploadRequest) =>
     call(client.s[':code'].uploads.$post({ param: { code }, json })),

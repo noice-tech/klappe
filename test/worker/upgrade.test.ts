@@ -31,12 +31,15 @@ const rows = async (sql: string) =>
 
 /** Back to an empty database: the setup file has already applied every migration. */
 async function reset() {
+  await env.DB.prepare('DROP VIEW IF EXISTS folder_checks').run()
+
   for (const table of [
     'folder_invites',
     'folder_access',
     'upload_parts',
     'uploads',
     'files',
+    'folder_dirs',
     'folders',
     'settings',
     'r2_deletions',

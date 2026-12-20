@@ -584,6 +584,7 @@ it('accounts: a visitor without a session cookie costs no queries for sign-in', 
   expect(queries.map((q) => /(?:from|update) "(\w+)"/.exec(q)?.[1])).toEqual([
     'folders',
     'files',
+    'folder_dirs',
     'uploads'
   ])
 })

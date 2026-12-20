@@ -58,6 +58,14 @@ export const de: Record<MessageKey, string> = {
   'error.FILE_NOT_FOUND': 'Diese Datei ist nicht mehr verfügbar.',
   'error.FILE_NOT_YOURS':
     'Sie können nur Dateien löschen, die Sie selbst hochgeladen haben.',
+  'error.DIR_NOT_FOUND':
+    'Diesen Ordner gibt es nicht mehr. Er wurde umbenannt, verschoben oder gelöscht.',
+  'error.DIR_BUSY':
+    'In diesen Ordner werden gerade Dateien hochgeladen, oder eine ist eben erst angekommen. Warten Sie einen Moment oder verwerfen Sie die unfertigen Uploads, und versuchen Sie es dann erneut.',
+  'error.NAME_TAKEN':
+    'Es gibt schon eine Datei oder einen Ordner mit diesem Namen.',
+  'error.DIR_INTO_ITSELF':
+    'Ein Ordner kann nicht in sich selbst verschoben werden.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'Dieser Download hat sich geändert. Bitte laden Sie die Seite neu.',
   'error.LOGO_INVALID': 'Bitte verwenden Sie ein PNG-, JPEG- oder WebP-Bild.',
@@ -518,6 +526,51 @@ export const de: Record<MessageKey, string> = {
   'ownerFiles.titleOwner': 'Von Ihnen',
   'ownerFiles.titleTeam': 'Von Ihrem Team',
   'ownerFiles.titleNamed': 'Von {ownerName}',
+
+  'dirs.new': 'Neuer Ordner',
+  'dirs.create': 'Ordner anlegen',
+  'dirs.created': 'Ordner angelegt.',
+  'dirs.path': 'Ordnerpfad',
+  'dirs.menu': 'Weitere Aktionen für {name}',
+  'dirs.expandLabel': 'Inhalt von {name}',
+  'dirs.empty': 'leer',
+  'dirs.emptyHere': 'Dieser Ordner ist leer.',
+  'dirs.gone':
+    'Der Ordner „{name}“ ist nicht mehr hier. Er wurde umbenannt, verschoben oder gelöscht.',
+  'dirs.nameInvalid':
+    'Dieser Name geht nicht. Lassen Sie / und \\ weg und wählen Sie einen kurzen Namen.',
+  'dirs.rename': 'Umbenennen',
+  'dirs.renameItem': 'Umbenennen …',
+  'dirs.renameTitle': '„{name}“ umbenennen',
+  'dirs.renamed': 'Ordner umbenannt.',
+  'dirs.move': 'Verschieben',
+  'dirs.moveItem': 'Verschieben …',
+  'dirs.moveLabel': '{name} verschieben',
+  'dirs.moveTitle': '„{name}“ verschieben',
+  'dirs.moveFilesTitle_one': '{count} Datei verschieben',
+  'dirs.moveFilesTitle_other': '{count} Dateien verschieben',
+  'dirs.moveTo': 'In den Ordner',
+  'dirs.topLevel': 'Oberste Ebene',
+  'dirs.noTarget':
+    'Es gibt keinen anderen Ordner als Ziel. Legen Sie zuerst einen an.',
+  'dirs.moveTaken':
+    '„{name}“ gibt es in „{folder}“ schon. Da nie etwas ersetzt wird, wurde nicht verschoben.',
+  'dirs.moved': 'Ordner verschoben.',
+  'dirs.filesMoved_one': '{count} Datei verschoben.',
+  'dirs.filesMoved_other': '{count} Dateien verschoben.',
+  'dirs.selectLabel': '{name} auswählen',
+  'dirs.selection': 'Ausgewählte Dateien',
+  'dirs.selected_one': '{count} Datei ausgewählt',
+  'dirs.selected_other': '{count} Dateien ausgewählt',
+  'dirs.selectAll': 'Alle Dateien hier auswählen',
+  'dirs.clearSelection': 'Auswahl aufheben',
+  'dirs.deleteEmptyBody': 'Der leere Ordner „{path}“ wird gelöscht.',
+  'dirs.newFilesKept':
+    'In diesem Ordner sind inzwischen neue Dateien angekommen, deshalb bleibt er.',
+  'files.downloadFolderSize': 'Ordner herunterladen · {size}',
+  'files.showMore': '{count} weitere anzeigen (von {rest})',
+  'drop.stripDir': 'Dateien zu „{folder}“ hinzufügen.',
+  'drop.releaseDir': 'Loslassen, um sie zu „{folder}“ hinzuzufügen',
 
   'video.watchLabel': '{name} ansehen',
   'video.play': 'Abspielen',

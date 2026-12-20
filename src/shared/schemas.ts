@@ -5,9 +5,13 @@
 import { z } from 'zod'
 import { FEATURE_IDS } from './features'
 import { FOLDER_ROLES } from './roles'
-import { MAX_FILE_BYTES, MAX_FILES_PER_DELETE } from './constants'
+import {
+  MAX_FILE_BYTES,
+  MAX_FILES_PER_DELETE,
+  MAX_FILES_PER_MOVE
+} from './constants'
 import { isValidId } from './ids'
-import { validatePath } from './paths'
+import { validateDirPath, validatePath, type PathProblem } from './paths'
 
 export const MAX_EXPIRY_DAYS = 3650
 
@@ -95,15 +99,20 @@ export const settingsUpdateSchema = z.object({
   features: z.partialRecord(z.enum(FEATURE_IDS), z.boolean()).optional()
 })
 
-export const initUploadSchema = z.object({
-  /** Canonical relative path (paths.ts canonicalizeClientPath). */
-  clientPath: z.string().superRefine((p, ctx) => {
-    const reason = validatePath(p)
+const pathWith = (problem: (path: string) => PathProblem | null) =>
+  z.string().superRefine((p, ctx) => {
+    const reason = problem(p)
 
     if (reason) {
       ctx.addIssue({ code: 'custom', params: { code: 'INVALID_PATH', reason } })
     }
-  }),
+  })
+
+const fileId = z.string().refine(isValidId)
+
+export const initUploadSchema = z.object({
+  /** Canonical relative path (paths.ts canonicalizeClientPath). */
+  clientPath: pathWith(validatePath),
   size: z
     .number()
     .int()
@@ -113,13 +122,36 @@ export const initUploadSchema = z.object({
     }),
   /** File.lastModified (ms). */
   lastModified: z.number().int(),
+  /** The session this page already had. It is found by id even when its folder was renamed since. */
+  uploadId: fileId.optional(),
   /** Ignored for signed-in people, who have a name. */
   uploaderName: displayNameSchema.optional()
 })
 
+const dirPath = pathWith(validateDirPath)
+
 /** Exact ids, not a path: files that arrive after the confirmation are never deleted. */
 export const deleteFilesSchema = z.object({
-  ids: z.array(z.string().refine(isValidId)).min(1).max(MAX_FILES_PER_DELETE)
+  ids: z.array(fileId).min(1).max(MAX_FILES_PER_DELETE),
+  /** The folder they are deleted with: it may disappear, while other folders stay when they become empty. */
+  dir: dirPath.optional()
+})
+
+export const createDirSchema = z.object({ path: dirPath })
+
+/** Renames and moves: `to` is the new path, not the folder it goes into. */
+export const moveDirSchema = z.object({ from: dirPath, to: dirPath })
+
+/** Like deleteFilesSchema, the files by id. The folder goes with its last file. */
+export const deleteDirSchema = z.object({
+  path: dirPath,
+  ids: z.array(fileId).max(MAX_FILES_PER_DELETE)
+})
+
+export const moveFilesSchema = z.object({
+  ids: z.array(fileId).min(1).max(MAX_FILES_PER_MOVE),
+  /** "" = top level. */
+  to: z.union([z.literal(''), dirPath])
 })
 
 const crc32 = z.number().int().min(0).max(0xffffffff)

@@ -6,7 +6,7 @@
 import { and, asc, eq, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { ShareViewDto } from '../../shared/api'
-import { baseName } from '../../shared/paths'
+import { baseName, dirName, isUnderPrefix } from '../../shared/paths'
 import { deleteFilesSchema, zipQuerySchema } from '../../shared/schemas'
 import { sharePath } from '../../shared/slug'
 import { videoType } from '../../shared/video'
@@ -14,6 +14,7 @@ import {
   activityBump,
   files,
   filesWithUploader,
+  folderDirs,
   toBranding,
   toFileDto,
   toIncompleteDto,
@@ -23,6 +24,7 @@ import {
 } from '../db'
 import type { ShareEnv } from '../env'
 import { shareAccess, uploadAccess } from '../lib/access'
+import { keepDirs } from '../lib/dirs'
 import { ApiError } from '../lib/errors'
 import {
   contentDisposition,
@@ -49,11 +51,16 @@ export const shareRoutes = new Hono<ShareEnv>()
     const uploader = await ensureUploader(c)
     const { viewer } = share
 
-    const [fileRows, uploadRows] = await Promise.all([
+    const [fileRows, dirRows, uploadRows] = await Promise.all([
       // EXTERNAL: SQLite BINARY collation on UTF-8 text is UTF-8 byte order, so ORDER BY path needs no JS sort.
       filesWithUploader(db)
         .where(eq(files.folderId, f.id))
         .orderBy(asc(files.path)),
+      db
+        .select({ path: folderDirs.path })
+        .from(folderDirs)
+        .where(eq(folderDirs.folderId, f.id))
+        .orderBy(asc(folderDirs.path)),
       viewer.canUpload
         ? db
             .select({ upload: uploads, account: uploaderAccount })
@@ -84,6 +91,7 @@ export const shareRoutes = new Hono<ShareEnv>()
         manage: { folderId: f.id, anyoneWithLink: f.anyoneWithLink }
       }),
       files: fileRows.map((r) => toFileDto(r, share, uploader)),
+      dirs: dirRows.map((r) => r.path),
       incompleteUploads: uploadRows.map((r) =>
         toIncompleteDto(r.upload, r.account, share, uploader)
       )
@@ -177,7 +185,8 @@ export const shareRoutes = new Hono<ShareEnv>()
     valid('json', deleteFilesSchema),
     async (c) => {
       const { share, db } = c.var
-      const ids = JSON.stringify(c.req.valid('json').ids)
+      const { dir, ...body } = c.req.valid('json')
+      const ids = JSON.stringify(body.ids)
       const uploader = await currentUploader(c)
       const userId = share.user?.id ?? null
 
@@ -211,9 +220,14 @@ export const shareRoutes = new Hono<ShareEnv>()
       const rows = await db
         .delete(files)
         .where(and(selected, team ? undefined : own))
-        .returning({ r2Key: files.r2Key })
+        .returning({ r2Key: files.r2Key, path: files.path })
 
       if (rows.length > 0) {
+        const left = rows.map((r) =>
+          dirName(dir && isUnderPrefix(r.path, dir) ? dir : r.path)
+        )
+
+        await keepDirs(db, share.folder.id, [...new Set(left)]).run()
         c.executionCtx.waitUntil(c.env.FILES.delete(rows.map((r) => r.r2Key)))
       }
 

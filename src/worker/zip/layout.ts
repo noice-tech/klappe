@@ -7,10 +7,12 @@
  * builds the CDHs it touches and memory stays bounded.
  *
  * Frozen choices (they change bytes, hence ETags — bump LAYOUT_VERSION if any of them changes):
- *  - method 0 (stored), GP flags 0x0800 (UTF-8 names), no data descriptors, no directory entries;
+ *  - method 0 (stored), GP flags 0x0800 (UTF-8 names), no data descriptors;
+ *  - a name ending in "/" is an empty directory: size 0, CRC 0, its own external attrs; directories with
+ *    files get no entry;
  *  - ZIP64 per entry only when needed (size ≥ 0xFFFFFFFF or LFH offset ≥ 0xFFFFFFFF); version needed
  *    45 iff the entry needs ZIP64, else 20, identical in LFH and CDH;
- *  - made-by 0x032D, external attrs 0x81A40000, internal attrs/disk/comment 0;
+ *  - made-by 0x032D, external attrs 0x81A40000 (directories 0x41ED0010), internal attrs/disk/comment 0;
  *  - Info-ZIP UT extra (0x5455, mtime only, 9 bytes) on every entry in both headers,
  *    mtime = clamp(floor(lastModified / 1000), 0, 2^31 − 1);
  *  - DOS date/time = lastModified in the archive's IANA timezone, clamped to 1980-01-01..2107-12-31;
@@ -37,6 +39,9 @@ const VERSION_PLAIN = 20
 /** Regular file, mode 0644. */
 const EXTERNAL_ATTRS = 0x81a40000
 
+/** Directory, mode 0755, with the MS-DOS directory bit. */
+const DIR_EXTERNAL_ATTRS = 0x41ed0010
+
 /** Tag (2) + size (2) + flags (1) + mtime (4). */
 const UT_LEN = 9
 
@@ -50,9 +55,9 @@ const MAX_UT_SECONDS = 2 ** 31 - 1
 /** Target size of one generated central-directory chunk (bounded memory for big directories). */
 const CD_CHUNK_BYTES = 64 * 1024
 
-/** One file of an archive, in archive order. */
+/** One file or empty directory of an archive, in archive order. */
 export interface ZipEntryInput {
-  /** Entry name inside the archive ("/"-separated, already disk-safe and unique). */
+  /** Entry name inside the archive ("/"-separated, already disk-safe and unique). A directory ends in "/". */
   name: string
   /** Exact byte size of the stored data (= R2 object size). */
   size: number
@@ -112,6 +117,8 @@ export interface ZipLayout extends ZipLayoutCore {
 }
 
 const encoder = new TextEncoder()
+
+export const isDirectory = (e: ZipEntryInput) => e.name.endsWith('/')
 
 /** Byte layout and total size. No header bytes, no `Intl`, no hashing. */
 export function computeLayout(
@@ -476,7 +483,11 @@ function writeCdh(
   v.setUint16(at + 32, 0, true)
   v.setUint16(at + 34, 0, true)
   v.setUint16(at + 36, 0, true)
-  v.setUint32(at + 38, EXTERNAL_ATTRS, true)
+  v.setUint32(
+    at + 38,
+    isDirectory(e) ? DIR_EXTERNAL_ATTRS : EXTERNAL_ATTRS,
+    true
+  )
   v.setUint32(at + 42, e.needOff ? MARK32 : e.lfhOffset, true)
   buf.set(e.nameBytes, at + CDH_FIXED)
   let p = at + CDH_FIXED + e.nameBytes.length

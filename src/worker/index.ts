@@ -15,6 +15,7 @@ import {
 } from '../shared/constants'
 import { parseSharePath, sharePath } from '../shared/slug'
 import { authRoutes } from './api/auth'
+import { dirRoutes } from './api/dirs'
 import { folderRoutes } from './api/folders'
 import { guestRoutes, ownerPeopleRoutes } from './api/people'
 import { settingsRoutes } from './api/settings'
@@ -107,6 +108,7 @@ const api = new Hono<AppEnv>()
   .route('/', guestRoutes)
   .route('/', shareRoutes)
   .route('/', uploadRoutes)
+  .route('/', dirRoutes)
   .all('*', () => {
     throw new ApiError(404, 'NOT_FOUND', 'Unknown API route')
   })

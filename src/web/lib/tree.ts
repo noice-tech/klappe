@@ -1,8 +1,10 @@
 /**
- * Builds a directory tree from a flat, path-sorted file list for the FileTree component.
+ * Builds a directory tree from the flat lists of files and of folders without files, for the share page.
+ * Folders are the same when their folded paths are, as on the server; the first spelling names them.
  * Directory sizes, file counts and the newest upload time are aggregated bottom-up.
  */
 import type { FileDto } from '../../shared/api'
+import { baseName, dirName, foldPath } from '../../shared/paths'
 
 export interface DirNode {
   /** Last segment ("" for the root). */
@@ -37,8 +39,13 @@ function collator(locale: string): Intl.Collator {
 }
 
 /** Display order inside a directory: sub-directories first, then files, both in natural order. */
-export function buildTree(files: readonly FileDto[], locale: string): DirNode {
+export function buildTree(
+  files: readonly FileDto[],
+  emptyDirs: readonly string[],
+  locale: string
+): DirNode {
   const root = newDir('', '')
+  /** By path as spelled, and by folded path. */
   const dirs = new Map<string, DirNode>([['', root]])
 
   const getDir = (path: string): DirNode => {
@@ -48,25 +55,35 @@ export function buildTree(files: readonly FileDto[], locale: string): DirNode {
       return d
     }
 
-    const slash = path.lastIndexOf('/')
-    const parent = getDir(slash < 0 ? '' : path.slice(0, slash))
-    d = newDir(slash < 0 ? path : path.slice(slash + 1), path)
-    parent.dirs.push(d)
+    const fold = foldPath(path)
+    d = dirs.get(fold)
+
+    if (!d) {
+      const parent = getDir(dirName(path))
+      const name = baseName(path)
+      d = newDir(name, parent.path ? `${parent.path}/${name}` : name)
+      parent.dirs.push(d)
+      dirs.set(fold, d)
+    }
+
     dirs.set(path, d)
 
     return d
   }
 
+  for (const dir of emptyDirs) {
+    getDir(dir)
+  }
+
   for (const f of files) {
-    const slash = f.path.lastIndexOf('/')
-    getDir(slash < 0 ? '' : f.path.slice(0, slash)).files.push(f)
+    getDir(dirName(f.path)).files.push(f)
   }
 
   const coll = collator(locale)
 
   const finish = (d: DirNode): void => {
     d.dirs.sort((a, b) => coll.compare(a.name, b.name))
-    d.files.sort((a, b) => coll.compare(baseOf(a.path), baseOf(b.path)))
+    d.files.sort((a, b) => coll.compare(baseName(a.path), baseName(b.path)))
     let size = 0
     let count = 0
     let latest = 0
@@ -100,21 +117,26 @@ export function buildTree(files: readonly FileDto[], locale: string): DirNode {
   return root
 }
 
-function baseOf(path: string): string {
-  const i = path.lastIndexOf('/')
+/** The folder at `path` ("" = root), or null. */
+export function dirAt(root: DirNode, path: string): DirNode | null {
+  let node: DirNode | undefined = root
 
-  return i < 0 ? path : path.slice(i + 1)
+  for (const seg of path === '' ? [] : foldPath(path).split('/')) {
+    node = node?.dirs.find((d) => foldPath(d.name) === seg)
+  }
+
+  return node ?? null
 }
 
-/** Files below `dir` (recursive) that the viewer may delete. */
-export function deletableFiles(dir: DirNode): FileDto[] {
-  return [
-    ...dir.dirs.flatMap(deletableFiles),
-    ...dir.files.filter((f) => f.canDelete)
-  ]
-}
+/** Every file below `dir`. */
+export const filesIn = (dir: DirNode | null): FileDto[] =>
+  dir ? [...dir.dirs.flatMap(filesIn), ...dir.files] : []
 
-/** All directory paths in the tree (used to expand/collapse everything). */
+/** The ones the viewer may delete. */
+export const deletableFiles = (dir: DirNode): FileDto[] =>
+  filesIn(dir).filter((f) => f.canDelete)
+
+/** All directory paths in the tree, in display order. */
 export function allDirPaths(root: DirNode): string[] {
   const out: string[] = []
 

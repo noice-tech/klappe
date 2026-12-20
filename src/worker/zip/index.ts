@@ -2,7 +2,7 @@
  * ZIP downloads.
  * Mounted by src/worker/index.ts AFTER the share has been resolved (code valid, not expired).
  *
- * D1 budget per request: one query (file list incl. the settings timezone) plus, for a GET download, one
+ * D1 budget per request: two queries (file list incl. the settings timezone, folder list) plus, for a GET download, one
  * debounced activity bump in waitUntil. R2: at most one ranged `get` per non-empty file of the
  * requested archive (≤ ZIP_MAX_FILES_PER_ARCHIVE).
  */
@@ -14,7 +14,13 @@ import {
   baseName,
   canonicalizeClientPath,
   diskSafeSegment,
-  validatePath
+  emptyDirs,
+  foldedDirRange,
+  foldPath,
+  isUnderPrefix,
+  joinPath,
+  validatePath,
+  withoutPrefix
 } from '../../shared/paths'
 import type { AppEnv } from '../env'
 import { activityBump, type ShareContext } from '../db'
@@ -29,6 +35,7 @@ import {
   archiveFilename,
   buildLayout,
   chunkArchives,
+  isDirectory,
   type ZipEntryInput,
   type ZipLayout
 } from './layout'
@@ -55,18 +62,18 @@ export function setZipMaxFilesPerArchiveForTesting(
   maxFilesPerArchive = n
 }
 
-/** One selected file, in archive order, with its final entry name. */
-interface SelectedFile extends ZipEntryInput {
+/** One selected file or empty folder, in archive order, with its final entry name. */
+interface SelectedEntry extends ZipEntryInput {
   createdAt: number
 }
 
 interface Selection {
   prefix: string
   timezone: string
-  files: SelectedFile[]
+  fileCount: number
   totalFileBytes: number
-  /** Ordered runs of files, one per archive. */
-  archives: SelectedFile[][]
+  /** Ordered runs of entries, one per archive. */
+  archives: SelectedEntry[][]
   base: string
   /** Built layouts by archive index (filled lazily; reused while the selection is cached). */
   layouts: Map<number, Promise<ZipLayout>>
@@ -114,6 +121,7 @@ const SELECTION_CACHE_MAX_FILES = 150_000
 
 interface CachedSelection {
   tuples: FileTuple[]
+  dirs: string[]
   folderName: string
   maxFiles: number
   sel: Selection
@@ -182,25 +190,38 @@ async function loadSelection<E extends AppEnv>(
   const cols =
     'id, path, size, crc32, last_modified, r2_key, created_at, (SELECT zip_timezone FROM settings WHERE id = 1)'
 
-  const stmt =
-    prefix === ''
-      ? db
-          .prepare(
-            `SELECT ${cols} FROM files WHERE folder_id = ? ORDER BY (size >= ?), path`
-          )
-          .bind(folderId, ZIP64_SIZE_THRESHOLD)
-      : db
-          .prepare(
-            `SELECT ${cols} FROM files WHERE folder_id = ? AND path >= ? AND path < ? ORDER BY (size >= ?), path`
-          )
-          .bind(folderId, prefix + '/', prefix + '0', ZIP64_SIZE_THRESHOLD)
+  const inPrefix = prefix === '' ? '' : ' AND path_fold >= ? AND path_fold < ?'
+  const range = prefix === '' ? [] : foldedDirRange(prefix)
 
-  const tuples = await stmt.raw<FileTuple>()
+  const [tuples, dirRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${cols} FROM files WHERE folder_id = ?${inPrefix} ORDER BY (size >= ?), path`
+      )
+      .bind(folderId, ...range, ZIP64_SIZE_THRESHOLD)
+      .raw<FileTuple>(),
+    db
+      .prepare(
+        `SELECT path, (SELECT zip_timezone FROM settings WHERE id = 1) FROM folder_dirs WHERE folder_id = ? ORDER BY path`
+      )
+      .bind(folderId)
+      .raw<[path: string, zipTimezone: string | null]>()
+  ])
 
-  if (tuples.length === 0) {
+  const dirs = emptyDirs(
+    dirRows
+      .map(([path]) => path)
+      .filter(
+        (d) => isUnderPrefix(d, prefix) || foldPath(d) === foldPath(prefix)
+      ),
+    tuples.map(([, path]) => path)
+  )
+
+  if (tuples.length === 0 && dirs.length === 0) {
     throw new ApiError(404, 'FILE_NOT_FOUND', 'No files under this prefix')
   }
 
+  const timezone = tuples[0]?.[7] || dirRows[0]?.[1] || DEFAULT_TIMEZONE
   const cacheKey = `${folderId}\u0000${prefix}`
   const cached = selectionCache.get(cacheKey)
 
@@ -208,29 +229,29 @@ async function loadSelection<E extends AppEnv>(
     cached &&
     cached.folderName === share.folder.name &&
     cached.maxFiles === maxFilesPerArchive &&
-    sameTuples(cached.tuples, tuples)
+    cached.sel.timezone === timezone &&
+    sameTuples(cached.tuples, tuples) &&
+    cached.dirs.length === dirs.length &&
+    cached.dirs.every((d, i) => d === dirs[i])
   ) {
     cacheSelection(cacheKey, cached)
 
     return cached.sel
   }
 
-  const tz = tuples[0]![7]
-  const timezone = typeof tz === 'string' && tz !== '' ? tz : DEFAULT_TIMEZONE
+  /** Below the prefix, entry names start with its last segment. */
+  const entryPath = (path: string) =>
+    prefix === ''
+      ? path
+      : joinPath(baseName(prefix), withoutPrefix(path, prefix))
 
-  const dirName = prefix === '' ? '' : baseName(prefix)
-  const strip = prefix.length + 1
-
-  const rel = tuples.map(([id, path]) => ({
-    id,
-    path: prefix === '' ? path : `${dirName}/${path.slice(strip)}`
-  }))
-
-  const names = assignDiskPaths(rel)
+  const rel = tuples.map(([id, path]) => ({ id, path: entryPath(path) }))
+  const relDirs = dirs.map(entryPath)
+  const names = assignDiskPaths(rel, relDirs)
 
   let totalFileBytes = 0
 
-  const files: SelectedFile[] = tuples.map(
+  const entries: SelectedEntry[] = tuples.map(
     ([id, , size, crc32, lastModified, key, createdAt]) => {
       totalFileBytes += size
 
@@ -238,18 +259,30 @@ async function loadSelection<E extends AppEnv>(
     }
   )
 
+  for (const dir of relDirs) {
+    entries.push({
+      name: `${names.get(`${dir}/`)!}/`,
+      size: 0,
+      crc32: 0,
+      lastModified: share.folder.createdAt,
+      key: '',
+      createdAt: share.folder.createdAt
+    })
+  }
+
   const sel: Selection = {
     prefix,
     timezone,
-    files,
+    fileCount: tuples.length,
     totalFileBytes,
-    archives: chunkArchives(files, maxFilesPerArchive),
+    archives: chunkArchives(entries, maxFilesPerArchive),
     base: archiveBase(share.folder.name, prefix),
     layouts: new Map()
   }
 
   cacheSelection(cacheKey, {
     tuples,
+    dirs,
     folderName: share.folder.name,
     maxFiles: maxFilesPerArchive,
     sel
@@ -295,7 +328,7 @@ export async function handleZipManifest<E extends AppEnv>(
     const layout = await archiveLayout(sel, i)
     archives.push({
       index: i,
-      fileCount: layout.entries.length,
+      fileCount: layout.entries.filter((e) => !isDirectory(e)).length,
       size: layout.total,
       etag: layout.etag,
       filename: archiveFilename(sel.base, i, sel.archives.length),
@@ -305,7 +338,7 @@ export async function handleZipManifest<E extends AppEnv>(
 
   return {
     prefix: sel.prefix,
-    fileCount: sel.files.length,
+    fileCount: sel.fileCount,
     totalFileBytes: sel.totalFileBytes,
     archives
   }

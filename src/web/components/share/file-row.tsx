@@ -17,10 +17,12 @@ import {
 } from '../../lib/format'
 import { uploaderLabel } from '../../lib/uploader-name'
 import { Badge } from '../badge'
+import { Checkbox } from '../checkbox'
 import { CopyButton } from '../copy-button'
 import { Icon, fileGlyph } from '../icon'
 import { IconButton } from '../icon-button'
-import { btnSmLead, credit, focusRing, monoData } from '../ui'
+import { btnSmLead, credit, focusRing, monoData, touchTarget } from '../ui'
+import type { Movable, MoveDrag } from './dir-actions'
 
 /** Row grid, shared with folder rows so the columns line up (name · size · date · actions). */
 export const rowGrid =
@@ -30,21 +32,32 @@ export interface FileRowProps {
   file: FileDto
   /** Indentation level in the tree (0 = top). */
   depth?: number
-  /** The team sees who of them uploaded a file; for everybody else the section title says it. */
-  isOwner: boolean
+  /** False where the section title says who uploaded the files. */
+  showUploader?: boolean
   onDelete: (file: FileDto) => void
   onWatch: (file: FileDto) => void
+  /** Set for people who may move files. */
+  move?: FileMove
+}
+
+export interface FileMove {
+  drag: MoveDrag
+  selected: ReadonlySet<string>
+  toggle: (file: FileDto) => void
+  open: (item: Movable) => void
 }
 
 function Details({
   file,
   id,
   onDelete,
+  move,
   onKeyDown
 }: {
   file: FileDto
   id: string
   onDelete: (file: FileDto) => void
+  move?: FileMove
   onKeyDown: (e: TargetedKeyboardEvent<HTMLDivElement>) => void
 }): JSX.Element {
   const name = baseName(file.path)
@@ -106,18 +119,32 @@ function Details({
           />
         </dd>
       </dl>
-      {file.canDelete && (
-        <div class="border-t border-line pt-3">
-          <button
-            type="button"
-            class={btnSmLead.dangerGhost}
-            onClick={() => onDelete(file)}
-            data-testid="file-delete"
-            aria-label={t('files.deleteLabel', { name })}
-          >
-            <Icon name="trash" class="fill-danger" />
-            {t('files.deleteConfirm')}
-          </button>
+      {(file.canDelete || move) && (
+        <div class="flex flex-wrap gap-2 border-t border-line pt-3">
+          {move && (
+            <button
+              type="button"
+              class={btnSmLead.ghost}
+              onClick={() => move.open({ fileIds: [file.id] })}
+              data-testid="file-move"
+              aria-label={t('dirs.moveLabel', { name })}
+            >
+              <Icon name="folder" class="fill-muted" />
+              {t('dirs.moveItem')}
+            </button>
+          )}
+          {file.canDelete && (
+            <button
+              type="button"
+              class={btnSmLead.dangerGhost}
+              onClick={() => onDelete(file)}
+              data-testid="file-delete"
+              aria-label={t('files.deleteLabel', { name })}
+            >
+              <Icon name="trash" class="fill-danger" />
+              {t('files.deleteConfirm')}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -127,9 +154,10 @@ function Details({
 export function FileRow({
   file,
   depth = 0,
-  isOwner,
+  showUploader = true,
   onDelete,
-  onWatch
+  onWatch,
+  move
 }: FileRowProps): JSX.Element {
   const name = baseName(file.path)
   const glyph = fileGlyph(name)
@@ -152,11 +180,31 @@ export function FileRow({
       data-testid="file-row"
       data-path={file.path}
       class={`${rowGrid} gap-y-3`}
+      draggable={move !== undefined}
+      onDragStart={
+        move &&
+        ((e) =>
+          move.drag.start(e, {
+            fileIds: move.selected.has(file.id) ? [...move.selected] : [file.id]
+          }))
+      }
+      onDragEnd={move?.drag.end}
     >
       <div
         class="flex min-w-0 items-start gap-2 pl-(--indent) [--indent:calc(var(--depth)*--spacing(3))] sm:[--indent:calc(var(--depth)*--spacing(5))]"
         style={{ '--depth': String(depth) }}
       >
+        {move && (
+          <label class="relative flex h-lh items-center">
+            <span class={touchTarget} aria-hidden="true" />
+            <Checkbox
+              checked={move.selected.has(file.id)}
+              onChecked={() => move.toggle(file)}
+              aria-label={t('dirs.selectLabel', { name })}
+              testid="file-select"
+            />
+          </label>
+        )}
         <Icon name={glyph} class="fill-faint" />
         <div class="flex min-w-0 flex-col">
           <p class="text-ink [overflow-wrap:anywhere]">
@@ -193,7 +241,7 @@ export function FileRow({
             <span aria-hidden="true"> · </span>
             {formatDay(file.createdAt)}
           </p>
-          {(isOwner || file.uploader.kind !== 'team') && (
+          {showUploader && (
             <p
               class={`${credit} [overflow-wrap:anywhere]`}
               data-testid="file-uploader"
@@ -238,6 +286,7 @@ export function FileRow({
           file={file}
           id={id}
           onDelete={onDelete}
+          move={move}
           onKeyDown={onDetailsKey}
         />
       )}

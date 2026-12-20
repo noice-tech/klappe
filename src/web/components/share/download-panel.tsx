@@ -84,7 +84,7 @@ function DirectoryView({
 
   const cancelled = !s.active && s.files.some((f) => f.status === 'cancelled')
   const target = job.dirName ? `${job.dirName}/${job.rootName}` : job.rootName
-  const finished = !s.active && !job.error && !cancelled && s.files.length > 0
+  const finished = !s.active && !job.error && !cancelled
 
   const title = job.error
     ? t('download.failedTitle')

@@ -80,6 +80,12 @@ name. They can delete files they uploaded themselves: click **ⓘ** next to the 
 **Delete file**, or the bin next to a folder. Without an account this works only in the browser that uploaded the files,
 as long as its cookies are kept, and the name they can type in is shown as not verified. You can delete any file or folder.
 
+**Folders inside the folder:** click a folder's name to open it. Uploads then go into it, and it can be downloaded on
+its own. Everyone who can upload can add folders with **New folder**; only you can rename, move and delete them
+(**⋯** next to the folder) and move files (drag them onto a folder, or select them and click **Move…**). While files
+are being uploaded into a folder, and for a few seconds after, it cannot be renamed or moved. Deleting it also waits
+for running uploads.
+
 **Watch a video** by clicking its name, without downloading it first. What plays depends on the
 browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be downloaded.
 

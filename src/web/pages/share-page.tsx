@@ -1,18 +1,30 @@
 /**
  * "/<slug>-<code>" — the shared folder. Fixed order, the same in DOM, visual
  * and focus order: owner strip → title block (with Download all) → download progress → drop zone
- * → needs-attention banner → upload progress → "From {ownerName}" → Files.
+ * → needs-attention banner → upload progress → "From {ownerName}" → Files. `?folder=<path>` opens a folder
+ * inside it: a breadcrumb row appears above the drop zone, and everything from there on is about that folder.
  */
 import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { FileDto, IncompleteUploadDto } from '../../shared/api'
 import { MAX_FILES_PER_DELETE } from '../../shared/constants'
-import { baseName } from '../../shared/paths'
-import { t, tn } from '../i18n'
+import {
+  ancestorDirs,
+  baseName,
+  canonicalizeClientPath,
+  dirName,
+  isInDir,
+  isUnderPrefix
+} from '../../shared/paths'
+import { locale, t, tn } from '../i18n'
 import { api } from '../lib/api-client'
 import { accessLost, errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
+import { buildTree, dirAt, type DirNode } from '../lib/tree'
+import type { MenuItem } from '../components/menu'
+import { refuseBusy, useDirActions } from '../components/share/dir-actions'
+import { DirBar } from '../components/share/dir-bar'
 import { AttentionBanner } from '../components/share/attention-banner'
 import { DropZone, type DropPresentation } from '../components/share/drop-zone'
 import {
@@ -20,8 +32,11 @@ import {
   DownloadHint,
   FileTree,
   OwnerFiles,
+  SelectionBar,
+  deleteTarget,
   useDownloadHint,
-  type DeleteTarget
+  type DeleteTarget,
+  type Manage
 } from '../components/share/file-tree'
 import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
@@ -34,15 +49,20 @@ import { VideoDialog } from '../components/share/video-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
-import { body, btn, container, credit, page } from '../components/ui'
+import { body, btn, container, page } from '../components/ui'
 import { shareQuery } from '../queries/share'
 import { branding, pageTitle } from '../state/branding'
 import { createDownloadStore } from '../state/downloads'
-import { navigate, pathname, setLeaveGuard } from '../state/router'
+import { navigate, pathname, search, setLeaveGuard } from '../state/router'
 import { handleOwnerError, ownerSessionEnded, session } from '../state/session'
 import { createShareStore } from '../state/share'
 import { showToast } from '../state/toast'
-import { createUploadStore, type FileUploadState } from '../upload'
+import {
+  createUploadStore,
+  placeSources,
+  type FileUploadState,
+  type UploadSource
+} from '../upload'
 import { ExpiredPage, NoAccessPage } from './status-pages'
 
 /** Warn before closing the tab while transfers run (registered only while needed: keeps bfcache). */
@@ -86,6 +106,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     () =>
       createDownloadStore(code, {
         files: () => store.view()?.files ?? [],
+        dirs: () => store.view()?.dirs ?? [],
         folderName: () => store.view()?.folder.name ?? ''
       }),
     [code, store]
@@ -95,6 +116,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const folderInput = useRef<HTMLInputElement>(null)
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
   const [watching, setWatching] = useState<FileDto | null>(null)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
   /** Signing out empties the cache: rendering again loads the folder as somebody with the link. */
   const signedIn = session.value?.authenticated === true
@@ -146,23 +168,26 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     wasActive.current = snapshot.active
   }, [snapshot.active, store])
 
-  const fileListVersion = view?.files
-  const firstFiles = useRef(fileListVersion)
+  const contents = useMemo(() => [], [view?.files, view?.dirs])
+  const firstContents = useRef(contents)
   useEffect(() => {
-    if (firstFiles.current === fileListVersion) {
+    if (firstContents.current === contents) {
       return
     }
 
-    firstFiles.current = fileListVersion
+    firstContents.current = contents
 
     if (downloads.job.value?.mode === 'zip') {
       void downloads.refreshZip()
     }
-  }, [fileListVersion, downloads])
+  }, [contents, downloads])
 
   useEffect(() => {
     if (view && view.folder.sharePath !== pathname.value) {
-      navigate(view.folder.sharePath, { replace: true, force: true })
+      navigate(view.folder.sharePath + search.value, {
+        replace: true,
+        force: true
+      })
     }
 
     pageTitle.value = view?.folder.name ?? ''
@@ -220,6 +245,59 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     )
   }, [view?.incompleteUploads, snapshot.files])
 
+  const wantedDir = canonicalizeClientPath(
+    new URLSearchParams(search.value).get('folder') ?? ''
+  )
+
+  /** Without files that were deleted since they were ticked. */
+  const selected = useMemo(
+    () => new Set(view?.files.map((f) => f.id).filter((id) => ticked.has(id))),
+    [view?.files, ticked]
+  )
+
+  const currentLocale = locale()
+
+  const root = useMemo(
+    () => buildTree(view?.files ?? [], view?.dirs ?? [], currentLocale),
+    [view?.files, view?.dirs, currentLocale]
+  )
+
+  const opened = dirAt(root, wantedDir)
+
+  /** A folder that is gone opens the closest one that is left. */
+  const node =
+    opened ??
+    ancestorDirs(wantedDir).reduce((n, d) => dirAt(root, d) ?? n, root)
+
+  const dir = node.path
+
+  const dirUrl = (path: string) =>
+    pathname.value +
+    (path && `?folder=${encodeURIComponent(path).replaceAll('%2F', '/')}`)
+
+  const actions = useDirActions({
+    code,
+    store,
+    uploads,
+    canManage: view?.viewer.kind === 'team',
+    root,
+    dir,
+    openDir: (path) => navigate(dirUrl(path), { replace: true }),
+    onMoved: () => setTicked(new Set())
+  })
+
+  const shownDir = useRef(view ? dir : null)
+  useEffect(() => {
+    if (shownDir.current !== null && shownDir.current !== dir) {
+      setTicked(new Set())
+      document
+        .getElementById(dir === '' ? 'folder-title' : 'dir-title')
+        ?.focus({ preventScroll: true })
+    }
+
+    shownDir.current = view ? dir : null
+  }, [view, dir])
+
   if (linkInvalid || (!view && error === 'RATE_LIMITED')) {
     return <ExpiredPage rateLimited={!linkInvalid} />
   }
@@ -264,14 +342,9 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     )
   }
 
-  const { viewer, manage } = view
+  const { viewer } = view
+  /** The team may rename, move and delete folders and move files; creating them comes with uploading. */
   const isOwner = viewer.kind === 'team'
-  const ownerFiles = view.files.filter((f) => f.uploader.kind === 'team')
-
-  const receivedFiles =
-    ownerFiles.length === 0
-      ? view.files
-      : view.files.filter((f) => f.uploader.kind !== 'team')
 
   const displayName = branding.value.displayName.trim()
   const ownerName = displayName || t('share.ownerFallback')
@@ -283,6 +356,10 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     view.folder.usedBytes + view.folder.reservedBytes >= quota &&
     !snapshot.active
 
+  const unfinishedHere = pendingIncomplete.filter((u) =>
+    isUnderPrefix(u.clientPath, dir)
+  )
+
   const instanceFull =
     !snapshot.active &&
     snapshot.files.some(
@@ -293,7 +370,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     ? 'full'
     : instanceFull
       ? 'fullInstance'
-      : view.files.length === 0 &&
+      : dir === '' &&
+          view.files.length === 0 &&
           pendingIncomplete.length === 0 &&
           snapshot.files.length === 0
         ? 'large'
@@ -329,18 +407,36 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     uploads.retryFile(f.key)
   }
 
-  const deleteFiles = async ({ files }: DeleteTarget) => {
-    for (let i = 0; i < files.length; i += MAX_FILES_PER_DELETE) {
+  const deleteFiles = async ({ files, path, dir: whole }: DeleteTarget) => {
+    const dirDelete = isOwner && whole !== undefined
+    let remaining = 0
+
+    if (dirDelete) {
+      refuseBusy(uploads, path)
+    }
+
+    for (
+      let i = 0;
+      i < files.length || (dirDelete && i === 0);
+      i += MAX_FILES_PER_DELETE
+    ) {
       const ids = files.slice(i, i + MAX_FILES_PER_DELETE).map((f) => f.id)
 
       try {
-        await api.deleteFiles(code, ids)
+        if (dirDelete) {
+          remaining = (await api.deleteDir(code, path, ids)).remaining
+        } else {
+          await api.deleteFiles(code, ids, whole && path)
+        }
       } catch (e) {
         if (handleOwnerError(e)) {
           return
         }
 
-        if (isOwner && errorCodeOf(e) === 'FILE_NOT_YOURS') {
+        if (
+          isOwner &&
+          ['FILE_NOT_YOURS', 'FORBIDDEN'].includes(errorCodeOf(e))
+        ) {
           ownerSessionEnded()
 
           return
@@ -360,13 +456,19 @@ export function SharePage({ code }: { code: string }): JSX.Element {
 
     setPendingDelete(null)
     showToast(
-      files.length === 1
-        ? t('toast.fileDeleted')
-        : tn('toast.filesDeleted', files.length, {
-            count: formatNumber(files.length)
-          })
+      dirDelete
+        ? t(remaining > 0 ? 'dirs.newFilesKept' : 'toast.folderDeleted')
+        : files.length === 1
+          ? t('toast.fileDeleted')
+          : tn('toast.filesDeleted', files.length, {
+              count: formatNumber(files.length)
+            })
     )
-    void store.refresh()
+    await store.refresh()
+
+    if (dirDelete && remaining === 0 && isInDir(dir, path)) {
+      navigate(dirUrl(dirName(path)), { replace: true })
+    }
   }
 
   const onDownload = (prefix: string, zip: boolean) => {
@@ -376,6 +478,52 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       void downloads.startZip(prefix, true)
     }
   }
+
+  const addSources = (sources: UploadSource[]) =>
+    uploads.add(placeSources(sources, dir, pendingIncomplete))
+
+  const dirMenu = (d: DirNode): MenuItem[] => [
+    {
+      label: t('dirs.renameItem'),
+      icon: 'pencil',
+      onSelect: () => actions.renameDir(d.path),
+      testid: 'dir-rename'
+    },
+    {
+      label: t('dirs.moveItem'),
+      icon: 'folder',
+      onSelect: () => actions.moveItem({ dir: d.path }),
+      testid: 'dir-move'
+    },
+    {
+      label: t('ownerBar.deleteFolderItem'),
+      icon: 'trash',
+      tone: 'danger',
+      onSelect: () => setPendingDelete(deleteTarget(d, true)),
+      testid: 'folder-delete'
+    }
+  ]
+
+  const manage: Manage | undefined = isOwner
+    ? {
+        menu: dirMenu,
+        move: {
+          drag: actions.drag,
+          selected,
+          toggle: (f) =>
+            setTicked((cur) => {
+              const next = new Set(cur)
+
+              if (!next.delete(f.id)) {
+                next.add(f.id)
+              }
+
+              return next
+            }),
+          open: actions.moveItem
+        }
+      }
+    : undefined
 
   const onDownloadAll = (prefix: string, zip: boolean) => {
     downloadHint.markSeen()
@@ -388,11 +536,11 @@ export function SharePage({ code }: { code: string }): JSX.Element {
         <div class={page}>
           <FolderHeading
             view={view}
-            owner={manage && { ...manage, store, uploading }}
+            owner={view.manage && { ...view.manage, store, uploading }}
             actions={
-              view.files.length > 0 && (
+              (view.files.length > 0 || view.dirs.length > 0) && (
                 <DownloadAll
-                  allFiles={view.files}
+                  node={root}
                   downloads={downloads}
                   onDownload={onDownloadAll}
                 />
@@ -407,10 +555,36 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             }
           />
           <DownloadPanel store={downloads} />
-          {viewer.canUpload ? (
+          {(dir !== '' || !opened) && (
+            <div class="flex flex-col gap-3">
+              {!opened && (
+                <p
+                  class={`${body} flex items-start gap-2 text-ink`}
+                  role="status"
+                  data-testid="dir-gone"
+                >
+                  <Icon name="information-circle" class="fill-warning" />
+                  <span>{t('dirs.gone', { name: baseName(wantedDir) })}</span>
+                </p>
+              )}
+              {dir !== '' && (
+                <DirBar
+                  node={node}
+                  folderName={view.folder.name}
+                  dirUrl={dirUrl}
+                  downloads={downloads}
+                  onDownload={onDownloadAll}
+                  drag={manage?.move.drag}
+                  menu={manage ? manage.menu(node) : []}
+                />
+              )}
+            </div>
+          )}
+          {viewer.canUpload && (
             <>
               <DropZone
-                onSources={uploads.add}
+                dirName={dir === '' ? null : node.name}
+                onSources={addSources}
                 filesInput={filesInput}
                 folderInput={folderInput}
                 presentation={presentation}
@@ -419,7 +593,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
               />
               {viewer.kind === 'link' && !signedIn && <UploaderNameField />}
               <AttentionBanner
-                items={pendingIncomplete}
+                items={unfinishedHere}
+                dirs={view.dirs}
                 onCancel={cancelIncomplete}
                 onChooseFiles={() => filesInput.current?.click()}
                 onChooseFolder={() => folderInput.current?.click()}
@@ -446,32 +621,40 @@ export function SharePage({ code }: { code: string }): JSX.Element {
                 onClearFinished={uploads.clearFinished}
               />
             </>
-          ) : (
-            view.files.length === 0 && (
-              <p class={credit} data-testid="folder-empty">
-                {t('files.emptyView')}
-              </p>
-            )
           )}
           <OwnerFiles
-            files={ownerFiles}
-            allFiles={view.files}
+            node={node}
             displayName={displayName}
             isOwner={isOwner}
             onDelete={setPendingDelete}
             onWatch={setWatching}
+            manage={manage}
           />
           <FileTree
-            files={receivedFiles}
-            allFiles={view.files}
-            isOwner={isOwner}
+            node={node}
+            dirUrl={dirUrl}
             downloads={downloads}
             onDownload={onDownload}
             onDelete={setPendingDelete}
             onWatch={setWatching}
+            manage={manage}
+            onNewDir={viewer.canUpload ? actions.newDir : undefined}
           />
+          {selected.size > 0 && (
+            <SelectionBar
+              count={selected.size}
+              total={node.files.length}
+              onSelectAll={() =>
+                setTicked(new Set(node.files.map((f) => f.id)))
+              }
+              onMove={() => actions.moveItem({ fileIds: [...selected] })}
+              onClear={() => setTicked(new Set())}
+            />
+          )}
         </div>
       </div>
+
+      {actions.dialog}
 
       {watching && (
         <VideoDialog
@@ -490,28 +673,32 @@ export function SharePage({ code }: { code: string }): JSX.Element {
         <ConfirmDialog
           title={t('files.deleteTitle', { name: baseName(pendingDelete.path) })}
           body={
-            pendingDelete.dir
-              ? tn(
-                  pendingDelete.dir.partial
-                    ? 'files.deleteFolderPartBody'
-                    : 'files.deleteFolderBody',
-                  pendingDelete.files.length,
-                  {
-                    count: formatNumber(pendingDelete.files.length),
-                    size: formatBytes(
-                      pendingDelete.files.reduce((a, f) => a + f.size, 0)
-                    ),
-                    path: pendingDelete.path
-                  }
-                )
-              : t('files.deleteBody', { path: pendingDelete.path })
+            pendingDelete.dir && pendingDelete.files.length === 0
+              ? t('dirs.deleteEmptyBody', { path: pendingDelete.path })
+              : pendingDelete.dir
+                ? tn(
+                    pendingDelete.dir.partial
+                      ? 'files.deleteFolderPartBody'
+                      : 'files.deleteFolderBody',
+                    pendingDelete.files.length,
+                    {
+                      count: formatNumber(pendingDelete.files.length),
+                      size: formatBytes(
+                        pendingDelete.files.reduce((a, f) => a + f.size, 0)
+                      ),
+                      path: pendingDelete.path
+                    }
+                  )
+                : t('files.deleteBody', { path: pendingDelete.path })
           }
           confirmLabel={
-            pendingDelete.dir
-              ? tn('files.deleteCount', pendingDelete.files.length, {
-                  count: formatNumber(pendingDelete.files.length)
-                })
-              : t('files.deleteConfirm')
+            pendingDelete.dir && isOwner
+              ? t('ownerBar.deleteConfirm')
+              : pendingDelete.dir
+                ? tn('files.deleteCount', pendingDelete.files.length, {
+                    count: formatNumber(pendingDelete.files.length)
+                  })
+                : t('files.deleteConfirm')
           }
           onCancel={() => setPendingDelete(null)}
           fallbackFocus={() =>

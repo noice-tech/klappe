@@ -1,7 +1,7 @@
 /**
  * Sharing folders with people: Anna's story from the invite to losing access, what guests and people with
  * the link may never learn about the team, every way an invite link must not work, and folders whose link
- * is open or closed.
+ * is open or closed, and the folders inside a shared folder, which open for the same people.
  */
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -23,6 +23,7 @@ import {
   init,
   login,
   putPart,
+  settle,
   upload,
   type Call
 } from './client'
@@ -157,6 +158,27 @@ const page = (path: string, cookie?: string) =>
 
 const remove = (code: string, ids: string[], cookie?: string) =>
   call(`/api/s/${code}/files/delete`, { method: 'POST', cookie, json: { ids } })
+
+/** Every route that changes the folders inside a shared folder: creating is for uploaders, the rest for the team. */
+const dirChanges = (
+  code: string,
+  path: string,
+  ids: string[],
+  cookie?: string
+) => {
+  const post = (route: string, json: unknown) =>
+    call(`/api/s/${code}/${route}`, { method: 'POST', cookie, json })
+
+  return {
+    create: () => post('dirs', { path: `${path}/New` }),
+    team: () => [
+      post('dirs/move', { from: path, to: 'Renamed' }),
+      post('dirs/move', { from: `${path}/New`, to: 'New' }),
+      post('dirs/delete', { path, ids }),
+      post('files/move', { ids, to: '' })
+    ]
+  }
+}
 
 const uploaders = (view: ShareViewDto) =>
   Object.fromEntries(view.files.map((f) => [f.path, f.uploader]))
@@ -640,7 +662,10 @@ it('sharing: closed links say nothing, open links work without an account', asyn
         body: 'x'
       }),
       call(`/api/s/${closed.code}/uploads/x`, { method: 'DELETE', cookie }),
-      remove(closed.code, [file.id], cookie)
+      remove(closed.code, [file.id], cookie),
+      dirChanges(closed.code, 'Quiet', [file.id], cookie).create(),
+      ...dirChanges(closed.code, 'Quiet', [file.id], cookie).team(),
+      call(`/api/s/${closed.code}/zip?prefix=Quiet`, { cookie })
     ]) {
       const r = await refused
       expectError(r, status, code)
@@ -734,4 +759,114 @@ it('sharing: closed links say nothing, open links work without an account', asyn
   )
   await saveSettings({ features: { anyoneWithLink: true } })
   expect((await remove(open.code, [a.id], browser)).status).toBe(204)
+})
+
+it('sharing: folders inside a shared folder open for the same people, with the same rights', async () => {
+  const folder = await newFolder('Project')
+
+  const join = async (name: string, role: 'view' | 'upload') => {
+    const { path } = await invite(
+      folder,
+      `${name}.inside@example.com`,
+      name,
+      role
+    )
+
+    return signInWith(tokenIn(path!))
+  }
+
+  const ben = await join('Ben', 'view')
+  const anna = await join('Anna', 'upload')
+  const { code } = folder
+
+  const tree = async (cookie: string) => {
+    const { files, dirs } = (await openFolder(code, cookie))
+      .body as ShareViewDto
+
+    return { files: files.map((f) => f.path), dirs }
+  }
+
+  const { file } = await upload(code, 'Rushes/a.mov', bytes(40), 1, owner)
+  const asAnna = dirChanges(code, 'Rushes', [file.id], anna)
+  expect((await asAnna.create()).status).toBe(204)
+  await upload(code, 'Rushes/New/anna.mov', bytes(50), 1, anna)
+  const before = await tree(owner)
+  expect(before.files).toEqual(['Rushes/New/anna.mov', 'Rushes/a.mov'])
+
+  /** Ben sees everything in the folders, with the names he may know, and changes nothing. */
+  const asBen = dirChanges(code, 'Rushes', [file.id], ben)
+
+  for (const refused of [
+    asBen.create(),
+    ...asBen.team(),
+    init(code, 'Rushes/ben.mov', 5, 1, ben),
+    remove(code, [file.id], ben),
+    ...asAnna.team()
+  ]) {
+    expectError(await refused, 403, 'FORBIDDEN')
+  }
+
+  expect(await tree(ben)).toEqual(before)
+  expect(uploaders((await openFolder(code, ben)).body)).toEqual({
+    'Rushes/New/anna.mov': { kind: 'guest', name: 'Anna', you: false },
+    'Rushes/a.mov': { kind: 'team', name: 'Jade Films', you: false }
+  })
+  const zip = await call(`/api/s/${code}/zip?prefix=Rushes`, { cookie: ben })
+  expect(zip.body.fileCount).toBe(2)
+
+  /** Team members manage folders like the owner. */
+  const { userId } = (await people(folder)).find((p) => p.name === 'Ben')!
+
+  const setRole = (role: string) =>
+    env.DB.prepare('UPDATE user SET role = ? WHERE id = ?')
+      .bind(role, userId)
+      .run()
+
+  await setRole('member')
+
+  const move = (from: string, to: string) =>
+    call(`/api/s/${code}/dirs/move`, {
+      method: 'POST',
+      cookie: ben,
+      json: { from, to }
+    })
+
+  await settle()
+  expect((await move('Rushes', 'Material')).status).toBe(204)
+  expect((await tree(anna)).files).toEqual([
+    'Material/New/anna.mov',
+    'Material/a.mov'
+  ])
+  expect((await openFolder(code, anna)).body.files[0].uploader.you).toBe(true)
+  await setRole('guest')
+  expectError(await move('Material', 'Rushes'), 403, 'FORBIDDEN')
+
+  /** Opening the link lets others add folders, but gives Ben no more than he has. */
+  await call(`/api/admin/folders/${folder.id}`, {
+    method: 'PATCH',
+    cookie: owner,
+    json: { anyoneWithLink: true }
+  })
+  const asLink = dirChanges(code, 'Link', [file.id])
+  expect((await asLink.create()).status).toBe(204)
+  expect((await tree(owner)).dirs).toContain('Link/New')
+
+  for (const refused of [
+    ...asLink.team(),
+    dirChanges(code, 'Ben', [], ben).create()
+  ]) {
+    expectError(await refused, 403, 'FORBIDDEN')
+  }
+
+  const annaId = (await people(folder)).find((p) => p.name === 'Anna')!.userId
+  await call(`/api/admin/folders/${folder.id}`, {
+    method: 'PATCH',
+    cookie: owner,
+    json: { anyoneWithLink: false }
+  })
+  await removeAccess(folder, annaId)
+
+  for (const refused of [asAnna.create(), ...asAnna.team()]) {
+    expectError(await refused, 403, 'NO_ACCESS')
+  }
 })

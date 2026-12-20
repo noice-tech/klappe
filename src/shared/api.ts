@@ -90,9 +90,17 @@ export const ERROR_CODES = [
   'FILE_NOT_FOUND',
   /** 403 only the team may delete files somebody else uploaded */
   'FILE_NOT_YOURS',
+  /** 404 a folder inside the transfer folder is gone: deleted, renamed or moved by someone else */
+  'DIR_NOT_FOUND',
+  /** 409 files are being uploaded into this folder right now */
+  'DIR_BUSY',
+  /** 409 a file, a folder or an unfinished upload already has this name there */
+  'NAME_TAKEN',
+  /** 400 a folder cannot be moved into itself */
+  'DIR_INTO_ITSELF',
   /** 404 archive index outside 1..archives.length */
   'ZIP_ARCHIVE_NOT_FOUND',
-  /** 412 the archive's `v` (ETag) no longer matches: files were added/removed → re-fetch the manifest */
+  /** 412 the archive's `v` (ETag) no longer matches: files were added, moved or removed → re-fetch the manifest */
   'ZIP_CHANGED',
   /** 415 unsupported image type */
   'LOGO_INVALID',
@@ -333,6 +341,11 @@ export interface ShareViewDto {
   manage?: { folderId: string; anyoneWithLink: boolean }
   /** Completed files, sorted by path (UTF-8 byte order). */
   files: FileDto[]
+  /**
+   * Paths of folders that exist without files in them, sorted. The others follow from the file paths; a folder
+   * can be in both.
+   */
+  dirs: string[]
   /** Unfinished uploads the requester may resume or cancel, sorted by clientPath. */
   incompleteUploads: IncompleteUploadDto[]
 }
@@ -348,6 +361,8 @@ export interface UploadSessionDto {
   id: string
   /** Assigned target path; differs from the client path when renamed ("name (2).ext"). */
   path: string
+  /** Differs from the requested one when the folder was renamed since the upload started. */
+  clientPath: string
   renamed: boolean
   size: number
   partSize: number
@@ -359,6 +374,7 @@ export interface UploadSessionDto {
 export interface ZipArchiveDto {
   /** 1-based. */
   index: number
+  /** Without the entries of empty folders. */
   fileCount: number
   /** Exact byte size of the archive (Content-Length of a full GET). */
   size: number

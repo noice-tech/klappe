@@ -1,6 +1,6 @@
 /**
- * Uppy uploader plugin for the Klappe API. Per file: init (the server resumes an unfinished session
- * of the same path, size and mtime, or skips a file it already has), then every missing part is
+ * Uppy uploader plugin for the Klappe API. Per file: init (the server resumes this page's session, or an
+ * unfinished one of the same path, size and mtime, or skips a file it already has), then every missing part is
  * hashed (MD5 + CRC-32 in a Web Worker) and PUT, then complete with the combined CRC-32.
  * Network failures wait for connectivity and resume; other failures end as the file's error.
  */
@@ -250,6 +250,7 @@ export class KlappeUploader extends BasePlugin<
       clientPath: file.meta.clientPath,
       size: data.size,
       lastModified: data.lastModified,
+      uploadId: file.meta.uploadId,
       uploaderName: this.opts.uploaderName()
     })
 
@@ -264,6 +265,7 @@ export class KlappeUploader extends BasePlugin<
     const s = init.upload
     this.uppy.setFileMeta(file.id, {
       ...file.meta,
+      clientPath: s.clientPath,
       uploadId: s.id,
       targetPath: s.path,
       renamed: s.renamed

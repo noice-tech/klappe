@@ -18,6 +18,9 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 - You stay signed in as long as you come back once a year.
 - Klappe always switches to https, also on your own domain.
 - Settings can switch optional features on and off, and says what each one needs.
+- Folders inside folders: open a folder on the page, create new ones and upload right into them. Guests who can only
+  view open and download them. You can also rename, move and delete them and move files, by dragging or with the menu.
+  Empty folders are kept and are part of "Download all". Migration `0007`.
 - Watch videos in the browser without downloading them first.
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.

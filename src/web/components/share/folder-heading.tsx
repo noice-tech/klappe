@@ -193,7 +193,12 @@ export function FolderHeading({
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <div class="flex min-w-0 flex-col gap-2">
-          <h1 data-testid="folder-title" class={titleShare}>
+          <h1
+            id="folder-title"
+            tabIndex={-1}
+            data-testid="folder-title"
+            class={`${titleShare} rounded-sm ${focusRing}`}
+          >
             {folder.name}
           </h1>
           <p class={`${credit} tabular-nums`} data-testid="folder-stats">

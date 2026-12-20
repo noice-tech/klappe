@@ -5,11 +5,18 @@
 import { signal } from '@preact/signals'
 import Uppy from '@uppy/core'
 import { getDroppedFiles } from '@uppy/core/utils'
-import type { AnyErrorCode, FileDto } from '../../shared/api'
+import type {
+  AnyErrorCode,
+  FileDto,
+  IncompleteUploadDto
+} from '../../shared/api'
 import {
   baseName,
   canonicalizeClientPath,
-  isIgnoredFileName
+  isIgnoredFileName,
+  isUnderPrefix,
+  joinPath,
+  withoutPrefix
 } from '../../shared/paths'
 import { api } from '../lib/api-client'
 import {
@@ -109,6 +116,59 @@ export async function collectFromDataTransfer(
 /** Files of an <input type=file> (with or without webkitdirectory). */
 export const collectFromFileList = (files: FileList) =>
   toSources(Array.from(files))
+
+/** The folder `sources` go into: `dir`, or one below it when one of them waits there unfinished. */
+function targetDir(
+  sources: readonly UploadSource[],
+  dir: string,
+  unfinished: readonly IncompleteUploadDto[]
+): string {
+  let target = dir
+
+  for (const { file, clientPath } of sources) {
+    for (const u of unfinished) {
+      if (
+        u.size !== file.size ||
+        u.lastModified !== file.lastModified ||
+        !isUnderPrefix(u.clientPath, dir)
+      ) {
+        continue
+      }
+
+      if (u.clientPath === joinPath(dir, clientPath)) {
+        return dir
+      }
+
+      if (u.clientPath.endsWith(`/${clientPath}`)) {
+        target = u.clientPath.slice(0, -clientPath.length - 1)
+      }
+    }
+  }
+
+  return target
+}
+
+/**
+ * Selected files with their path in the shared folder. They go into `dir`, but files that wait unfinished
+ * below it continue there, so they can be selected again without opening that folder first. Each selected
+ * item is placed on its own: a loose file, or a local folder with everything in it.
+ */
+export function placeSources(
+  sources: readonly UploadSource[],
+  dir: string,
+  unfinished: readonly IncompleteUploadDto[]
+): UploadSource[] {
+  const items = Map.groupBy(sources, (s) => s.clientPath.split('/')[0]!)
+
+  return [...items.values()].flatMap((item) => {
+    const target = targetDir(item, dir, unfinished)
+
+    return item.map((s) => ({
+      ...s,
+      clientPath: joinPath(target, s.clientPath)
+    }))
+  })
+}
 
 export type UploadStore = ReturnType<typeof createUploadStore>
 
@@ -282,6 +342,26 @@ export function createUploadStore(
     },
     retryFile(key: string) {
       void uppy.retryUpload(key)
+    },
+    /** Whether files of this page are still on their way into the folder, also ones the server does not know yet. */
+    busyIn: (dir: string) =>
+      uppy
+        .getFiles()
+        .some(
+          (f) =>
+            !f.progress.uploadComplete &&
+            !f.error &&
+            isUnderPrefix(f.meta.clientPath, dir)
+        ),
+    /** The folder `from` is now `to`: failed files are tried again there. */
+    dirMoved(from: string, to: string) {
+      for (const f of uppy.getFiles()) {
+        if (f.error && isUnderPrefix(f.meta.clientPath, from)) {
+          uppy.setFileMeta(f.id, {
+            clientPath: joinPath(to, withoutPrefix(f.meta.clientPath, from))
+          })
+        }
+      }
     },
     /** Drop files that were deleted from the folder, so the same files can be added again. */
     forget(ids: ReadonlySet<string>) {

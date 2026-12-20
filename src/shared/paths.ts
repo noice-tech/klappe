@@ -125,6 +125,10 @@ export function validatePath(path: string): PathProblem | null {
   return null
 }
 
+/** For the path of a folder: there has to be room for a file in it. */
+export const validateDirPath = (path: string): PathProblem | null =>
+  validatePath(path) ?? validatePath(`${path}/x`)
+
 /** "a/b/c.mov" → ["a", "a/b"] */
 export function ancestorDirs(path: string): string[] {
   const segs = path.split('/')
@@ -143,6 +147,10 @@ export function baseName(path: string): string {
 
   return i < 0 ? path : path.slice(i + 1)
 }
+
+/** `rel` inside the directory `dir` ("" = root). Either can be empty. */
+export const joinPath = (dir: string, rel: string) =>
+  dir && rel ? `${dir}/${rel}` : dir || rel
 
 /** Directory part without trailing slash ("" for top level). */
 export function dirName(path: string): string {
@@ -168,9 +176,48 @@ export function withCopySuffix(path: string, n: number): string {
   return dir ? `${dir}/${renamed}` : renamed
 }
 
-/** Is `path` inside directory `prefix` ("" = root)? prefix has no trailing slash. */
+/** Is `path` inside directory `prefix` ("" = root), in any spelling? prefix has no trailing slash. */
 export function isUnderPrefix(path: string, prefix: string): boolean {
-  return prefix === '' || path.startsWith(prefix + '/')
+  return prefix === '' || foldPath(path).startsWith(`${foldPath(prefix)}/`)
+}
+
+/** Whether `path` is the folder `dir` or lies in it. */
+export const isInDir = (path: string, dir: string) =>
+  foldPath(path) === foldPath(dir) || isUnderPrefix(path, dir)
+
+/** `path` without the folder `prefix` it lies in. The folder can be spelled differently in both. */
+export function withoutPrefix(path: string, prefix: string): string {
+  return prefix === ''
+    ? path
+    : path.split('/').slice(prefix.split('/').length).join('/')
+}
+
+/** Those of `dirs` that have no file and no other folder in them. */
+export function emptyDirs(
+  dirs: readonly string[],
+  filePaths: Iterable<string>
+): string[] {
+  if (dirs.length === 0) {
+    return []
+  }
+
+  const leaves = new Map(dirs.map((d) => [foldPath(d), d]))
+  const seen = new Set<string>()
+
+  for (const paths of [filePaths, dirs]) {
+    for (const path of paths) {
+      for (
+        let dir = dirName(path);
+        dir !== '' && !seen.has(dir);
+        dir = dirName(dir)
+      ) {
+        seen.add(dir)
+        leaves.delete(foldPath(dir))
+      }
+    }
+  }
+
+  return [...leaves.values()]
 }
 
 /**
@@ -273,12 +320,16 @@ export function diskSafeSegment(seg: string): string {
  * The first entry to claim a (case-folded, sanitized) name in a directory keeps it; a later file
  * gets " (<id first 8 chars>)" before its extension, a later directory gets the same suffix using
  * the id of the first file that needed it. Files and directories share one namespace per directory.
- * Returns fileId → relative disk path ("/"-separated).
+ * Spellings of one directory ("Day 1", "day 1") share its disk name.
+ * Returns fileId → relative disk path ("/"-separated). `emptyDirs` are named after all files, so they never
+ * change a file's name; their disk paths are in the result under `<path>/`, which no file id can be.
  */
 export function assignDiskPaths(
-  entries: readonly { id: string; path: string }[]
+  entries: readonly { id: string; path: string }[],
+  emptyDirs: readonly string[] = []
 ): Map<string, string> {
   const out = new Map<string, string>()
+  /** By path as spelled, and by folded path. */
   const diskDirByDir = new Map<string, string>()
   const takenNamesByDiskDir = new Map<string, Set<string>>()
 
@@ -308,8 +359,8 @@ export function assignDiskPaths(
       candidate = add(suffixId.slice(0, 8))
       key = candidate.toLowerCase()
 
-      if (set.has(key)) {
-        candidate = add(suffixId)
+      for (let n = 1; set.has(key); n++) {
+        candidate = add(n === 1 ? suffixId : `${suffixId}-${n}`)
         key = candidate.toLowerCase()
       }
     }
@@ -319,23 +370,36 @@ export function assignDiskPaths(
     return candidate
   }
 
-  for (const { id, path } of entries) {
-    const segs = path.split('/')
+  const claimDir = (segs: readonly string[], id: string): string => {
     let parentDisk = ''
     let dirPath = ''
 
-    for (let i = 0; i < segs.length - 1; i++) {
+    for (let i = 0; i < segs.length; i++) {
       dirPath = i === 0 ? segs[0]! : `${dirPath}/${segs[i]!}`
       let disk = diskDirByDir.get(dirPath)
 
       if (disk === undefined) {
-        const name = claim(parentDisk, diskSafeSegment(segs[i]!), id, false)
-        disk = parentDisk ? `${parentDisk}/${name}` : name
+        const fold = foldPath(dirPath)
+        disk = diskDirByDir.get(fold)
+
+        if (disk === undefined) {
+          const name = claim(parentDisk, diskSafeSegment(segs[i]!), id, false)
+          disk = parentDisk ? `${parentDisk}/${name}` : name
+          diskDirByDir.set(fold, disk)
+        }
+
         diskDirByDir.set(dirPath, disk)
       }
 
       parentDisk = disk
     }
+
+    return parentDisk
+  }
+
+  for (const { id, path } of entries) {
+    const segs = path.split('/')
+    const parentDisk = claimDir(segs.slice(0, -1), id)
 
     const leaf = claim(
       parentDisk,
@@ -346,6 +410,10 @@ export function assignDiskPaths(
 
     out.set(id, parentDisk ? `${parentDisk}/${leaf}` : leaf)
   }
+
+  emptyDirs.forEach((dir, i) =>
+    out.set(`${dir}/`, claimDir(dir.split('/'), String(i + 1)))
+  )
 
   return out
 }

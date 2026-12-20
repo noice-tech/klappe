@@ -2,9 +2,15 @@
  * D1 schema (Drizzle) and shared queries. The SQL lives in migrations/; triggers there keep the folder
  * byte counters, path reservations and R2 cleanup queue, so application code never writes them.
  */
-import { and, eq, getTableColumns, lt, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, lt, sql, type SQLWrapper } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import {
+  integer,
+  primaryKey,
+  SQLiteAsyncDialect,
+  sqliteTable,
+  text
+} from 'drizzle-orm/sqlite-core'
 import type { FileDto, IncompleteUploadDto } from '../shared/api'
 import type { FeatureId } from '../shared/features'
 import type { FolderRole, Role } from '../shared/roles'
@@ -118,6 +124,17 @@ export const uploads = sqliteTable('uploads', {
   updatedAt: integer().notNull()
 })
 
+/** Folders inside a transfer folder that exist without files (lib/dirs.ts). */
+export const folderDirs = sqliteTable(
+  'folder_dirs',
+  {
+    folderId: text().notNull(),
+    path: text().notNull(),
+    pathFold: text().notNull()
+  },
+  (t) => [primaryKey({ columns: [t.folderId, t.pathFold] })]
+)
+
 export const uploadParts = sqliteTable(
   'upload_parts',
   {
@@ -210,6 +227,15 @@ export type Upload = typeof uploads.$inferSelect
 
 export function getDb(d1: D1Database) {
   return drizzle(d1, { casing: 'snake_case' })
+}
+
+const dialect = new SQLiteAsyncDialect({ casing: 'snake_case' })
+
+/** A query as a D1 statement. EXTERNAL: Drizzle's own D1 batch() cannot bind the parameters of raw SQL. */
+export function statement(db: Db, query: SQLWrapper): D1PreparedStatement {
+  const { sql: text, params } = dialect.sqlToQuery(query.getSQL())
+
+  return db.$client.prepare(text).bind(...params)
 }
 
 /** R2 key layout. Keys never contain user-supplied paths. */

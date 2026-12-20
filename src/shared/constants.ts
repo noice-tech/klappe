@@ -145,8 +145,23 @@ export const UPLOADER_COOKIE = 'klappe_uploader'
 /** Files deleted per request; the browser splits bigger folders (D1 and R2 calls stay bounded). */
 export const MAX_FILES_PER_DELETE = 500
 
+/** Files moved per request; the browser splits bigger selections. */
+export const MAX_FILES_PER_MOVE = 500
+
 /** Upload sessions idle longer than this are aborted by the cron. */
 export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * An upload that made progress this recently is in progress: its folder cannot be renamed, moved or deleted.
+ * Long enough for a 90 MB part on a slow connection and for a break in the upload.
+ */
+export const UPLOAD_ACTIVE_MS = 60 * 60 * 1000
+
+/**
+ * A folder also counts as being uploaded into for this long after a file arrived in it: the browser announces
+ * the next file only then, so between two files the server sees no upload.
+ */
+export const UPLOAD_GAP_MS = 15 * 1000
 
 /**
  * The cron only processes r2_deletions / folder_purges rows older than this, so a part that was
