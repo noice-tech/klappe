@@ -19,6 +19,7 @@ download: camera cards, proxies, exports, whole project folders.
   downloads that resume too. Built for editors and the people they work with.
 - **Work as a team.** Team members manage every folder; only owners change the settings and the team.
 - **You decide who gets in.** Invite guests to a folder to view or to upload, or open it for anyone with the link.
+- **Feedback on the video itself.** Watch in the browser and comment at the exact moment.
 - **You own it.** Clicking "Deploy" copies the code to your GitHub account. The app is yours: change
   it however you like.
 - **Your domain, your brand.** Use `transfer.your-name.com` with your name, logo and colors.

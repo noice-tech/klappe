@@ -167,6 +167,9 @@ Deployments** und sieh dir das Ende des Logs an.
 
 - **Er endet vor oder bei „migrations“:** Klicke einmal auf **Retry build**. Eine gescheiterte Migration wird
   zurückgenommen, die davor bleiben.
+- **Im Log steht etwas von einem Tageslimit der Datenbank:** Im kostenlosen Tarif beginnt es um 00:00 UTC neu. Klicke
+  danach auf **Retry build**. Zeigt Klappe Fehler und du kannst nicht warten, stelle die Datenbank wie unten wieder her
+  (nur Schritt 2).
 - **Klappe zeigt Fehler, obwohl der Build gescheitert ist:** Die Datenbank ist schon auf dem neuen Stand, die App
   noch nicht. Hilft ein neuer Versuch nicht, stelle die Datenbank wie unten wieder her (nur Schritt 2).
 
@@ -215,20 +218,13 @@ letzten 20 Zeilen der Ausgabe. Lass Passwörter, Ordner-Links und deine `databas
 Hier stehen nur Versionen, bei denen du etwas tun musst oder die sich beim Aktualisieren anders verhalten. Die
 neueste zuerst. Überspringst du mehrere Versionen, erledige alle, die älteste zuerst.
 
-### Nach 0.1.0: Ordner mit Gästen teilen
+### Nach 0.1.0: Konten, Gäste und ein Team
 
-Nichts einzurichten. Alle Ordner, die du schon hast, bleiben für **alle mit dem Link** offen. Verschickte Links
-funktionieren also weiter, unfertige Uploads auch. Das Dashboard markiert diese Ordner; klicke auf **Teilen**, um
-Personen einzuladen und den offenen Link auszuschalten. **Neue Ordner sind geschlossen**, bis du Personen einlädst
-oder den Link öffnest.
+Klappe hat jetzt Konten statt nur eines Passworts: für dich, für Gäste, mit denen du einen Ordner teilst, und für ein
+Team. Lege **vor** dem Update ein neues Secret an, sonst **kann sich danach niemand anmelden** (Ordner-Links, Uploads
+und Downloads würden weiter funktionieren).
 
-Beim Aktualisieren gilt dasselbe wie unten bei den Konten: Sorge dafür, dass gerade niemand hochlädt. Dieses Update
-enthält die Migration `0006`, die nur Tabellen und Spalten hinzufügt.
-
-### Nach 0.1.0: Konten
-
-Klappe hat jetzt ein Konto für den Inhaber statt nur eines Passworts. Lege **vor** dem Update ein neues Secret an,
-sonst **kann sich danach niemand anmelden** (Ordner-Links, Uploads und Downloads würden weiter funktionieren):
+**Vor dem Update**
 
 1. Öffne **Workers & Pages → klappe → Settings → Variables and Secrets** und lege **BETTER_AUTH_SECRET** mit dem Typ
    **Secret** an. Der Wert sind mindestens 32 zufällige Zeichen: Lass sie deinen Passwort-Manager erzeugen oder führe
@@ -239,18 +235,44 @@ sonst **kann sich danach niemand anmelden** (Ordner-Links, Uploads und Downloads
    schon neu und die App noch nicht; dann zeigt Klappe Fehler. Unfertige Uploads bleiben erhalten und gehen weiter,
    wenn dieselben Dateien noch einmal ausgewählt werden.
 
-Nach dem Update sind alle Browser einmal abgemeldet. Melde dich mit deinem Inhaber-Passwort an; erscheint zuerst ein
-Formular für die E-Mail-Adresse, klicke auf **Mit dem Inhaber-Passwort anmelden**. Deine Ordner, Dateien und Links sind
-unverändert, und die Dateien, die du angemeldet hochgeladen hast, gehören zu deinem Konto. Steht dort „Die Anmeldung
-ist nicht eingerichtet“, fehlt **BETTER_AUTH_SECRET** oder es ist zu kurz: Lege es an und deploye.
+**Was das Update von selbst mitbringt**
 
-Zwei Dinge sind jetzt anders: Du bleibst angemeldet, solange du einmal im Jahr vorbeikommst, und ein neues
-**OWNER_PASSWORD** meldet andere Browser nicht mehr ab. Dafür gibt es **Überall abmelden** auf der Seite **Konto**.
-Wie du dich mit einem Link per E-Mail oder einem eigenen Passwort anmeldest, steht in der Einrichtungsanleitung unter
-[Anmelden](SETUP.de.md#5-anmelden).
+- In `wrangler.jsonc`: ein Binding zum Senden von E-Mails (`EMAIL`), einen zweiten Zeitplan (Cron), der alle 2 Minuten
+  für E-Mails bei neuen Dateien läuft, die Einstellung `nodejs_compat` und `keep_vars`, damit Variablen aus dem
+  Dashboard erhalten bleiben. Du musst dafür nichts anlegen, und solange E-Mail nicht eingerichtet ist, hat der
+  Zeitplan nichts zu tun. Bis der neue Zeitplan läuft, kann es bei Cloudflare bis zu 15 Minuten dauern.
+- In der Datenbank: die Migrationen `0005` bis `0010`. Deine Ordner, Dateien und Links bleiben. `0005` entfernt auch
+  Spalten; **zurückzugehen braucht also auch das Wiederherstellen der Datenbank** (Abschnitt 5).
+- Der kostenlose Tarif erlaubt 5 Zeitpläne pro Konto, Klappe nutzt jetzt 2. Scheitert das Deployment daran, entferne
+  einen bei einem anderen Projekt.
+- Hast du im kostenlosen Tarif mehr als etwa **25.000 Dateien**, aktualisiere gleich nach 00:00 UTC oder wechsle vorher
+  zu Workers Paid: Die Migrationen schreiben bis zu 3 Datenbankzeilen pro Datei, und der kostenlose Tarif erlaubt
+  100.000 am Tag.
 
-Dieses Update enthält die Migration `0005`, die Spalten entfernt. Zurückzugehen braucht also auch das
-Wiederherstellen der Datenbank.
+**Nach dem Update**
+
+Alle Browser sind einmal abgemeldet. Melde dich mit deinem Inhaber-Passwort an; erscheint zuerst ein Formular für die
+E-Mail-Adresse, klicke auf **Mit dem Inhaber-Passwort anmelden**. Deine Ordner, Dateien und Links sind unverändert, und
+die Dateien, die du angemeldet hochgeladen hast, gehören zu deinem Konto. Steht dort „Die Anmeldung ist nicht
+eingerichtet“, fehlt **BETTER_AUTH_SECRET** oder es ist zu kurz: Lege es an und deploye.
+
+**Was sich ändert**
+
+- **Wer einen Link hat, muss nichts tun.** Alle Ordner, die du schon hast, bleiben für **alle mit dem Link** offen, und
+  unfertige Uploads gehen weiter. Das Dashboard markiert diese Ordner; klicke auf **Teilen**, um Personen einzuladen und
+  den offenen Link auszuschalten. Wer den Link hat, sieht jetzt auch laufende Uploads von anderen und Kommentare zu
+  Videos, dein Team dabei nur unter deinem Anzeigenamen.
+- **Neue Ordner sind geschlossen**, bis du Personen einlädst oder den Link öffnest.
+- **Anmelden:** Du bleibst angemeldet, solange du einmal im Jahr vorbeikommst. Ein neues **OWNER_PASSWORD** meldet
+  andere Browser nicht mehr ab; dafür gibt es **Überall abmelden** auf der Seite **Konto**.
+- **Nutzt ihr das Inhaber-Passwort zu mehreren,** habt ihr alle dasselbe Konto. Lade die anderen unter
+  **Einstellungen → Team** ein, damit jeder ein eigenes hat, und ändere danach **OWNER_PASSWORD**. Siehe
+  [Dein Team](SETUP.de.md#dein-team).
+- **E-Mail ist optional.** Solange du sie nicht einrichtest, sendet Klappe keine und zeigt dir Einladungslinks zum
+  Verschicken. Zum Einrichten legst du **EMAIL_FROM** an: siehe
+  [Anmeldelinks per E-Mail](SETUP.de.md#anmeldelinks-per-e-mail). Ab dann bekommen Inhaber und Gäste auch **E-Mails bei
+  neuen Dateien**, Teammitglieder nur, wenn sie sie einschalten. Möchtest du das nicht, schalte es gleich nach dem
+  Einrichten unter **Einstellungen → Benachrichtigungen** aus.
 
 ### 0.1.0
 

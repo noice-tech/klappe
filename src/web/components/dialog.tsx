@@ -13,7 +13,7 @@ import type {
   TargetedKeyboardEvent,
   TargetedMouseEvent
 } from 'preact'
-import { useEffect, useId, useLayoutEffect, useRef } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef } from 'preact/hooks'
 import { body, dialogActions, dialogTitle, floating } from './ui'
 
 const FOCUSABLE =
@@ -143,7 +143,8 @@ export function Dialog(props: DialogProps): JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
+  /** Before the first paint: Esc right after opening would close it without anybody noticing. */
+  useLayoutEffect(() => {
     const d = ref.current
 
     if (!d) {

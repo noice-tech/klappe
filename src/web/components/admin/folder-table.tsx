@@ -171,7 +171,7 @@ export function FolderTable({
                   {' · '}
                   <span data-testid="folder-created-by">
                     {t('dashboard.createdBy', {
-                      name: f.createdBy ?? t('uploader.former')
+                      name: f.createdBy ?? t('dashboard.byFormer')
                     })}
                   </span>
                   {f.updated && (
@@ -182,7 +182,7 @@ export function FolderTable({
                         data-testid="folder-changed-by"
                       >
                         {t('dashboard.changedBy', {
-                          name: f.updated.name ?? t('uploader.former')
+                          name: f.updated.name ?? t('dashboard.byFormer')
                         })}
                       </span>
                     </>

@@ -14,7 +14,7 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 - New folders open only for people you invite. "Anyone with the link" is now a switch per folder; it stays on for
   folders you already have, so their links keep working.
 - Files show who uploaded them. People with the link can type in a name, which is shown as not verified.
-- An unfinished upload of a signed-in person can only be continued or discarded by that person or by you.
+- An unfinished upload of a signed-in person can only be continued or discarded by that person or by the team.
 - Emails about new files: one per upload, a few minutes after its last file, with the folder, the files and a link. On
   for you and for guests, off for team members. Everyone can turn them off on the account page, for one folder in its
   menu, or with the link in the email. Needs email sending. Migration `0009`.
@@ -39,6 +39,7 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 - Settings shows the total storage used and an estimate of what it costs per month at Cloudflare.
 - The dashboard also shows the space that unfinished uploads reserve in each folder.
 - New guide for updating Klappe and for going back if an update fails.
+- Pressing Esc right after a dialog opened always closes it properly.
 - Deploying works with any name for the Worker, and changes the database only when the build is there.
 
 ## 0.1.0 (2026-12-20)

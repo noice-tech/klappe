@@ -220,6 +220,7 @@ export const de: Record<MessageKey, string> = {
   'dashboard.updated': 'aktualisiert {date}',
   'dashboard.createdBy': 'angelegt von {name}',
   'dashboard.changedBy': 'geändert von {name}',
+  'dashboard.byFormer': 'einem ehemaligen Teammitglied',
   'dashboard.expiresIn_one': 'in {count} Tag',
   'dashboard.expiresIn_other': 'in {count} Tagen',
   'dashboard.never': 'Nie',

@@ -166,6 +166,8 @@ and look at the end of its log.
 
 - **It stopped before or during "migrations":** click **Retry build** once. A migration that fails is undone,
   but the ones before it stay.
+- **The log mentions a daily limit of the database:** on the free plan it resets at 00:00 UTC. Click **Retry build**
+  after that. If Klappe shows errors and you can't wait, restore the database as below (step 2 only).
 - **Klappe shows errors although the build failed:** the database is already on the new version but the app is
   not. If retrying does not help, restore the database as below (step 2 only).
 
@@ -213,19 +215,13 @@ Open an [issue](https://github.com/noice-tech/klappe/issues) with your old versi
 Only releases that need something from you, or that behave differently while updating, are listed here.
 Newest first. If you skip several versions, do all of them, oldest first.
 
-### After 0.1.0: sharing with guests
+### After 0.1.0: accounts, guests and a team
 
-Nothing to set up. Every folder you already have stays open for **anyone with the link**, so links you sent keep
-working, and so do unfinished uploads. The dashboard marks these folders; click **Share** to invite people and
-switch the open link off. **New folders are closed** until you invite people or open the link.
+Klappe now has accounts instead of only a password: for you, for guests you share a folder with, and for a team.
+**Before** you update, add a new secret, or **nobody can sign in afterwards** (folder links, uploads and downloads
+would keep working).
 
-While updating, the same applies as for accounts below: make sure that nobody is uploading. This update contains the
-migration `0006`, which only adds tables and columns.
-
-### After 0.1.0: accounts
-
-Klappe now has an account for the owner instead of only a password. **Before** you update, add a new secret, or
-**nobody can sign in afterwards** (folder links, uploads and downloads would keep working):
+**Before the update**
 
 1. Open **Workers & Pages → klappe → Settings → Variables and Secrets** and add **BETTER_AUTH_SECRET** with the type
    **Secret**. The value is at least 32 random characters: let your password manager generate them, or run
@@ -236,17 +232,41 @@ Klappe now has an account for the owner instead of only a password. **Before** y
    the app is not, and Klappe shows errors. Unfinished uploads are kept and continue when the same files are selected
    again.
 
-After the update, every browser is signed out once. Sign in with your owner password; if an email form comes first,
-click **Recover with the owner password**. Your folders, files and links are unchanged, and the files you uploaded
-while signed in belong to your account. If the page says "Sign-in is not set up", **BETTER_AUTH_SECRET** is missing or
-too short: add it and deploy.
+**What the update brings along by itself**
 
-Two things work differently now: you stay signed in as long as you come back once a year, and changing
-**OWNER_PASSWORD** no longer signs out other browsers. For that, use **Sign out everywhere** on the **Account** page.
-To sign in with an emailed link or your own password, see
-[Signing in](SETUP.md#5-signing-in) in the setup guide.
+- In `wrangler.jsonc`: a binding for sending email (`EMAIL`), a second timer (cron) that runs every 2 minutes for
+  emails about new files, the setting `nodejs_compat`, and `keep_vars`, which keeps the variables you add in the
+  dashboard. You don't create anything for them, and the timer has nothing to do as long as email is not set up. Cloudflare can
+  take up to 15 minutes to start the new timer.
+- In the database: the migrations `0005` to `0010`. They keep your folders, files and links. `0005` also removes
+  columns, so **going back needs the database restore too** (section 5).
+- The Free plan allows 5 timers per account; Klappe now uses 2. If the deploy fails because of that, remove one from
+  another project.
+- On the Free plan with more than about **25,000 files**, update right after 00:00 UTC or switch to Workers Paid first:
+  the migrations write up to 3 database rows per file, and the Free plan allows 100,000 a day.
 
-This update contains the migration `0005`, which removes columns, so going back needs the database restore too.
+**After the update**
+
+Every browser is signed out once. Sign in with your owner password; if an email form comes first, click **Recover with
+the owner password**. Your folders, files and links are unchanged, and the files you uploaded while signed in belong
+to your account. If the page says "Sign-in is not set up", **BETTER_AUTH_SECRET** is missing or too short: add it and
+deploy.
+
+**What is different**
+
+- **For people with a link: nothing to do.** Every folder you already have stays open for **anyone with the link**, and
+  unfinished uploads continue. The dashboard marks these folders; click **Share** to invite people and switch the open
+  link off. People with the link now also see other uploads in progress and the comments on videos, with your team only
+  under your display name.
+- **New folders are closed** until you invite people or open the link.
+- **Signing in:** you stay signed in as long as you come back once a year. Changing **OWNER_PASSWORD** no longer signs
+  out other browsers; use **Sign out everywhere** on the **Account** page for that.
+- **If several of you share the owner password,** you all use the same account. Invite the others under **Settings →
+  Team** so that each has their own, then change **OWNER_PASSWORD**. See [Your team](SETUP.md#your-team).
+- **Email is optional.** Until you set it up, Klappe sends none and shows you invite links to send yourself. To set it
+  up, add **EMAIL_FROM**: see [Sign-in links by email](SETUP.md#sign-in-links-by-email). From then on, owners and guests
+  also get **emails about new files**; team members only if they switch them on. If you don't want that, switch it off
+  under **Settings → Notifications** right after setting up email.
 
 ### 0.1.0
 

@@ -171,7 +171,7 @@ test('a team member joins, works, becomes an owner, and is removed', async ({
   await page.reload()
   await page.waitForURL((u) => u.pathname === '/admin/login')
   await ownerPage.goto('/admin')
-  await expect(herRow).toContainText('created by Former team member')
+  await expect(herRow).toContainText('created by a former team member')
   await ownerPage.goto(folder.sharePath)
   await expect(ownerPage.locator('main')).toContainText('Former team member')
   await fileRow(ownerPage, 'cut.mp4').getByTestId('file-watch').click()

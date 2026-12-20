@@ -243,6 +243,8 @@ export const en = {
   'dashboard.updated': 'updated {date}',
   'dashboard.createdBy': 'created by {name}',
   'dashboard.changedBy': 'changed by {name}',
+  /** Stands for {name} in the two above. */
+  'dashboard.byFormer': 'a former team member',
   'dashboard.expiresIn_one': 'in {count} day',
   'dashboard.expiresIn_other': 'in {count} days',
   'dashboard.never': 'Never',
