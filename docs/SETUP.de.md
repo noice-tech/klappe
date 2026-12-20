@@ -101,6 +101,12 @@ läuft, hängt vom Browser ab: H.264 in MP4 oder MOV geht überall, ProRes oder 
 hineinzieht, in jedem Browser, schickt nur die fehlenden Teile. Gäste müssen dafür als dieselbe Person
 angemeldet sein.
 
+**Laufende Uploads** sehen alle mit Zugriff auf den Ordner in der Dateiliste: wer hochlädt, wie viel angekommen ist und
+wie lange es noch dauern kann. Ohne Fortschritt seit 2 Minuten steht dort, dass der Upload stockt. Bei einer langsamen
+Leitung (unter etwa 4,5 Mbit/s) kann das auch zwischen zwei Teilen eines laufenden Uploads passieren. Einen stockenden
+Upload kannst du verwerfen. Nach einer Stunde ohne Fortschritt steht er im Kasten „N Dateien wurden nicht fertig
+hochgeladen“, nach 7 Tagen wird er gelöscht.
+
 **Öffnest du einen Ordner-Link angemeldet**, erscheinen oben deine Bedienelemente: teilen, Laufzeit ändern, belegten
 Platz sehen, Link kopieren, **neuen Link** erzeugen (der alte gilt sofort nicht mehr) sowie Dateien
 oder den ganzen Ordner löschen.
@@ -231,7 +237,8 @@ Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
   danach angelegte Ordner.
 - **Tageskontingent** des kostenlosen Tarifs (Neustart um **00:00 UTC**, 01:00/02:00 deutscher
   Zeit): etwa **390 GB große Dateien** oder etwa **10.000 kleine Dateien** Upload pro Tag und
-  100.000 Anfragen. Ist es aufgebraucht, pausiert die ganze Seite mit einer Meldung bis Mitternacht
+  100.000 Anfragen. Jede offene Seite, die einen Upload verfolgt, stellt davon etwa 720 pro Stunde.
+  Ist es aufgebraucht, pausiert die ganze Seite mit einer Meldung bis Mitternacht
   UTC; laufende Uploads warten und machen dann von selbst weiter. Einen Ordner mit 10.000 Dateien
   von Hand zu löschen braucht etwa 40 % eines Tageskontingents; lässt du ihn ablaufen, verteilt
   sich die Arbeit. Brauchst du regelmäßig mehr, wechsle zu **Workers Paid** (5 $ im Monat,

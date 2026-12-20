@@ -175,7 +175,11 @@ test('cached pages: no loading flash, safe refreshes, nothing left after signing
     const answer = Promise.withResolvers<void>()
     let asked = 0
     await page.route(`**${sharePath}`, async (route) => {
-      asked++
+      /** Only the request that was running: the page loads the folder again after the upload. */
+      if (++asked > 1) {
+        return route.continue()
+      }
+
       await answer.promise
       await route.fulfill({ json: older }).catch(() => undefined)
     })

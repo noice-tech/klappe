@@ -1,16 +1,20 @@
 /**
  * What one open share page does to its cached view (queries/share.ts). Files that finish uploading
  * are inserted locally (no re-list per file), and full refreshes are rate-limited: after owner
- * actions, on tab focus, and at most once per 30 s while uploads report new files.
+ * actions, on tab focus, and at most once per 30 s (less often with many files) while files arrive.
  */
 import { signal, type Signal } from '@preact/signals'
 import type { FileDto, ShareViewDto } from '../../shared/api'
 import { compareUtf8 } from '../../shared/paths'
 import { queryClient } from '../queries/client'
 import { invalidateFolders } from '../queries/folders'
+import { forgetProgress, invalidateProgress } from '../queries/progress'
 import { shareQuery } from '../queries/share'
 
 const REFRESH_INTERVAL_MS = 30_000
+
+/** Every reload reads all files of the folder: 10,000 of them at most every 5 minutes. */
+const REFRESH_MS_PER_FILE = 30
 const RECHECK_MIN_INTERVAL_MS = 15_000
 
 export interface ShareStore {
@@ -21,7 +25,7 @@ export interface ShareStore {
   view(): ShareViewDto | undefined
   /** Full reload now. */
   refresh(): Promise<void>
-  /** Reload at most once per 30 s (trailing call guaranteed). */
+  /** Reload at most once per 30 s, or less often with many files (trailing call guaranteed). */
   scheduleRefresh(): void
   insertFile(file: FileDto): void
   removeFiles(ids: ReadonlySet<string>): void
@@ -51,11 +55,20 @@ export function createShareStore(code: string): ShareStore {
   async function refresh(): Promise<void> {
     clearTimer()
     void invalidateFolders()
-    await queryClient.invalidateQueries({ queryKey })
+    const reloaded = queryClient.invalidateQueries({ queryKey })
+    /** Waits for the reload that started above. */
+    void invalidateProgress(code)
+    await reloaded
   }
 
   function scheduleRefresh(): void {
-    timer ??= setTimeout(() => void refresh(), REFRESH_INTERVAL_MS)
+    timer ??= setTimeout(
+      () => void refresh(),
+      Math.max(
+        REFRESH_INTERVAL_MS,
+        (view()?.files.length ?? 0) * REFRESH_MS_PER_FILE
+      )
+    )
   }
 
   /** A read still running could be older than the change: stop it and reload later. */
@@ -147,6 +160,9 @@ export function createShareStore(code: string): ShareStore {
     removeIncomplete,
     markLinkInvalid,
     recheckLink,
-    dispose: clearTimer
+    dispose() {
+      clearTimer()
+      forgetProgress(code)
+    }
   }
 }

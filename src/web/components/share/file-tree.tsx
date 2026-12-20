@@ -11,6 +11,7 @@ import type { FileDto } from '../../../shared/api'
 import { t, tn } from '../../i18n'
 import { formatBytes, formatNumber } from '../../lib/format'
 import { deletableFiles, filesIn, type DirNode } from '../../lib/tree'
+import type { LiveUpload } from '../../lib/live-upload'
 import type { DownloadStore } from '../../state/downloads'
 import { Icon } from '../icon'
 import { IconButton } from '../icon-button'
@@ -29,6 +30,7 @@ import {
 } from '../ui'
 import { useDropTarget } from './dir-actions'
 import { FileRow, rowGrid, type FileMove } from './file-row'
+import { LiveRow } from './live-row'
 
 /** Above this many files the tree starts collapsed (rendering 10k rows at once is slow). */
 const EXPAND_ALL_LIMIT = 500
@@ -48,6 +50,13 @@ export interface DeleteTarget {
   }
 }
 
+/** The uploads in progress in the list. */
+export interface Live {
+  byPath: ReadonlyMap<string, LiveUpload>
+  /** Undefined for an upload this person may not discard. */
+  onDiscard: (upload: LiveUpload) => ((upload: LiveUpload) => void) | undefined
+}
+
 interface TreeCtx {
   isOpen: (path: string) => boolean
   toggle: (path: string) => void
@@ -56,6 +65,7 @@ interface TreeCtx {
   onDownload: (prefix: string, zip: boolean) => void
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
+  live: Live
   /** Set for people who may rename, move and delete folders and move files. */
   manage?: Manage
 }
@@ -86,10 +96,23 @@ function DirRow({
   depth: number
   ctx: TreeCtx
 }): JSX.Element {
-  const empty = dir.dirs.length === 0 && dir.files.length === 0
+  const empty = dir.dirs.length + dir.files.length + dir.uploads.length === 0
+
+  const counts = [
+    dir.fileCount > 0 &&
+      tn('share.fileCount', dir.fileCount, {
+        count: formatNumber(dir.fileCount)
+      }),
+    dir.uploadCount > 0 &&
+      tn('live.count', dir.uploadCount, {
+        count: formatNumber(dir.uploadCount)
+      })
+  ].filter(Boolean)
+
   const open = !empty && ctx.isOpen(dir.path)
   const groupId = `tree-${dir.path}`
-  const drag = ctx.manage?.move.drag
+  const manage = dir.pending ? undefined : ctx.manage
+  const drag = manage?.move.drag
   const { over, handlers } = useDropTarget(drag, dir.path)
 
   const deletable = useMemo(
@@ -142,11 +165,7 @@ function DirRow({
               </Link>
               <span class="text-muted">
                 <span aria-hidden="true"> · </span>
-                {dir.fileCount === 0
-                  ? t('dirs.empty')
-                  : tn('share.fileCount', dir.fileCount, {
-                      count: formatNumber(dir.fileCount)
-                    })}
+                {counts.join(' · ') || t('dirs.empty')}
               </span>
             </span>
           </div>
@@ -165,15 +184,15 @@ function DirRow({
             icon="arrow-down-tray"
             label={t('files.downloadFolderLabel', { name: dir.name })}
             onClick={() => ctx.onDownload(dir.path, false)}
-            disabled={ctx.busy}
+            disabled={ctx.busy || dir.pending}
             testid="folder-download"
             data-prefix={dir.path}
           />
-          {ctx.manage ? (
+          {manage ? (
             <MenuButton
               label={t('dirs.menu', { name: dir.name })}
               testid="dir-menu"
-              items={ctx.manage.menu(dir)}
+              items={manage.menu(dir)}
             />
           ) : deletable ? (
             <IconButton
@@ -197,15 +216,17 @@ function DirRow({
   )
 }
 
-/** `files`: the ones to list, when not all of the folder's own. */
+/** `files` and `uploads`: the ones to list, when not all of the folder's own. */
 function DirChildren({
   dir,
   files = dir.files,
+  uploads = dir.uploads,
   depth,
   ctx
 }: {
   dir: DirNode
   files?: readonly FileDto[]
+  uploads?: readonly string[]
   depth: number
   ctx: TreeCtx
 }): JSX.Element {
@@ -217,8 +238,39 @@ function DirChildren({
           <DirRow key={`d:${d.path}`} dir={d} depth={depth} ctx={ctx} />
         )}
       />
+      <LiveRows paths={uploads} depth={depth} live={ctx.live} />
       <FileRows files={files} depth={depth} ctx={ctx} />
     </>
+  )
+}
+
+function LiveRows({
+  paths,
+  depth,
+  live
+}: {
+  paths: readonly string[]
+  depth: number
+  live: Live
+}): JSX.Element {
+  return (
+    <Rows
+      items={paths}
+      render={(path) => {
+        const upload = live.byPath.get(path)
+
+        return (
+          upload && (
+            <LiveRow
+              key={`u:${path}`}
+              upload={upload}
+              depth={depth}
+              onDiscard={live.onDiscard(upload)}
+            />
+          )
+        )
+      }}
+    />
   )
 }
 
@@ -257,7 +309,7 @@ function Rows<T>({
   render
 }: {
   items: readonly T[]
-  render: (item: T) => JSX.Element
+  render: (item: T) => JSX.Element | undefined
 }): JSX.Element {
   const [limit, setLimit] = useState(ROWS_STEP)
   const rest = items.length - limit
@@ -463,6 +515,7 @@ export interface FileTreeProps {
   onDownload: (prefix: string, zip: boolean) => void
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
+  live: Live
   manage?: Manage
   /** Set for people who may create folders. */
   onNewDir?: () => void
@@ -475,12 +528,17 @@ export function FileTree({
   onDownload,
   onDelete,
   onWatch,
+  live,
   manage,
   onNewDir
 }: FileTreeProps): JSX.Element {
   const tree = useExpanded(node.fileCount)
   const received = node.files.filter((f) => f.uploader.kind !== 'team')
   const owned = node.files.filter((f) => f.uploader.kind === 'team')
+
+  const uploads = node.uploads.filter(
+    (path) => live.byPath.get(path)?.uploader.kind !== 'team'
+  )
 
   const ctx: TreeCtx = {
     isOpen: tree.isOpen,
@@ -490,6 +548,7 @@ export function FileTree({
     onDownload,
     onDelete,
     onWatch,
+    live,
     manage
   }
 
@@ -506,7 +565,9 @@ export function FileTree({
         size={node.size - totalSize(owned)}
       >
         <div class="flex items-center gap-2 max-sm:-ml-2 sm:ml-auto">
-          {node.dirs.some((d) => d.fileCount > 0 || d.dirs.length > 0) && (
+          {node.dirs.some(
+            (d) => d.fileCount + d.uploadCount + d.dirs.length > 0
+          ) && (
             <button
               type="button"
               class={btnSm.ghost}
@@ -530,7 +591,7 @@ export function FileTree({
           )}
         </div>
       </SectionHead>
-      {node.dirs.length === 0 && received.length === 0 ? (
+      {node.dirs.length + received.length + uploads.length === 0 ? (
         <p class={`${credit} border-t border-line pt-3`}>
           {t(
             owned.length > 0
@@ -548,6 +609,7 @@ export function FileTree({
             key={node.path}
             dir={node}
             files={received}
+            uploads={uploads}
             depth={0}
             ctx={ctx}
           />
@@ -564,6 +626,7 @@ export interface OwnerFilesProps {
   isOwner: boolean
   onDelete: (target: DeleteTarget) => void
   onWatch: (file: FileDto) => void
+  live: Live
   manage?: Manage
 }
 
@@ -573,17 +636,24 @@ export function OwnerFiles({
   isOwner,
   onDelete,
   onWatch,
+  live,
   manage
 }: OwnerFilesProps): JSX.Element | null {
   const files = node.files.filter((f) => f.uploader.kind === 'team')
 
-  if (files.length === 0) {
+  const uploads = node.uploads.filter(
+    (path) => live.byPath.get(path)?.uploader.kind === 'team'
+  )
+
+  if (files.length + uploads.length === 0) {
     return null
   }
 
   const title = isOwner
     ? t(
-        files.every((f) => f.uploader.you)
+        [...files, ...uploads.map((path) => live.byPath.get(path)!)].every(
+          (f) => f.uploader.you
+        )
           ? 'ownerFiles.titleOwner'
           : 'ownerFiles.titleTeam'
       )
@@ -604,6 +674,7 @@ export function OwnerFiles({
         size={totalSize(files)}
       />
       <ul role="list" class={divided} aria-label={title}>
+        <LiveRows paths={uploads} depth={0} live={live} />
         <FileRows
           key={node.path}
           files={files}

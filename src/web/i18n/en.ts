@@ -516,6 +516,19 @@ export const en = {
   'attention.cancel': 'Discard',
   'attention.cancelLabel': 'Discard the unfinished upload of {name}',
 
+  'live.by': '{name} is uploading…',
+  'live.team': 'The sender is uploading…',
+  'live.you': 'You are uploading this in another tab or on another device…',
+  'live.stalled': 'Stalled, last progress {date}',
+  'live.count_one': '{count} uploading',
+  'live.count_other': '{count} uploading',
+  'live.discardTitle': 'Discard the upload of “{name}”?',
+  'live.discardBody':
+    'What has arrived so far is deleted. If the upload is still running on a slow connection, it starts again from the beginning.',
+  'live.announceRunning': 'Files are being uploaded to this folder.',
+  'live.announceStalled': 'An upload has stalled.',
+  'live.announceDone': 'No uploads in progress.',
+
   'progress.titlePaused': 'Paused',
   'progress.filesDone': '{done} of {total} files done',
   'progress.failed_one': '{count} failed',

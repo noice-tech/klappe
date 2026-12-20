@@ -10,7 +10,8 @@ import type {
   InviteRequest,
   SettingsUpdateRequest,
   TeamInviteRequest,
-  UpdateFolderRequest
+  UpdateFolderRequest,
+  UploadProgressRequest
 } from '../../shared/schemas'
 import type { Role } from '../../shared/roles'
 import type { ApiType } from '../../worker'
@@ -195,6 +196,17 @@ export const api = {
 
   share: (code: string, signal?: AbortSignal) =>
     call(client.s[':code'].$get(share(code), { init: { signal } })),
+  uploadProgress: (
+    code: string,
+    json: UploadProgressRequest,
+    signal?: AbortSignal
+  ) =>
+    call(
+      client.s[':code'].progress.$post(
+        { param: { code }, json },
+        { init: { signal } }
+      )
+    ),
   /** `dir`: the folder they are deleted with. */
   deleteFiles: (code: string, ids: string[], dir?: string) =>
     call(

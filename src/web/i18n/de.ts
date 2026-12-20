@@ -513,6 +513,20 @@ export const de: Record<MessageKey, string> = {
   'attention.cancel': 'Verwerfen',
   'attention.cancelLabel': 'Unfertigen Upload von {name} verwerfen',
 
+  'live.by': '{name} lädt hoch…',
+  'live.team': 'Die Person, die den Ordner geteilt hat, lädt hoch…',
+  'live.you':
+    'Sie laden das gerade in einem anderen Tab oder auf einem anderen Gerät hoch…',
+  'live.stalled': 'Upload stockt, letzter Fortschritt {date}',
+  'live.count_one': '{count} wird hochgeladen',
+  'live.count_other': '{count} werden hochgeladen',
+  'live.discardTitle': 'Upload von „{name}“ verwerfen?',
+  'live.discardBody':
+    'Was bisher angekommen ist, wird gelöscht. Falls der Upload über eine langsame Verbindung noch läuft, beginnt er wieder von vorn.',
+  'live.announceRunning': 'Es werden Dateien in diesen Ordner hochgeladen.',
+  'live.announceStalled': 'Ein Upload stockt.',
+  'live.announceDone': 'Keine laufenden Uploads.',
+
   'progress.titlePaused': 'Pausiert',
   'progress.filesDone': '{done} von {total} Dateien fertig',
   'progress.failed_one': '{count} fehlgeschlagen',

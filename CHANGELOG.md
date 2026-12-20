@@ -27,6 +27,9 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 - Folders inside folders: open a folder on the page, create new ones and upload right into them. Guests who can only
   view open and download them. You can also rename, move and delete them and move files, by dragging or with the menu.
   Empty folders are kept and are part of "Download all". Migration `0007`.
+- See uploads in progress: everybody with access to a folder sees which files are being uploaded, by whom, how far they
+  are and whether one has stalled. Other people's unfinished uploads are in the file list for the first hour, then in
+  the "didn't finish uploading" box as before.
 - Watch videos in the browser without downloading them first.
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.

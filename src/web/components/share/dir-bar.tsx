@@ -92,7 +92,7 @@ export function DirBar({
         </ol>
       </nav>
       <div class="flex shrink-0 items-start gap-2">
-        {(node.fileCount > 0 || node.dirs.length > 0) && (
+        {!node.pending && (node.fileCount > 0 || node.dirs.length > 0) && (
           <DownloadAll
             node={node}
             downloads={downloads}

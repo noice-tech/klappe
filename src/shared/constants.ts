@@ -178,6 +178,16 @@ export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const UPLOAD_ACTIVE_MS = 60 * 60 * 1000
 
 /**
+ * An upload without progress for this long shows as stalled. Progress is a completed part: four parts of
+ * 16 MiB at a time take longer than this below about 4.5 Mbit/s, so a slow upload can look stalled
+ * between two parts.
+ */
+export const UPLOAD_STALLED_MS = 2 * 60 * 1000
+
+/** Paths a page asks about per progress request; it finds out about more by loading the folder again. */
+export const MAX_WAITING_FOR = 20
+
+/**
  * A folder also counts as being uploaded into for this long after a file arrived in it: the browser announces
  * the next file only then, so between two files the server sees no upload.
  */

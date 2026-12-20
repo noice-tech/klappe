@@ -10,7 +10,8 @@ import type {
   FolderAccessDto,
   FolderSummaryDto,
   InviteResultDto,
-  ShareViewDto
+  ShareViewDto,
+  UploadProgressDto
 } from '../../src/shared/api'
 import { INVITE_TTL_MS, MiB } from '../../src/shared/constants'
 import { auth } from '../../src/worker/lib/auth'
@@ -306,6 +307,51 @@ it('sharing: Anna is invited, uploads, sees the right names, and loses her acces
     you: false
   })
   expect(benView.files.some((f) => f.canDelete)).toBe(false)
+
+  /** Everybody sees it in progress, under the name they may know, and without its id. */
+  const progressOf = async (cookie: string) =>
+    (
+      await call(`/api/s/${spot.code}/progress`, {
+        method: 'POST',
+        cookie,
+        json: { waitingFor: [] }
+      })
+    ).body as UploadProgressDto
+
+  const inProgress = { path: 'big.mov', size: big.length, doneBytes: 16 * MiB }
+
+  for (const cookie of [anna, ben]) {
+    const { uploads } = await progressOf(cookie)
+    expect(uploads).toMatchObject([
+      {
+        ...inProgress,
+        uploader: { kind: 'team', name: 'Jade Films', you: false }
+      }
+    ])
+    expect(Object.keys(uploads[0]!).sort()).toEqual([
+      'doneBytes',
+      'path',
+      'size',
+      'updatedAt',
+      'uploader'
+    ])
+  }
+
+  expect((await progressOf(owner)).uploads).toMatchObject([
+    {
+      ...inProgress,
+      id: started.id,
+      uploader: { name: 'Mara Vogel', you: true }
+    }
+  ])
+  expectError(
+    await call(`/api/s/${spot.code}/progress`, {
+      method: 'POST',
+      json: { waitingFor: ['mara.mov'] }
+    }),
+    401,
+    'UNAUTHORIZED'
+  )
 
   /** Somebody else's unfinished upload can be neither found, continued nor cancelled. */
   const twin = (await init(spot.code, 'big.mov', big.length, 1, anna)).body

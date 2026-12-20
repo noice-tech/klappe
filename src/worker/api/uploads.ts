@@ -565,7 +565,9 @@ export const uploadRoutes = new Hono<ShareEnv>()
 
       checkPartEtag(etag, md5, n)
 
-      const { db, now } = c.var
+      const { db } = c.var
+      /** Not when the request began: the part may have taken minutes, and this counts as the last progress. */
+      const now = Date.now()
 
       await db.batch([
         db

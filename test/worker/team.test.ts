@@ -12,7 +12,8 @@ import type {
   InviteResultDto,
   ShareViewDto,
   TeamInviteResultDto,
-  TeamPersonDto
+  TeamPersonDto,
+  UploadProgressDto
 } from '../../src/shared/api'
 import { INVITE_TTL_MS, MiB } from '../../src/shared/constants'
 import type { Role } from '../../src/shared/roles'
@@ -322,6 +323,20 @@ it('a team member is invited, works with every folder, and is removed', async ()
     'jasmin.mov': { kind: 'team', name: 'Jade Films', you: false }
   })
   expect(JSON.stringify(await view(code, anna))).not.toContain('former')
+
+  const inProgress = async (cookie: string) =>
+    ok<UploadProgressDto>(
+      await post(`/api/s/${code}/progress`, cookie, { waitingFor: [] })
+    ).uploads
+
+  expect(await inProgress(owner)).toMatchObject([
+    { path: 'big.mov', uploader: { kind: 'team', name: null, former: true } }
+  ])
+  expect((await inProgress(anna))[0]!.uploader).toEqual({
+    kind: 'team',
+    name: 'Jade Films',
+    you: false
+  })
 
   /** Only the team can finish what she started. */
   expect((await view(code)).incompleteUploads).toEqual([])

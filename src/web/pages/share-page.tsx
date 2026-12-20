@@ -36,10 +36,12 @@ import {
   deleteTarget,
   useDownloadHint,
   type DeleteTarget,
+  type Live,
   type Manage
 } from '../components/share/file-tree'
 import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
+import { LiveStatus } from '../components/share/live-row'
 import { ProgressPanel } from '../components/share/progress-panel'
 import {
   UploaderNameField,
@@ -50,9 +52,11 @@ import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
 import { body, btn, container, page } from '../components/ui'
+import type { LiveUpload } from '../lib/live-upload'
 import { shareQuery } from '../queries/share'
 import { branding, pageTitle } from '../state/branding'
 import { createDownloadStore } from '../state/downloads'
+import { useLiveUploads } from '../state/live-uploads'
 import { navigate, pathname, search, setLeaveGuard } from '../state/router'
 import { handleOwnerError, ownerSessionEnded, session } from '../state/session'
 import { createShareStore } from '../state/share'
@@ -115,6 +119,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
+  const [discarding, setDiscarding] = useState<LiveUpload | null>(null)
   const [watching, setWatching] = useState<FileDto | null>(null)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
@@ -245,6 +250,15 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     )
   }, [view?.incompleteUploads, snapshot.files])
 
+  const live = useLiveUploads({
+    store,
+    view,
+    snapshot,
+    resumable: pendingIncomplete
+  })
+
+  const livePaths = [...live.live.keys()].join('\u0000')
+
   const wantedDir = canonicalizeClientPath(
     new URLSearchParams(search.value).get('folder') ?? ''
   )
@@ -258,8 +272,14 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const currentLocale = locale()
 
   const root = useMemo(
-    () => buildTree(view?.files ?? [], view?.dirs ?? [], currentLocale),
-    [view?.files, view?.dirs, currentLocale]
+    () =>
+      buildTree(
+        view?.files ?? [],
+        view?.dirs ?? [],
+        livePaths ? livePaths.split('\u0000') : [],
+        currentLocale
+      ),
+    [view?.files, view?.dirs, livePaths, currentLocale]
   )
 
   const opened = dirAt(root, wantedDir)
@@ -270,6 +290,9 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     ancestorDirs(wantedDir).reduce((n, d) => dirAt(root, d) ?? n, root)
 
   const dir = node.path
+
+  /** A folder can exist only because of uploads in progress, so they have to be known first. */
+  const gone = !opened && live.loaded
 
   const dirUrl = (path: string) =>
     pathname.value +
@@ -356,7 +379,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     view.folder.usedBytes + view.folder.reservedBytes >= quota &&
     !snapshot.active
 
-  const unfinishedHere = pendingIncomplete.filter((u) =>
+  const unfinishedHere = live.unfinished.filter((u) =>
     isUnderPrefix(u.clientPath, dir)
   )
 
@@ -380,6 +403,33 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const cancelIncomplete = async (u: IncompleteUploadDto) => {
     await api.abortUpload(code, u.id)
     store.removeIncomplete(u.id)
+  }
+
+  /** The id is only in the folder view, which can be older than the upload. */
+  const discardLive = async ({ path }: LiveUpload) => {
+    const find = () =>
+      store.view()?.incompleteUploads.find((u) => u.path === path)
+
+    if (!find()) {
+      await store.refresh()
+    }
+
+    const u = find()
+
+    if (u) {
+      await cancelIncomplete(u)
+    }
+
+    setDiscarding(null)
+    await store.refresh()
+  }
+
+  const liveRows: Live = {
+    byPath: live.live,
+    onDiscard: (u) =>
+      isOwner || (viewer.canUpload && u.uploader.kind === 'link')
+        ? setDiscarding
+        : undefined
   }
 
   const discardAndRetry = async (f: FileUploadState) => {
@@ -556,9 +606,9 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             }
           />
           <DownloadPanel store={downloads} />
-          {(dir !== '' || !opened) && (
+          {(dir !== '' || gone) && (
             <div class="flex flex-col gap-3">
-              {!opened && (
+              {gone && (
                 <p
                   class={`${body} flex items-start gap-2 text-ink`}
                   role="status"
@@ -576,7 +626,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
                   downloads={downloads}
                   onDownload={onDownloadAll}
                   drag={manage?.move.drag}
-                  menu={manage ? manage.menu(node) : []}
+                  menu={manage && !node.pending ? manage.menu(node) : []}
                 />
               )}
             </div>
@@ -629,8 +679,10 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             isOwner={isOwner}
             onDelete={setPendingDelete}
             onWatch={setWatching}
+            live={liveRows}
             manage={manage}
           />
+          <LiveStatus {...live} />
           <FileTree
             node={node}
             dirUrl={dirUrl}
@@ -638,6 +690,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             onDownload={onDownload}
             onDelete={setPendingDelete}
             onWatch={setWatching}
+            live={liveRows}
             manage={manage}
             onNewDir={viewer.canUpload ? actions.newDir : undefined}
           />
@@ -667,6 +720,17 @@ export function SharePage({ code }: { code: string }): JSX.Element {
               void store.refresh()
             }
           }}
+        />
+      )}
+
+      {discarding && (
+        <ConfirmDialog
+          title={t('live.discardTitle', { name: baseName(discarding.path) })}
+          body={t('live.discardBody')}
+          confirmLabel={t('attention.cancel')}
+          onCancel={() => setDiscarding(null)}
+          onConfirm={() => discardLive(discarding)}
+          fallbackFocus={() => document.getElementById('file-tree-title')}
         />
       )}
 

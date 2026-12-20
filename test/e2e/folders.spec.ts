@@ -5,7 +5,8 @@
  */
 import path from 'node:path'
 import type { Page } from '@playwright/test'
-import { MiB } from '../../src/shared/constants'
+import { MiB, UPLOAD_ACTIVE_MS } from '../../src/shared/constants'
+import { runSql } from './helpers/dev'
 import { uniqueName } from './helpers/env'
 import {
   installOpfsDirectoryPicker,
@@ -269,6 +270,10 @@ test('folders: a selection continues where it was left, and empty ones are saved
     size: clip.size,
     lastModified: clip.mtimeMs
   })
+  await runSql(
+    base,
+    `UPDATE uploads SET updated_at = updated_at - ${UPLOAD_ACTIVE_MS} WHERE folder_id = '${folder.id}'`
+  )
 
   const ctx = await newContext()
 

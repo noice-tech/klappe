@@ -424,6 +424,31 @@ export interface ShareViewDto {
   incompleteUploads: IncompleteUploadDto[]
 }
 
+/** An upload as everybody with access to the folder sees it. */
+export interface UploadInProgressDto {
+  /** Only for whoever started it. */
+  id?: string
+  path: string
+  size: number
+  /** Grows when a part of 16 MiB or more is complete, so a smaller file stays at 0. */
+  doneBytes: number
+  /** Last progress, by the server's clock. */
+  updatedAt: number
+  uploader: UploaderDto
+}
+
+/** POST /api/s/:code/progress */
+export interface UploadProgressDto {
+  /** The server's clock: `updatedAt` is compared with this, never with the browser's. */
+  now: number
+  /** Sorted by path. */
+  uploads: UploadInProgressDto[]
+  /** The files that exist at the paths in `waitingFor`. */
+  finished: FileDto[]
+  /** Differs from the number of files the page knows when its list is out of date. */
+  fileCount: number
+}
+
 /** POST /api/s/:code/uploads */
 export type InitUploadResponse =
   /** The same file (path, size, mtime) is already complete: nothing to send. */

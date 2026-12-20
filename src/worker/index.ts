@@ -24,6 +24,7 @@ import {
   notificationRoutes
 } from './api/notifications'
 import { folderPeopleRoutes, guestRoutes } from './api/people'
+import { progressRoutes } from './api/progress'
 import { settingsRoutes } from './api/settings'
 import { shareRoutes } from './api/share'
 import { teamRoutes } from './api/team'
@@ -125,6 +126,7 @@ const api = new Hono<AppEnv>()
   .route('/', uploadRoutes)
   .route('/', dirRoutes)
   .route('/', folderNotificationRoutes)
+  .route('/', progressRoutes)
   .all('*', () => {
     throw new ApiError(404, 'NOT_FOUND', 'Unknown API route')
   })

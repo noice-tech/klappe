@@ -1,6 +1,7 @@
 /**
  * Builds a directory tree from the flat lists of files and of folders without files, for the share page.
  * Folders are the same when their folded paths are, as on the server; the first spelling names them.
+ * Uploads in progress are in it by path only, so their progress does not build the tree again.
  * Directory sizes, file counts and the newest upload time are aggregated bottom-up.
  */
 import type { FileDto } from '../../shared/api'
@@ -13,16 +14,33 @@ export interface DirNode {
   path: string
   dirs: DirNode[]
   files: FileDto[]
+  /** Paths of the uploads in progress right in this directory. */
+  uploads: string[]
+  /** It exists only because something is being uploaded into it: the server does not know the folder yet. */
+  pending: boolean
   /** Total bytes of all files below this directory. */
   size: number
   /** Number of files below this directory (recursive). */
   fileCount: number
+  /** Number of uploads in progress below this directory (recursive). */
+  uploadCount: number
   /** Newest createdAt below this directory. */
   latest: number
 }
 
 function newDir(name: string, path: string): DirNode {
-  return { name, path, dirs: [], files: [], size: 0, fileCount: 0, latest: 0 }
+  return {
+    name,
+    path,
+    dirs: [],
+    files: [],
+    uploads: [],
+    pending: false,
+    size: 0,
+    fileCount: 0,
+    uploadCount: 0,
+    latest: 0
+  }
 }
 
 const collators = new Map<string, Intl.Collator>()
@@ -38,17 +56,18 @@ function collator(locale: string): Intl.Collator {
   return c
 }
 
-/** Display order inside a directory: sub-directories first, then files, both in natural order. */
+/** Display order inside a directory: sub-directories, uploads in progress, files, each in natural order. */
 export function buildTree(
   files: readonly FileDto[],
   emptyDirs: readonly string[],
+  uploads: readonly string[],
   locale: string
 ): DirNode {
   const root = newDir('', '')
   /** By path as spelled, and by folded path. */
   const dirs = new Map<string, DirNode>([['', root]])
 
-  const getDir = (path: string): DirNode => {
+  const getDir = (path: string, pending = false): DirNode => {
     let d = dirs.get(path)
 
     if (d) {
@@ -59,9 +78,10 @@ export function buildTree(
     d = dirs.get(fold)
 
     if (!d) {
-      const parent = getDir(dirName(path))
+      const parent = getDir(dirName(path), pending)
       const name = baseName(path)
       d = newDir(name, parent.path ? `${parent.path}/${name}` : name)
+      d.pending = pending
       parent.dirs.push(d)
       dirs.set(fold, d)
     }
@@ -79,11 +99,20 @@ export function buildTree(
     getDir(dirName(f.path)).files.push(f)
   }
 
+  for (const path of uploads) {
+    getDir(dirName(path), true).uploads.push(path)
+  }
+
   const coll = collator(locale)
+
+  const byName = (a: string, b: string) =>
+    coll.compare(baseName(a), baseName(b))
 
   const finish = (d: DirNode): void => {
     d.dirs.sort((a, b) => coll.compare(a.name, b.name))
-    d.files.sort((a, b) => coll.compare(baseName(a.path), baseName(b.path)))
+    d.files.sort((a, b) => byName(a.path, b.path))
+    d.uploads.sort(byName)
+    d.uploadCount = d.uploads.length
     let size = 0
     let count = 0
     let latest = 0
@@ -92,6 +121,7 @@ export function buildTree(
       finish(sub)
       size += sub.size
       count += sub.fileCount
+      d.uploadCount += sub.uploadCount
 
       if (sub.latest > latest) {
         latest = sub.latest
@@ -136,12 +166,12 @@ export const filesIn = (dir: DirNode | null): FileDto[] =>
 export const deletableFiles = (dir: DirNode): FileDto[] =>
   filesIn(dir).filter((f) => f.canDelete)
 
-/** All directory paths in the tree, in display order. */
+/** All directory paths in the tree that files can be moved to, in display order. */
 export function allDirPaths(root: DirNode): string[] {
   const out: string[] = []
 
   const walk = (d: DirNode) => {
-    for (const sub of d.dirs) {
+    for (const sub of d.dirs.filter((s) => !s.pending)) {
       out.push(sub.path)
       walk(sub)
     }

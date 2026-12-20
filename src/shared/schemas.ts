@@ -8,7 +8,8 @@ import { FOLDER_ROLES, TEAM_ROLES } from './roles'
 import {
   MAX_FILE_BYTES,
   MAX_FILES_PER_DELETE,
-  MAX_FILES_PER_MOVE
+  MAX_FILES_PER_MOVE,
+  MAX_WAITING_FOR
 } from './constants'
 import { isValidId } from './ids'
 import { validateDirPath, validatePath, type PathProblem } from './paths'
@@ -176,6 +177,11 @@ export const moveFilesSchema = z.object({
   to: z.union([z.literal(''), dirPath])
 })
 
+/** Uploads the page showed last: the ones that are files by now come back as files. */
+export const uploadProgressSchema = z.object({
+  waitingFor: z.array(z.string().max(4096)).max(MAX_WAITING_FOR)
+})
+
 const crc32 = z.number().int().min(0).max(0xffffffff)
 
 export const completeUploadSchema = z.object({ crc32 })
@@ -211,5 +217,7 @@ export type InviteRequest = z.input<typeof inviteSchema>
 export type TeamInviteRequest = z.input<typeof teamInviteSchema>
 
 export type SettingsUpdateRequest = z.input<typeof settingsUpdateSchema>
+
+export type UploadProgressRequest = z.input<typeof uploadProgressSchema>
 
 export type InitUploadRequest = z.input<typeof initUploadSchema>

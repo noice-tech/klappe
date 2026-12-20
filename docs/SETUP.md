@@ -93,6 +93,11 @@ browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be
 finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts. Guests
 must be signed in as the same person.
 
+**Uploads in progress** appear in the file list for everybody with access to the folder: who is uploading, how much
+has arrived and how long it may still take. Without progress for 2 minutes an upload shows as stalled. On a slow line
+(below about 4.5 Mbit/s) that can also happen between two parts of a running upload. You can discard a stalled upload.
+After an hour without progress it moves to the box "N files didn't finish uploading", and after 7 days it is deleted.
+
 **Opening a folder link while signed in** adds your controls at the top: share it, change the expiry, see how much
 space the folder uses, copy the link, make a **new link** (the old one stops working at once), and
 delete files or the whole folder.
@@ -217,6 +222,7 @@ cost money; downloads are always free.
   cancelled. A new per-folder limit applies to folders created afterwards.
 - **Daily allowance** of the free plan (resets at **00:00 UTC**, 01:00/02:00 German time): about
   **390 GB of large files** or about **10,000 small files** uploaded per day, and 100,000 requests.
+  Every open page that watches an upload makes about 720 of these requests per hour.
   When it is used up, the whole site pauses with a message until midnight UTC; running uploads wait
   and then continue by themselves. Deleting a folder of 10,000 files by hand uses about 40% of a
   day's allowance; letting it expire spreads the work. If you regularly need more, switch to

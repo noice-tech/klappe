@@ -141,6 +141,8 @@ test('watch a video, seek, see what cannot play, lose access', async ({
   await page.getByTestId('video-close').click()
   await expect(fileRow(page, 'cut.mov')).toHaveCount(0)
 
+  /** The folder's own polling also notices the end of access, and may close the player before the test does. */
+  await page.route('**/progress', (route) => route.abort())
   await page.clock.install()
   await watch(page, 'cut.mp4')
   await page.locator('video').evaluate((v: HTMLVideoElement) => (v.loop = true))
