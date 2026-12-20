@@ -60,6 +60,9 @@ wieder löschen: neben der Datei auf **ⓘ** klicken, dann auf **Datei löschen*
 Ordner auf den Papierkorb. Das geht nur in dem Browser, aus dem die Dateien kamen, solange dessen
 Cookies erhalten bleiben. Du kannst jede Datei und jeden Ordner löschen.
 
+**Videos ansehen:** Ein Klick auf den Namen spielt das Video ab, ohne es vorher herunterzuladen. Was
+läuft, hängt vom Browser ab: H.264 in MP4 oder MOV geht überall, ProRes oder DNxHR muss man meist herunterladen.
+
 **Unterbrochene Uploads** (Laptop zugeklappt, WLAN weg, Browser neu gestartet) erscheinen als
 „N Dateien wurden nicht fertig hochgeladen“. Wer dieselben Dateien noch einmal auswählt oder
 hineinzieht, in jedem Browser, schickt nur die fehlenden Teile.

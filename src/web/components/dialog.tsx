@@ -25,6 +25,13 @@ function focusables(root: HTMLElement): HTMLElement[] {
   )
 }
 
+const widths = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-2xl',
+  xl: 'max-w-5xl'
+} as const
+
 export interface DialogProps {
   title: string
   onClose: () => void
@@ -35,7 +42,7 @@ export interface DialogProps {
   dismissible?: boolean
   /** Clicking the backdrop closes (default false: forms should not lose input by a stray click). */
   closeOnBackdrop?: boolean
-  size?: 'sm' | 'md' | 'lg'
+  size?: keyof typeof widths
   /** Action buttons, in DOM order Cancel … Primary. Rendered in the standard action row. */
   actions?: ComponentChildren
   testid?: string
@@ -223,9 +230,6 @@ export function Dialog(props: DialogProps): JSX.Element {
     }
   }
 
-  const width =
-    size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-md'
-
   return (
     <dialog
       ref={ref}
@@ -234,7 +238,7 @@ export function Dialog(props: DialogProps): JSX.Element {
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       data-testid={testid}
-      class={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${width} overflow-y-auto text-ink ${floating}`}
+      class={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${widths[size]} overflow-y-auto text-ink ${floating}`}
       onKeyDown={onKeyDown}
       onClick={onClick}
     >

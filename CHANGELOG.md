@@ -6,6 +6,7 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 
 ## Unreleased
 
+- Watch videos in the browser without downloading them first.
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.
 - Settings shows the total storage used and an estimate of what it costs per month at Cloudflare.

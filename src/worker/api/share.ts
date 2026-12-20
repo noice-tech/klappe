@@ -1,5 +1,6 @@
 /**
- * The shared folder: view, single-file download (Range / If-Range / If-None-Match),
+ * The shared folder: view, single-file download (Range / If-Range / If-None-Match; `?preview` gives
+ * videos their real type and keeps them out of the browser cache),
  * deleting files, and ZIP routes.
  */
 import { and, asc, eq, sql } from 'drizzle-orm'
@@ -8,6 +9,7 @@ import type { ShareViewDto } from '../../shared/api'
 import { baseName } from '../../shared/paths'
 import { deleteFilesSchema, zipQuerySchema } from '../../shared/schemas'
 import { sharePath } from '../../shared/slug'
+import { videoType } from '../../shared/video'
 import {
   activityBump,
   files,
@@ -109,13 +111,19 @@ export const shareRoutes = new Hono<ShareEnv>()
 
     const etag = `"${file.id}"`
 
+    const preview =
+      c.req.query('preview') === undefined ? null : videoType(file.path)
+
+    // EXTERNAL: <video> ignores Content-Disposition, so a preview opened as a page is still a download.
     const headers = new Headers({
       etag,
       'last-modified': httpDate(file.createdAt),
       'accept-ranges': 'bytes',
-      'content-type': 'application/octet-stream',
+      'content-type': preview ?? 'application/octet-stream',
       'content-disposition': contentDisposition(baseName(file.path)),
-      'cache-control': 'private, no-transform'
+      'cache-control': preview
+        ? 'private, no-store, no-transform'
+        : 'private, no-transform'
     })
 
     if (ifNoneMatchMatches(c.req.header('if-none-match') ?? null, etag)) {

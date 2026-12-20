@@ -51,6 +51,7 @@ interface TreeCtx {
   /** null = no per-folder download (ownerName list). */
   onDownload: ((prefix: string, zip: boolean) => void) | null
   onDelete: (target: DeleteTarget) => void
+  onWatch: (file: FileDto) => void
   /** Does the folder at `path` hold more than `count` files, whoever sent them? */
   hasOthers: (path: string, count: number) => boolean
 }
@@ -172,6 +173,7 @@ function DirChildren({
           depth={depth}
           isOwner={ctx.isOwner}
           onDelete={(f) => ctx.onDelete({ path: f.path, files: [f] })}
+          onWatch={ctx.onWatch}
         />
       ))}
     </>
@@ -363,6 +365,7 @@ export interface FileTreeProps {
   downloads: DownloadStore
   onDownload: (prefix: string, zip: boolean) => void
   onDelete: (target: DeleteTarget) => void
+  onWatch: (file: FileDto) => void
 }
 
 export function FileTree({
@@ -371,7 +374,8 @@ export function FileTree({
   isOwner,
   downloads,
   onDownload,
-  onDelete
+  onDelete,
+  onWatch
 }: FileTreeProps): JSX.Element {
   const tree = useTree(files)
   const busy = downloads.isBusy()
@@ -384,6 +388,7 @@ export function FileTree({
     busy,
     onDownload,
     onDelete,
+    onWatch,
     hasOthers: hasOthersIn(allFiles)
   }
 
@@ -426,6 +431,7 @@ export interface OwnerFilesProps {
   displayName: string
   isOwner: boolean
   onDelete: (target: DeleteTarget) => void
+  onWatch: (file: FileDto) => void
 }
 
 export function OwnerFiles({
@@ -433,7 +439,8 @@ export function OwnerFiles({
   allFiles,
   displayName,
   isOwner,
-  onDelete
+  onDelete,
+  onWatch
 }: OwnerFilesProps): JSX.Element | null {
   const tree = useTree(files)
 
@@ -454,6 +461,7 @@ export function OwnerFiles({
     busy: false,
     onDownload: null,
     onDelete,
+    onWatch,
     hasOthers: hasOthersIn(allFiles)
   }
 

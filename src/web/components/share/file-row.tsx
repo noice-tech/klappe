@@ -19,7 +19,7 @@ import { Badge } from '../badge'
 import { CopyButton } from '../copy-button'
 import { Icon, fileGlyph } from '../icon'
 import { IconButton } from '../icon-button'
-import { btnSmLead, credit, monoData } from '../ui'
+import { btnSmLead, credit, focusRing, monoData } from '../ui'
 
 /** Row grid, shared with folder rows so the columns line up (name · size · date · actions). */
 export const rowGrid =
@@ -31,6 +31,7 @@ export interface FileRowProps {
   depth?: number
   isOwner: boolean
   onDelete: (file: FileDto) => void
+  onWatch: (file: FileDto) => void
 }
 
 function Details({
@@ -129,9 +130,11 @@ export function FileRow({
   file,
   depth = 0,
   isOwner,
-  onDelete
+  onDelete,
+  onWatch
 }: FileRowProps): JSX.Element {
   const name = baseName(file.path)
+  const glyph = fileGlyph(name)
   const [open, setOpen] = useState(false)
   const id = useId()
   const infoRef = useRef<HTMLButtonElement>(null)
@@ -156,10 +159,23 @@ export function FileRow({
         class="flex min-w-0 items-start gap-2 pl-(--indent) [--indent:calc(var(--depth)*--spacing(3))] sm:[--indent:calc(var(--depth)*--spacing(5))]"
         style={{ '--depth': String(depth) }}
       >
-        <Icon name={fileGlyph(name)} class="fill-faint" />
+        <Icon name={glyph} class="fill-faint" />
         <div class="flex min-w-0 flex-col">
           <p class="text-ink [overflow-wrap:anywhere]">
-            {name}
+            {glyph === 'film' ? (
+              <button
+                type="button"
+                class={`-mx-1 rounded-sm px-1 text-left [overflow-wrap:anywhere] underline decoration-line-strong underline-offset-4 hover:decoration-ink ${focusRing}`}
+                aria-label={t('video.watchLabel', { name })}
+                title={t('video.watchLabel', { name })}
+                onClick={() => onWatch(file)}
+                data-testid="file-watch"
+              >
+                {name}
+              </button>
+            ) : (
+              name
+            )}
             {file.renamedFrom && (
               <>
                 {' '}

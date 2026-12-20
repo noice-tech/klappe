@@ -6,7 +6,7 @@
 import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { IncompleteUploadDto } from '../../shared/api'
+import type { FileDto, IncompleteUploadDto } from '../../shared/api'
 import { MAX_FILES_PER_DELETE } from '../../shared/constants'
 import { baseName } from '../../shared/paths'
 import { t, tn } from '../i18n'
@@ -26,6 +26,7 @@ import {
 import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
 import { ProgressPanel } from '../components/share/progress-panel'
+import { VideoDialog } from '../components/share/video-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
@@ -87,6 +88,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
+  const [watching, setWatching] = useState<FileDto | null>(null)
 
   /** Signing out empties the cache: rendering again loads the folder as a guest. */
   void session.value
@@ -436,6 +438,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             displayName={displayName}
             isOwner={isOwner}
             onDelete={setPendingDelete}
+            onWatch={setWatching}
           />
           <FileTree
             files={receivedFiles}
@@ -444,9 +447,23 @@ export function SharePage({ code }: { code: string }): JSX.Element {
             downloads={downloads}
             onDownload={onDownload}
             onDelete={setPendingDelete}
+            onWatch={setWatching}
           />
         </div>
       </div>
+
+      {watching && (
+        <VideoDialog
+          file={watching}
+          onClose={(gone) => {
+            setWatching(null)
+
+            if (gone) {
+              void store.refresh()
+            }
+          }}
+        />
+      )}
 
       {pendingDelete && (
         <ConfirmDialog

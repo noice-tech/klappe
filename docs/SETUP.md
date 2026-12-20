@@ -56,6 +56,9 @@ name. They can delete files they uploaded themselves: click **ⓘ** next to the 
 **Delete file**, or the bin next to a folder. This works only in the browser that uploaded the files,
 as long as its cookies are kept. You can delete any file or folder.
 
+**Watch a video** by clicking its name, without downloading it first. What plays depends on the
+browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be downloaded.
+
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
 finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts.
 

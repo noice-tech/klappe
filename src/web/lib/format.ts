@@ -182,6 +182,17 @@ export function formatDuration(seconds: number): string {
   return t('format.days', { d: Math.round(hours / 24) })
 }
 
+/** Position in a video: "1:23", "1:02:03". */
+export function formatTimecode(seconds: number): string {
+  const s = Math.floor(seconds)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const minutes = Math.floor(s / 60)
+
+  return minutes < 60
+    ? `${minutes}:${pad(s % 60)}`
+    : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(s % 60)}`
+}
+
 /** CRC-32 as 8 lowercase hex digits. */
 export function formatCrc32(crc: number): string {
   return (crc >>> 0).toString(16).padStart(8, '0')

@@ -407,6 +407,20 @@ export const en = {
   'ownerFiles.titleOwner': 'From you',
   'ownerFiles.titleNamed': 'From {ownerName}',
 
+  'video.watchLabel': 'Watch {name}',
+  'video.play': 'Play',
+  'video.pause': 'Pause',
+  'video.mute': 'Mute',
+  'video.unmute': 'Unmute',
+  'video.fullscreen': 'Full screen',
+  'video.exitFullscreen': 'Exit full screen',
+  'video.timeline': 'Position in the video',
+  'video.unsupported': 'This file can’t be previewed. Download it instead.',
+  'video.gone':
+    'This video is no longer available. The file was deleted or your access has ended.',
+  'video.failed':
+    'The video couldn’t be loaded. Check your connection and try again.',
+
   'files.title': 'Files',
   'files.empty': 'No files yet. Drop files above to send them.',
   'files.emptyReceived': 'Nothing received yet.',

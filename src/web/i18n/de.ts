@@ -413,6 +413,21 @@ export const de: Record<MessageKey, string> = {
   'ownerFiles.titleOwner': 'Von Ihnen',
   'ownerFiles.titleNamed': 'Von {ownerName}',
 
+  'video.watchLabel': '{name} ansehen',
+  'video.play': 'Abspielen',
+  'video.pause': 'Pause',
+  'video.mute': 'Ton aus',
+  'video.unmute': 'Ton an',
+  'video.fullscreen': 'Vollbild',
+  'video.exitFullscreen': 'Vollbild beenden',
+  'video.timeline': 'Position im Video',
+  'video.unsupported':
+    'Für diese Datei gibt es keine Vorschau. Bitte laden Sie sie stattdessen herunter.',
+  'video.gone':
+    'Dieses Video ist nicht mehr verfügbar. Die Datei wurde gelöscht oder Ihr Zugriff ist beendet.',
+  'video.failed':
+    'Das Video konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+
   'files.title': 'Dateien',
   'files.empty':
     'Noch keine Dateien. Ziehen Sie Dateien in das Feld oben, um sie zu senden.',

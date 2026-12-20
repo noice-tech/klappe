@@ -105,6 +105,37 @@ it('transfer: a guest uploads a camera card, the owner downloads it', async () =
   )
   expect(range.bytes).toEqual(clip.subarray(1000, 2000))
 
+  const preview = await bytesOf(`${a.file.downloadUrl}?preview=1`, {
+    headers: { range: 'bytes=1000-1999' }
+  })
+
+  expect(preview.status).toBe(206)
+  expect(preview.bytes).toEqual(range.bytes)
+  expect(full.headers.get('content-type')).toBe('application/octet-stream')
+  expect(preview.headers.get('content-type')).toBe('video/quicktime')
+  expect(preview.headers.get('cache-control')).toContain('no-store')
+
+  const page = (
+    await upload(code, 'page.html', new TextEncoder().encode('<h1>hi</h1>'))
+  ).file
+
+  const pagePreview = await bytesOf(`${page.downloadUrl}?preview=1`)
+  expect(pagePreview.headers.get('content-type')).toBe(
+    'application/octet-stream'
+  )
+
+  await call(`/api/s/${code}/files/delete`, {
+    method: 'POST',
+    cookie,
+    json: { ids: [page.id] }
+  })
+
+  for (const { headers } of [preview, pagePreview]) {
+    expect(headers.get('content-disposition')).toMatch(/^attachment;/)
+    expect(headers.get('content-security-policy')).toContain('sandbox')
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+  }
+
   const etag = full.headers.get('etag')!
   expect(
     (await bytesOf(a.file.downloadUrl, { headers: { 'if-none-match': etag } }))

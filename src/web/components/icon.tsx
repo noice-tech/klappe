@@ -31,6 +31,10 @@ import IPlus from '~icons/heroicons/plus-16-solid'
 import IBars3 from '~icons/heroicons/bars-3-16-solid'
 import IClock from '~icons/heroicons/clock-16-solid'
 import IDocumentDuplicate from '~icons/heroicons/document-duplicate-16-solid'
+import ISpeakerWave from '~icons/heroicons/speaker-wave-16-solid'
+import ISpeakerXMark from '~icons/heroicons/speaker-x-mark-16-solid'
+import IArrowsPointingOut from '~icons/heroicons/arrows-pointing-out-16-solid'
+import IArrowsPointingIn from '~icons/heroicons/arrows-pointing-in-16-solid'
 import IEllipsisHorizontal from '~icons/heroicons/ellipsis-horizontal-16-solid'
 
 const icons = {
@@ -61,6 +65,10 @@ const icons = {
   'bars-3': IBars3,
   clock: IClock,
   'document-duplicate': IDocumentDuplicate,
+  'speaker-wave': ISpeakerWave,
+  'speaker-x-mark': ISpeakerXMark,
+  'arrows-pointing-out': IArrowsPointingOut,
+  'arrows-pointing-in': IArrowsPointingIn,
   'ellipsis-horizontal': IEllipsisHorizontal
 }
 
