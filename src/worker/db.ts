@@ -179,6 +179,28 @@ export const r2Deletions = sqliteTable('r2_deletions', {
   createdAt: integer().notNull()
 })
 
+/** On videos (api/comments.ts). */
+export const comments = sqliteTable(
+  'comments',
+  {
+    id: text().notNull(),
+    fileId: text().notNull(),
+    /** null once the account is gone. */
+    userId: text(),
+    /** What the author was at that time. Stays when the account is gone. */
+    writtenAs: text({ enum: ['team', 'guest'] }).notNull(),
+    timecodeMs: integer().notNull(),
+    body: text().notNull(),
+    /** `team` is for later: nothing writes it or shows it yet. */
+    visibility: text({ enum: ['all', 'team'] })
+      .notNull()
+      .default('all'),
+    createdAt: integer().notNull(),
+    updatedAt: integer().notNull()
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.id] })]
+)
+
 const timestamp = () => integer({ mode: 'timestamp_ms' })
 
 /** Better Auth's tables, as its Drizzle adapter expects them. */
@@ -254,6 +276,8 @@ export type Folder = typeof folders.$inferSelect
 
 export type FileRow = typeof files.$inferSelect
 
+export type Comment = typeof comments.$inferSelect
+
 export type Upload = typeof uploads.$inferSelect
 
 export function getDb(d1: D1Database) {
@@ -308,9 +332,11 @@ export const folderByCode = (db: Db, code: string) =>
 /** The account a file or an upload belongs to, for its name (lib/uploader.ts). */
 export const uploaderAccount = { name: user.name, role: user.role }
 
+const commentCount = sql<number>`(SELECT COUNT(*) FROM comments c WHERE c.file_id = ${files.id} AND c.visibility = 'all')`
+
 export const filesWithUploader = (db: Db) =>
   db
-    .select({ file: files, account: uploaderAccount })
+    .select({ file: files, account: uploaderAccount, commentCount })
     .from(files)
     .leftJoin(user, eq(user.id, files.uploadedByUserId))
 
@@ -366,7 +392,7 @@ export function toFolderSummary(
 
 /** `uploader` is the requesting browser's id (lib/uploader.ts). */
 export function toFileDto(
-  { file: f, account }: FileWithUploader,
+  { file: f, account, commentCount }: FileWithUploader,
   share: ShareContext,
   uploader: string | null
 ): FileDto {
@@ -383,6 +409,7 @@ export function toFileDto(
     canDelete:
       share.viewer.kind === 'team' || (share.viewer.canUpload && by.you),
     renamedFrom: f.renamedFrom,
+    commentCount,
     downloadUrl: `/api/s/${share.code}/files/${f.id}`
   }
 }

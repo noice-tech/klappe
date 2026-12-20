@@ -7,8 +7,8 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 ## Unreleased
 
 - Work as a team: invite team members and further owners under **Settings → Team**. Team members manage every folder;
-  only owners see the team, the settings and the costs. Owners can change roles and remove people, whose folders and
-  files stay. The dashboard shows who created each folder and who changed it last. Migration `0008`.
+  only owners see the team, the settings and the costs. Owners can change roles and remove people, whose folders,
+  files and comments stay. The dashboard shows who created each folder and who changed it last. Migration `0008`.
 - Share a folder with guests by email: they can view, or also upload, find their folders under "Shared with you", and
   lose access as soon as you remove them. Without email, Klappe gives you an invite link to send. Migration `0006`.
 - New folders open only for people you invite. "Anyone with the link" is now a switch per folder; it stays on for
@@ -31,6 +31,9 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
   are and whether one has stalled. Other people's unfinished uploads are in the file list for the first hour, then in
   the "didn't finish uploading" box as before.
 - Watch videos in the browser without downloading them first.
+- Comment on a video at a moment in it. You, your team and the guests of the folder can write; people with the link can
+  read. Comments show on the timeline and next to the player, and the file list shows how many there are. Migration
+  `0010`.
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.
 - Settings shows the total storage used and an estimate of what it costs per month at Cloudflare.

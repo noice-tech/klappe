@@ -42,53 +42,37 @@ export async function ensureUploader<E extends AppEnv>(
   return sha256Hex(id)
 }
 
-/** What `user` uploads as, which the file keeps when the account changes or goes. */
-export const uploadedAs = (user: SessionUser | null): FileRow['uploadedAs'] =>
+/** What `user` uploads or comments as. It is kept when the account changes or goes. */
+export const actingAs = (user: SessionUser | null): FileRow['uploadedAs'] =>
   user && (isTeamRole(user.role) ? 'team' : 'guest')
 
+/** `viewer`, `user` and `settings` are all that names depend on. */
+type Audience = Pick<ShareContext, 'viewer' | 'user' | 'settings'>
+
 /**
- * The only place that decides which name somebody sees on a file or upload. The team sees everybody's
- * own name. Guests and people with the link get the instance's display name for everybody who is or was on
- * the team when they uploaded, and only guests get the names of other guests.
+ * The only place that decides which name somebody sees for an account, on files, uploads and comments. The
+ * team sees everybody's own name. Guests and people with the link get the instance's display name for
+ * everybody who is on the team or was at that time (`as`), and only guests get the names of other guests.
+ * `account` is null once it is gone.
  */
-export function toUploaderDto(
-  by: Pick<
-    FileRow,
-    'uploadedByUserId' | 'uploadedAs' | 'uploader' | 'uploaderName'
-  >,
+export function toAccountDto(
+  as: 'team' | 'guest',
   account: Pick<SessionUser, 'name' | 'role'> | null,
-  {
-    viewer,
-    user,
-    settings
-  }: Pick<ShareContext, 'viewer' | 'user' | 'settings'>,
-  uploader: string | null
+  you: boolean,
+  { viewer, settings }: Audience
 ): UploaderDto {
-  const you = user !== null && by.uploadedByUserId === user.id
   const team = viewer.kind === 'team'
 
-  if (
-    !team &&
-    !you &&
-    (by.uploadedAs === 'team' || isTeamRole(account?.role))
-  ) {
+  if (!team && !you && (as === 'team' || isTeamRole(account?.role))) {
     return { kind: 'team', name: settings.displayName || null, you }
-  }
-
-  if (!account && by.uploadedAs) {
-    return {
-      kind: by.uploadedAs,
-      name: null,
-      you,
-      ...(team && { former: true as const })
-    }
   }
 
   if (!account) {
     return {
-      kind: 'link',
-      name: by.uploaderName,
-      you: uploader !== null && by.uploader === uploader
+      kind: as,
+      name: null,
+      you,
+      ...(team && { former: true as const })
     }
   }
 
@@ -101,4 +85,27 @@ export function toUploaderDto(
   }
 
   return { kind: 'team', name: account.name, you }
+}
+
+/** Who uploaded a file or an unfinished upload. */
+export function toUploaderDto(
+  by: Pick<
+    FileRow,
+    'uploadedByUserId' | 'uploadedAs' | 'uploader' | 'uploaderName'
+  >,
+  account: Pick<SessionUser, 'name' | 'role'> | null,
+  share: Audience,
+  uploader: string | null
+): UploaderDto {
+  if (!by.uploadedAs) {
+    return {
+      kind: 'link',
+      name: by.uploaderName,
+      you: uploader !== null && by.uploader === uploader
+    }
+  }
+
+  const you = share.user !== null && by.uploadedByUserId === share.user.id
+
+  return toAccountDto(by.uploadedAs, account, you, share)
 }

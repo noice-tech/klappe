@@ -1,17 +1,20 @@
 /**
- * Watching one video of a folder: the player, or why it cannot play, with Download next to it.
+ * Watching one video of a folder: the player with the comments next to it, or why it cannot play, and Download.
  * Files the browser cannot play keep the download button instead of a broken player.
  */
+import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { FileDto } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
 import { previewUrl, videoType } from '../../../shared/video'
 import { t } from '../../i18n'
+import { commentsQuery } from '../../queries/comments'
 import { Dialog, restoreLostFocus } from '../dialog'
 import { Icon } from '../icon'
 import { body, btn, btnLead } from '../ui'
-import { VideoPlayer, type VideoProblem } from './video-player'
+import { CommentsPanel } from './comments-panel'
+import { createPlayer, VideoPlayer, type VideoProblem } from './video-player'
 
 function canPlay(path: string): boolean {
   const type = videoType(path)
@@ -36,18 +39,28 @@ const problemText = {
 } as const
 
 export interface VideoDialogProps {
+  code: string
   file: FileDto
   /** `gone`: the video can no longer be fetched, so the file list is out of date. */
   onClose: (gone: boolean) => void
 }
 
-export function VideoDialog({ file, onClose }: VideoDialogProps): JSX.Element {
+export function VideoDialog({
+  code,
+  file,
+  onClose
+}: VideoDialogProps): JSX.Element {
   const name = baseName(file.path)
   const closeRef = useRef<HTMLButtonElement>(null)
 
   const [problem, setProblem] = useState<VideoProblem | null>(() =>
     canPlay(file.path) ? null : 'unsupported'
   )
+
+  /** A new one whenever playback starts over. */
+  const player = useMemo(createPlayer, [problem])
+  const comments = useQuery(commentsQuery(code, file.id)).data?.comments ?? []
+  const [unsaved, setUnsaved] = useState(false)
 
   useLayoutEffect(() => {
     restoreLostFocus(() =>
@@ -63,7 +76,8 @@ export function VideoDialog({ file, onClose }: VideoDialogProps): JSX.Element {
     <Dialog
       title={name}
       onClose={() => onClose(problem === 'gone')}
-      size={problem ? 'md' : 'xl'}
+      size={problem ? 'md' : '2xl'}
+      dismissible={!unsaved}
       testid="video-dialog"
       actions={
         <>
@@ -107,29 +121,45 @@ export function VideoDialog({ file, onClose }: VideoDialogProps): JSX.Element {
         </>
       }
     >
-      {problem ? (
-        <p
-          role="alert"
-          class={`${body} flex items-start gap-2 rounded-control bg-sunken p-4 text-pretty text-ink`}
-          data-testid="video-problem"
-          data-problem={problem}
-        >
-          <Icon
-            name={
-              problem === 'unsupported'
-                ? 'information-circle'
-                : 'exclamation-triangle'
-            }
-            class={problem === 'unsupported' ? 'fill-muted' : 'fill-danger'}
+      <div
+        class={
+          problem ? '' : 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_--spacing(80)]'
+        }
+      >
+        {problem ? (
+          <p
+            role="alert"
+            class={`${body} flex items-start gap-2 rounded-control bg-sunken p-4 text-pretty text-ink`}
+            data-testid="video-problem"
+            data-problem={problem}
+          >
+            <Icon
+              name={
+                problem === 'unsupported'
+                  ? 'information-circle'
+                  : 'exclamation-triangle'
+              }
+              class={problem === 'unsupported' ? 'fill-muted' : 'fill-danger'}
+            />
+            {t(problemText[problem])}
+          </p>
+        ) : (
+          <VideoPlayer
+            src={previewUrl(file.downloadUrl)}
+            player={player}
+            comments={comments}
+            onProblem={setProblem}
           />
-          {t(problemText[problem])}
-        </p>
-      ) : (
-        <VideoPlayer
-          src={previewUrl(file.downloadUrl)}
-          onProblem={setProblem}
-        />
-      )}
+        )}
+        {problem !== 'gone' && (
+          <CommentsPanel
+            code={code}
+            fileId={file.id}
+            player={problem ? null : player}
+            onUnsaved={setUnsaved}
+          />
+        )}
+      </div>
     </Dialog>
   )
 }

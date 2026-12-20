@@ -94,6 +94,8 @@ export const ERROR_CODES = [
   'FILE_NOT_FOUND',
   /** 403 only the team may delete files somebody else uploaded */
   'FILE_NOT_YOURS',
+  /** 404 deleted, or on another file */
+  'COMMENT_NOT_FOUND',
   /** 404 a folder inside the transfer folder is gone: deleted, renamed or moved by someone else */
   'DIR_NOT_FOUND',
   /** 409 files are being uploaded into this folder right now */
@@ -374,8 +376,33 @@ export interface FileDto {
   canDelete: boolean
   /** Client path that collided, when this file was stored under a "(2)" name. */
   renamedFrom: string | null
+  commentCount: number
   /** Same-origin URL, stable for the share's lifetime: /api/s/:code/files/:fileId */
   downloadUrl: string
+}
+
+export interface CommentDto {
+  id: string
+  /** Position in the video. */
+  timecodeMs: number
+  /** Plain text with line breaks. */
+  body: string
+  /** Named by the same rules as uploads, never `link`. null once the account is gone. */
+  author: UploaderDto
+  createdAt: number
+  edited: boolean
+  /** Only their own. */
+  canEdit: boolean
+  /** The team any comment, guests their own. */
+  canDelete: boolean
+}
+
+/** GET /api/s/:code/files/:fileId/comments */
+export interface CommentListDto {
+  /** In the order of the video. */
+  comments: CommentDto[]
+  /** False for people who only have the open link, signed in or not. */
+  canComment: boolean
 }
 
 export interface IncompleteUploadDto {

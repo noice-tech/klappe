@@ -3,7 +3,7 @@
  * it at `time / duration` lines up with the thumb; an invisible range input on top takes the input.
  * The input is half a thumb wider on both sides because a range thumb stops inside its edges.
  */
-import type { JSX } from 'preact'
+import type { ComponentChildren, JSX } from 'preact'
 import { t } from '../../i18n'
 import { formatTimecode } from '../../lib/format'
 
@@ -13,12 +13,15 @@ export interface VideoTimelineProps {
   /** Seconds; 0 while unknown. */
   duration: number
   onSeek: (time: number) => void
+  /** Placed on the track, e.g. comment markers. Not shown while the duration is unknown. */
+  children?: ComponentChildren
 }
 
 export function VideoTimeline({
   time,
   duration,
-  onSeek
+  onSeek,
+  children
 }: VideoTimelineProps): JSX.Element {
   const fraction = duration > 0 ? Math.min(1, time / duration) : 0
 
@@ -50,6 +53,7 @@ export function VideoTimeline({
         class="absolute left-(--progress) size-4 -translate-x-1/2 rounded-full bg-accent-ui outline-offset-2 outline-focus peer-focus-visible:outline-2 peer-disabled:hidden"
         aria-hidden="true"
       />
+      {duration > 0 && children}
     </div>
   )
 }

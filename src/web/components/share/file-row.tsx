@@ -7,7 +7,7 @@ import type { JSX, TargetedKeyboardEvent } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
 import type { FileDto } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
-import { t } from '../../i18n'
+import { t, tn } from '../../i18n'
 import {
   formatBytes,
   formatCrc32,
@@ -232,6 +232,16 @@ export function FileRow({
                   })}
                 >
                   {t('files.renamed')}
+                </Badge>
+              </>
+            )}
+            {file.commentCount > 0 && (
+              <>
+                {' '}
+                <Badge testid="file-comments">
+                  {tn('comments.count', file.commentCount, {
+                    count: formatNumber(file.commentCount)
+                  })}
                 </Badge>
               </>
             )}

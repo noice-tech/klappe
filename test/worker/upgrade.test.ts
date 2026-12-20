@@ -39,6 +39,7 @@ async function reset() {
     'notification_batches',
     'folder_invites',
     'folder_access',
+    'comments',
     'upload_parts',
     'uploads',
     'files',

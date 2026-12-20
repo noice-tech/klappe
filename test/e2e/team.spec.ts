@@ -4,8 +4,12 @@
  * sent again and withdrawn, and a guest is invited to the team.
  */
 import type { Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { emailAfter } from './helpers/dev'
+import { REPO_ROOT } from './helpers/env'
 import { expect, test } from './helpers/test'
+import { fileRow, waitForUploads } from './helpers/ui'
 
 const uniqueEmail = (name: string) =>
   `${name}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
@@ -88,6 +92,27 @@ test('a team member joins, works, becomes an owner, and is removed', async ({
   await page.goto(folder.sharePath)
   await expect(page.getByTestId('owner-bar')).toBeVisible()
 
+  /** Emails about new files are off for her, unless she wants them for this folder. */
+  await page.getByTestId('owner-menu').click()
+  await page.getByTestId('folder-notifications').click()
+  const choice = page.getByTestId('notifications-choice')
+  await expect(choice.locator('option:checked')).toContainText('off')
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('input-files').setInputFiles({
+    name: 'cut.mp4',
+    mimeType: 'video/mp4',
+    buffer: await readFile(
+      path.join(REPO_ROOT, 'test', 'fixtures', 'video', 'h264.mp4')
+    )
+  })
+  await waitForUploads(page, ['cut.mp4'])
+  await fileRow(page, 'cut.mp4').getByTestId('file-watch').click()
+  await expect(page.getByTestId('video-time')).toContainText('of 0:06')
+  await page.getByTestId('comment-text').fill('First cut')
+  await page.getByTestId('comment-submit').click()
+  await expect(page.getByTestId('comment-author')).toHaveText('Jasmin (you)')
+
   /** The owner sees whose folder it is, and makes her an owner. */
   await ownerPage.goto('/admin')
   const herRow = ownerPage.getByTestId('folder-row').filter({ hasText: hers })
@@ -147,6 +172,12 @@ test('a team member joins, works, becomes an owner, and is removed', async ({
   await page.waitForURL((u) => u.pathname === '/admin/login')
   await ownerPage.goto('/admin')
   await expect(herRow).toContainText('created by Former team member')
+  await ownerPage.goto(folder.sharePath)
+  await expect(ownerPage.locator('main')).toContainText('Former team member')
+  await fileRow(ownerPage, 'cut.mp4').getByTestId('file-watch').click()
+  await expect(ownerPage.getByTestId('comment-author')).toHaveText(
+    'Former team member'
+  )
 
   const { folders } = await owner.ok<{
     folders: { id: string; name: string }[]

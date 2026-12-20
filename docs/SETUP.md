@@ -89,6 +89,11 @@ for running uploads.
 **Watch a video** by clicking its name, without downloading it first. What plays depends on the
 browser: H.264 in MP4 or MOV works everywhere, ProRes or DNxHR usually has to be downloaded.
 
+**Comment on a video** next to the player: the comment belongs to the moment on screen, and clicking it later jumps
+back there. You, your team and everyone the folder is shared with can comment once signed in; people who only have the
+link can read. Everyone can edit and delete their own comments, and you and your team can delete any. A new upload starts
+without comments.
+
 **Interrupted uploads** (laptop closed, Wi-Fi gone, browser restarted) show as "N files didn't
 finish uploading". Selecting or dragging the same files again, in any browser, sends only the missing parts. Guests
 must be signed in as the same person.
@@ -183,7 +188,7 @@ sign in.
 
 A new role or a removal applies at once. Someone who becomes a **guest** opens no folder until you share one with
 them. Invite links they copied for guests and nobody used yet stop working; click **Share** on the folder to make new
-ones. **Removing** someone signs them out and deletes their account; their folders and files stay, shown to the team
+ones. **Removing** someone signs them out and deletes their account; their folders, files and comments stay, shown to the team
 as "Former team member". Only the team can continue their unfinished uploads.
 
 **OWNER_PASSWORD and OWNER_EMAIL belong to the first owner's account.** If another owner removes that account or

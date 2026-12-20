@@ -66,6 +66,7 @@ const errors = {
   'error.PART_HASH_MISMATCH': 'Data arrived damaged. Retrying…',
   'error.PARTS_MISSING': 'Some parts are still missing. Retrying…',
   'error.FILE_NOT_FOUND': 'This file is no longer available.',
+  'error.COMMENT_NOT_FOUND': 'This comment no longer exists.',
   'error.FILE_NOT_YOURS': 'You can only delete files you uploaded yourself.',
   'error.DIR_NOT_FOUND':
     'This folder is no longer there. It was renamed, moved or deleted.',
@@ -641,6 +642,27 @@ export const en = {
   'video.failed':
     'The video couldn’t be loaded. Check your connection and try again.',
 
+  'comments.title': 'Comments',
+  'comments.add': 'Add a comment',
+  'comments.at': 'at {time}',
+  'comments.useTime': 'Change to {time}',
+  'comments.submit': 'Add comment',
+  'comments.added': 'Comment added at {time}.',
+  'comments.empty': 'No comments yet.',
+  'comments.readOnly':
+    'To comment, you need to be signed in, and the folder has to be shared with you.',
+  'comments.jump': 'Go to {time}',
+  'comments.marker_one': 'Comment at {time}',
+  'comments.marker_other': '{count} comments from {time}',
+  'comments.count_one': '{count} comment',
+  'comments.count_other': '{count} comments',
+  'comments.edited': 'edited',
+  'comments.edit': 'Edit comment at {time}',
+  'comments.editLabel': 'Edit comment',
+  'comments.delete': 'Delete comment at {time}',
+  'comments.deleteTitle': 'Delete this comment?',
+  'comments.deleteBody': 'It is deleted for everyone and can’t be restored.',
+
   'files.title': 'Files',
   'files.empty': 'No files yet. Drop files above to send them.',
   'files.emptyView': 'No files yet.',
@@ -851,9 +873,9 @@ export const en = {
   'team.roleBody.guest':
     'This person can’t open any folder until you share one with them. It applies immediately.',
   'team.removeBody':
-    'This person is signed out immediately and their account is deleted. Folders and files they added stay, shown as “Former team member”.',
+    'This person is signed out immediately and their account is deleted. Their folders, files and comments stay, shown as “Former team member”.',
   'team.removeGuestBody':
-    'This person is signed out immediately and their account is deleted, with their access to every folder. Files they uploaded stay.',
+    'This person is signed out immediately and their account is deleted, with their access to every folder. Their files and comments stay.',
   'team.ownerPasswordEnds':
     'The current owner password stops working too. To be able to recover access, set a new OWNER_PASSWORD in the Cloudflare dashboard.'
 } as const

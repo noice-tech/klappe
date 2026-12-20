@@ -29,7 +29,8 @@ const widths = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-2xl',
-  xl: 'max-w-5xl'
+  xl: 'max-w-5xl',
+  '2xl': 'max-w-7xl'
 } as const
 
 export interface DialogProps {

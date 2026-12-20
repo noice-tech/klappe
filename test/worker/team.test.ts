@@ -8,6 +8,8 @@ import { env } from 'cloudflare:test'
 import { betterAuth } from 'better-auth/minimal'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type {
+  CommentDto,
+  CommentListDto,
   FolderSummaryDto,
   InviteResultDto,
   ShareViewDto,
@@ -258,7 +260,15 @@ it('a team member is invited, works with every folder, and is removed', async ()
   await upload(code, 'mara.mov', bytes(10), undefined, owner)
   const gone = await upload(code, 'x.mov', bytes(20), undefined, owner)
   ok(await post(`/api/s/${code}/files/delete`, jasmin, { ids: [gone.file.id] }))
-  await upload(code, 'jasmin.mov', bytes(30), undefined, jasmin)
+
+  const { file } = await upload(
+    code,
+    'jasmin.mov',
+    bytes(30),
+    undefined,
+    jasmin
+  )
+
   await upload(code, 'link.mov', bytes(40))
 
   /** Guests are hers to invite, the team is not. */
@@ -277,6 +287,31 @@ it('a team member is invited, works with every folder, and is removed', async ()
       'BAD_REQUEST'
     )
   }
+
+  /** Comments: she writes her own, and may delete anybody's but not edit them. */
+  const comments = `/api/s/${code}/files/${file.id}/comments`
+
+  const comment = async (cookie: string, timecodeMs: number) =>
+    ok<CommentDto>(await post(comments, cookie, { timecodeMs, body: 'Cut' }))
+
+  const { id: annas } = await comment(anna, 1)
+  expect((await comment(anna, 2)).author.name).toBe('anna')
+  expect((await comment(jasmin, 3)).author).toEqual({
+    kind: 'team',
+    name: 'Jasmin',
+    you: true
+  })
+  expectError(
+    await patch(`${comments}/${annas}`, jasmin, { body: 'x' }),
+    403,
+    'FORBIDDEN'
+  )
+  ok(await del(`${comments}/${annas}`, jasmin))
+
+  const authors = async (cookie?: string) =>
+    ok<CommentListDto>(await get(comments, cookie)).comments.map(
+      (c) => c.author
+    )
 
   const big = bytes(17 * MiB, 3)
 
@@ -324,6 +359,21 @@ it('a team member is invited, works with every folder, and is removed', async ()
   })
   expect(JSON.stringify(await view(code, anna))).not.toContain('former')
 
+  expect((await authors(owner))[1]).toEqual({
+    kind: 'team',
+    name: null,
+    you: false,
+    former: true
+  })
+
+  for (const cookie of [anna, undefined]) {
+    expect((await authors(cookie))[1]).toEqual({
+      kind: 'team',
+      name: 'Jade Films',
+      you: false
+    })
+  }
+
   const inProgress = async (cookie: string) =>
     ok<UploadProgressDto>(
       await post(`/api/s/${code}/progress`, cookie, { waitingFor: [] })
@@ -359,6 +409,11 @@ it('a team member is invited, works with every folder, and is removed', async ()
     kind: 'guest',
     name: null,
     you: false,
+    former: true
+  })
+  expect((await authors(owner))[0]).toMatchObject({
+    kind: 'guest',
+    name: null,
     former: true
   })
 })

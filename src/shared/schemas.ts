@@ -6,9 +6,11 @@ import { z } from 'zod'
 import { FEATURE_IDS } from './features'
 import { FOLDER_ROLES, TEAM_ROLES } from './roles'
 import {
+  MAX_COMMENT_LENGTH,
   MAX_FILE_BYTES,
   MAX_FILES_PER_DELETE,
   MAX_FILES_PER_MOVE,
+  MAX_TIMECODE_MS,
   MAX_WAITING_FOR
 } from './constants'
 import { isValidId } from './ids'
@@ -182,6 +184,22 @@ export const uploadProgressSchema = z.object({
   waitingFor: z.array(z.string().max(4096)).max(MAX_WAITING_FOR)
 })
 
+/** Plain text. Line breaks stay, other control characters go. */
+const commentBody = z
+  .string()
+  .max(5 * MAX_COMMENT_LENGTH)
+  .transform((s) => s.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, ''))
+  .pipe(z.string().trim().min(1).max(MAX_COMMENT_LENGTH))
+
+export const addCommentSchema = z.object({
+  /** Position in the video. */
+  timecodeMs: z.number().int().min(0).max(MAX_TIMECODE_MS),
+  body: commentBody
+})
+
+/** The position stays. */
+export const editCommentSchema = z.object({ body: commentBody })
+
 const crc32 = z.number().int().min(0).max(0xffffffff)
 
 export const completeUploadSchema = z.object({ crc32 })
@@ -221,3 +239,5 @@ export type SettingsUpdateRequest = z.input<typeof settingsUpdateSchema>
 export type UploadProgressRequest = z.input<typeof uploadProgressSchema>
 
 export type InitUploadRequest = z.input<typeof initUploadSchema>
+
+export type AddCommentRequest = z.input<typeof addCommentSchema>

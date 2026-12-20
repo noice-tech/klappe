@@ -60,6 +60,7 @@ export const de: Record<MessageKey, string> = {
   'error.PART_HASH_MISMATCH': 'Daten kamen beschädigt an. Neuer Versuch …',
   'error.PARTS_MISSING': 'Einige Teile fehlen noch. Neuer Versuch …',
   'error.FILE_NOT_FOUND': 'Diese Datei ist nicht mehr verfügbar.',
+  'error.COMMENT_NOT_FOUND': 'Diesen Kommentar gibt es nicht mehr.',
   'error.FILE_NOT_YOURS':
     'Sie können nur Dateien löschen, die Sie selbst hochgeladen haben.',
   'error.DIR_NOT_FOUND':
@@ -642,6 +643,28 @@ export const de: Record<MessageKey, string> = {
   'video.failed':
     'Das Video konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
 
+  'comments.title': 'Kommentare',
+  'comments.add': 'Kommentar schreiben',
+  'comments.at': 'bei {time}',
+  'comments.useTime': 'Auf {time} ändern',
+  'comments.submit': 'Kommentieren',
+  'comments.added': 'Kommentar bei {time} hinzugefügt.',
+  'comments.empty': 'Noch keine Kommentare.',
+  'comments.readOnly':
+    'Zum Kommentieren müssen Sie angemeldet sein, und der Ordner muss mit Ihnen geteilt sein.',
+  'comments.jump': 'Zu {time} springen',
+  'comments.marker_one': 'Kommentar bei {time}',
+  'comments.marker_other': '{count} Kommentare ab {time}',
+  'comments.count_one': '{count} Kommentar',
+  'comments.count_other': '{count} Kommentare',
+  'comments.edited': 'bearbeitet',
+  'comments.edit': 'Kommentar bei {time} bearbeiten',
+  'comments.editLabel': 'Kommentar bearbeiten',
+  'comments.delete': 'Kommentar bei {time} löschen',
+  'comments.deleteTitle': 'Diesen Kommentar löschen?',
+  'comments.deleteBody':
+    'Er wird für alle gelöscht und lässt sich nicht wiederherstellen.',
+
   'files.title': 'Dateien',
   'files.empty':
     'Noch keine Dateien. Ziehen Sie Dateien in das Feld oben, um sie zu senden.',
@@ -860,9 +883,9 @@ export const de: Record<MessageKey, string> = {
   'team.roleBody.guest':
     'Diese Person kann keinen Ordner mehr öffnen, bis Sie einen mit ihr teilen. Das gilt sofort.',
   'team.removeBody':
-    'Diese Person wird sofort abgemeldet und ihr Konto gelöscht. Ihre Ordner und Dateien bleiben und stehen dann unter „Ehemaliges Teammitglied“.',
+    'Diese Person wird sofort abgemeldet und ihr Konto gelöscht. Ihre Ordner, Dateien und Kommentare bleiben und stehen dann unter „Ehemaliges Teammitglied“.',
   'team.removeGuestBody':
-    'Diese Person wird sofort abgemeldet und ihr Konto mit dem Zugriff auf alle Ordner gelöscht. Ihre hochgeladenen Dateien bleiben.',
+    'Diese Person wird sofort abgemeldet und ihr Konto mit dem Zugriff auf alle Ordner gelöscht. Ihre Dateien und Kommentare bleiben.',
   'team.ownerPasswordEnds':
     'Auch das jetzige Inhaber-Passwort gilt dann nicht mehr. Damit Sie den Zugang notfalls wiederherstellen können, legen Sie im Cloudflare-Dashboard ein neues OWNER_PASSWORD fest.'
 }

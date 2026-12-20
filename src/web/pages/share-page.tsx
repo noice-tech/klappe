@@ -712,6 +712,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
 
       {watching && (
         <VideoDialog
+          code={code}
           file={watching}
           onClose={(gone) => {
             setWatching(null)

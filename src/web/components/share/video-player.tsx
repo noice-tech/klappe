@@ -4,12 +4,20 @@
  * asks the server when playback starts or stalls and regularly while it runs.
  * Keys: Space plays or pauses, ← and → jump 5 seconds.
  */
-import type { JSX, TargetedKeyboardEvent } from 'preact'
+import { signal, type Signal } from '@preact/signals'
+import {
+  createRef,
+  type JSX,
+  type RefObject,
+  type TargetedKeyboardEvent
+} from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import type { CommentDto } from '../../../shared/api'
 import { t } from '../../i18n'
 import { formatTimecode } from '../../lib/format'
 import { IconButton } from '../icon-button'
 import { credit } from '../ui'
+import { CommentMarkers } from './comment-markers'
 import { VideoTimeline } from './video-timeline'
 
 const ACCESS_CHECK_MS = 30_000
@@ -39,20 +47,61 @@ async function checkAccess(
   }
 }
 
+/** What the comments need of the player on screen. */
+export interface Player {
+  video: RefObject<HTMLVideoElement | null>
+  /** Position in seconds. */
+  time: Signal<number>
+  /** Shows the moment a comment is about, and stops there. */
+  jump: (seconds: number) => void
+}
+
+export function createPlayer(): Player {
+  const video = createRef<HTMLVideoElement>()
+  const time = signal(0)
+
+  return {
+    video,
+    time,
+    jump: (seconds) => {
+      const el = video.current
+
+      if (!el) {
+        return
+      }
+
+      // EXTERNAL: duration is NaN until the metadata is there.
+      const to = Math.min(el.duration || Infinity, seconds)
+      el.pause()
+      el.currentTime = to
+      time.value = to
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  }
+}
+
 export interface VideoPlayerProps {
   src: string
+  player: Player
+  /** In the order of the video. */
+  comments: CommentDto[]
   /** Playback cannot go on; replace the player with an explanation. */
   onProblem: (problem: VideoProblem) => void
 }
 
-export function VideoPlayer({ src, onProblem }: VideoPlayerProps): JSX.Element {
+export function VideoPlayer({
+  src,
+  player,
+  comments,
+  onProblem
+}: VideoPlayerProps): JSX.Element {
   const frameRef = useRef<HTMLDivElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const videoRef = player.video
   const checking = useRef(false)
   const reloaded = useRef(false)
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [time, setTime] = useState(0)
+  const time = player.time.value
   const [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
@@ -136,7 +185,7 @@ export function VideoPlayer({ src, onProblem }: VideoPlayerProps): JSX.Element {
   const seek = (to: number) => {
     const next = Math.min(duration, Math.max(0, to))
     videoRef.current!.currentTime = next
-    setTime(next)
+    player.time.value = next
   }
 
   const toggleFullscreen = () => {
@@ -197,7 +246,9 @@ export function VideoPlayer({ src, onProblem }: VideoPlayerProps): JSX.Element {
             const seconds = e.currentTarget.duration
             setDuration(Number.isFinite(seconds) ? seconds : 0)
           }}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            player.time.value = e.currentTarget.currentTime
+          }}
           onPlay={() => {
             setPlaying(true)
             void stopIfGone()
@@ -221,7 +272,13 @@ export function VideoPlayer({ src, onProblem }: VideoPlayerProps): JSX.Element {
           </p>
         )}
       </div>
-      <VideoTimeline time={time} duration={duration} onSeek={seek} />
+      <VideoTimeline time={time} duration={duration} onSeek={seek}>
+        <CommentMarkers
+          comments={comments}
+          duration={duration}
+          onJump={player.jump}
+        />
+      </VideoTimeline>
       <div class="flex items-center gap-2 px-1 sm:gap-1">
         <IconButton
           icon={playing ? 'pause' : 'play'}

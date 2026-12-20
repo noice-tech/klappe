@@ -168,6 +168,11 @@ export const MAX_FILES_PER_DELETE = 500
 /** Files moved per request; the browser splits bigger selections. */
 export const MAX_FILES_PER_MOVE = 500
 
+export const MAX_COMMENT_LENGTH = 2000
+
+/** Far beyond any recording; the Worker does not know how long a video is. */
+export const MAX_TIMECODE_MS = 100 * 60 * 60 * 1000
+
 /** Upload sessions idle longer than this are aborted by the cron. */
 export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

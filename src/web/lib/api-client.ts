@@ -5,6 +5,7 @@
 import { hc, type ClientResponse } from 'hono/client'
 import type { AnyErrorCode, ApiErrorBody } from '../../shared/api'
 import type {
+  AddCommentRequest,
   CreateFolderRequest,
   InitUploadRequest,
   InviteRequest,
@@ -235,6 +236,39 @@ export const api = {
         json: { path, ids }
       })
     ),
+  comments: (code: string, fileId: string, signal?: AbortSignal) =>
+    call(
+      client.s[':code'].files[':fileId'].comments.$get(
+        { param: { code, fileId } },
+        { init: { signal } }
+      )
+    ),
+  addComment: (code: string, fileId: string, json: AddCommentRequest) =>
+    call(
+      client.s[':code'].files[':fileId'].comments.$post({
+        param: { code, fileId },
+        json
+      })
+    ),
+  editComment: (
+    code: string,
+    fileId: string,
+    commentId: string,
+    body: string
+  ) =>
+    call(
+      client.s[':code'].files[':fileId'].comments[':commentId'].$patch({
+        param: { code, fileId, commentId },
+        json: { body }
+      })
+    ),
+  deleteComment: (code: string, fileId: string, commentId: string) =>
+    call(
+      client.s[':code'].files[':fileId'].comments[':commentId'].$delete({
+        param: { code, fileId, commentId }
+      })
+    ),
+
   initUpload: (code: string, json: InitUploadRequest) =>
     call(client.s[':code'].uploads.$post({ param: { code }, json })),
   completeUpload: (code: string, uploadId: string, crc32: number) =>

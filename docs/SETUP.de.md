@@ -96,6 +96,11 @@ umbenennen oder verschieben. Auch löschen lässt er sich erst, wenn keine Uploa
 **Videos ansehen:** Ein Klick auf den Namen spielt das Video ab, ohne es vorher herunterzuladen. Was
 läuft, hängt vom Browser ab: H.264 in MP4 oder MOV geht überall, ProRes oder DNxHR muss man meist herunterladen.
 
+**Videos kommentieren:** Neben dem Player lässt sich ein Kommentar zu der Stelle schreiben, die gerade zu sehen ist;
+ein Klick darauf springt später wieder dorthin. Kommentieren können du, dein Team und alle, mit denen der Ordner
+geteilt ist, sobald sie angemeldet sind. Wer nur den Link hat, kann mitlesen. Eigene Kommentare kann jeder bearbeiten
+und löschen, du und dein Team könnt alle löschen. Ein neuer Upload beginnt ohne Kommentare.
+
 **Unterbrochene Uploads** (Laptop zugeklappt, WLAN weg, Browser neu gestartet) erscheinen als
 „N Dateien wurden nicht fertig hochgeladen“. Wer dieselben Dateien noch einmal auswählt oder
 hineinzieht, in jedem Browser, schickt nur die fehlenden Teile. Gäste müssen dafür als dieselbe Person
@@ -197,7 +202,7 @@ neuen Link zum Anmelden geben.
 
 Eine neue Rolle oder das Entfernen gilt sofort. Wer zum **Gast** wird, öffnet keinen Ordner mehr, bis du einen mit
 ihm teilst. Einladungslinks für Gäste, die diese Person kopiert hat und die noch niemand benutzt hat, gelten nicht
-mehr; neue bekommst du im Ordner über **Teilen**. Wen du **entfernst**, der wird abgemeldet und sein Konto gelöscht; seine Ordner und Dateien
+mehr; neue bekommst du im Ordner über **Teilen**. Wen du **entfernst**, der wird abgemeldet und sein Konto gelöscht; seine Ordner, Dateien und Kommentare
 bleiben und stehen für das Team unter „Ehemaliges Teammitglied“. Unfertige Uploads kann nur noch das Team fortsetzen.
 
 **OWNER_PASSWORD und OWNER_EMAIL gehören zum Konto des ersten Inhabers.** Entfernt ein anderer Inhaber dieses Konto

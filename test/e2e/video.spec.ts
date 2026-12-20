@@ -53,7 +53,7 @@ test('watch a video, seek, see what cannot play, lose access', async ({
 
   const requests: string[] = []
   page.on('request', (r) => {
-    if (r.url().includes('/files/')) {
+    if (/\/files\/(?!.*\/comments$)/.test(r.url())) {
       requests.push(r.url())
     }
   })

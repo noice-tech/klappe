@@ -50,7 +50,7 @@ import {
   notificationsActive,
   openBatchId
 } from '../lib/notifications'
-import { currentUploader, ensureUploader, uploadedAs } from '../lib/uploader'
+import { actingAs, currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
 
 const INIT_ATTEMPTS = 3
@@ -433,7 +433,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
           r2Key: r2Keys.file(folderId, id),
           r2UploadId: mpu?.uploadId ?? null,
           uploadedByUserId: share.user?.id ?? null,
-          uploadedAs: uploadedAs(share.user),
+          uploadedAs: actingAs(share.user),
           uploader: share.user ? null : uploader,
           uploaderName: share.user ? null : (uploaderName ?? null),
           status: 'active' as const,
