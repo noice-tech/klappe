@@ -8,6 +8,8 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 
 - Pages you already opened appear at once and refresh in the background, without a loading flash.
 - Settings shows which version is running and links to this list.
+- Settings shows the total storage used and an estimate of what it costs per month at Cloudflare.
+- The dashboard also shows the space that unfinished uploads reserve in each folder.
 - New guide for updating Klappe and for going back if an update fails.
 - Deploying works with any name for the Worker, and changes the database only when the build is there.
 

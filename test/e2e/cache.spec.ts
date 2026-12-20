@@ -139,6 +139,7 @@ test('cached pages: no loading flash, safe refreshes, nothing left after signing
     await expect(row).toBeVisible()
     await nav.getByRole('link').nth(1).click()
     await expect(name).toBeVisible()
+    await expect(page.getByTestId('storage-cost-usd')).toBeVisible()
     await page.clock.fastForward(STALE_MS)
     const admin = await hold(page, '**/api/admin/**')
     await nav.getByRole('link').first().click()

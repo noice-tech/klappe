@@ -5,6 +5,7 @@
  */
 import type { JSX } from 'preact'
 import type { FolderSummaryDto } from '../../../shared/api'
+import { EXPIRES_SOON_MS } from '../../../shared/constants'
 import { t, tn } from '../../i18n'
 import {
   formatBytes,
@@ -22,7 +23,6 @@ import { ProgressBar, meterTone, showMeter } from '../progress-bar'
 import { btnSm, credit, divided, focusRing } from '../ui'
 
 const DAY_MS = 86_400_000
-const SOON_MS = 3 * DAY_MS
 
 type ExpiryState =
   | { kind: 'expired' }
@@ -43,7 +43,8 @@ function expiryState(f: FolderSummaryDto, now: number): ExpiryState {
   return {
     kind: 'date',
     at: f.expiresAt,
-    soonDays: left <= SOON_MS ? Math.max(1, Math.ceil(left / DAY_MS)) : null
+    soonDays:
+      left <= EXPIRES_SOON_MS ? Math.max(1, Math.ceil(left / DAY_MS)) : null
   }
 }
 
@@ -113,6 +114,13 @@ export function FolderTable({
           const e = expiryState(f, now)
           const stored = formatBytes(f.usedBytes)
 
+          const reserved =
+            f.reservedBytes > 0
+              ? t('dashboard.usageReserved', {
+                  size: formatBytes(f.reservedBytes)
+                })
+              : null
+
           return (
             <li
               key={f.id}
@@ -161,6 +169,7 @@ export function FolderTable({
                 >
                   <span>
                     {stored}
+                    {reserved && ` · ${reserved}`}
                     {e.kind === 'never'
                       ? ` · ${t('dashboard.neverExpires')}`
                       : e.kind === 'date'
@@ -187,6 +196,7 @@ export function FolderTable({
                   </span>
                   <FullBadge ratio={ratio} />
                 </p>
+                {reserved && <p class={credit}>{reserved}</p>}
                 {showMeter(ratio) && (
                   <ProgressBar
                     meter

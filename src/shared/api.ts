@@ -10,6 +10,8 @@
  *  - JSON bodies only, except: part upload (raw bytes), logo upload (raw image), downloads (bytes).
  */
 
+import type { UsdRange } from './constants'
+
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
   /** 400 malformed JSON / invalid field (details.field) */
@@ -130,6 +132,15 @@ export interface SettingsDto extends BrandingDto {
     reservedBytes: number
     folderCount: number
   }
+}
+
+/** GET /api/admin/storage-cost: an estimate from the folder byte counters and the R2 storage price. */
+export interface StorageCostDto {
+  /** Stored files plus space reserved by unfinished uploads. */
+  totalBytes: number
+  monthlyUsd: UsdRange
+  /** The same once expired folders and those expiring within EXPIRES_SOON_MS are removed. */
+  afterExpiryUsd: UsdRange
 }
 
 export interface FolderSummaryDto {

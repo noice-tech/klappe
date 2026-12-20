@@ -167,6 +167,7 @@ test.describe('owner', () => {
       await expect(page.getByTestId('app-version')).toContainText(
         `Klappe ${pkg.version}`
       )
+      await expect(page.getByTestId('storage-cost-usd')).toContainText('$')
       await page.getByTestId('settings-display-name').fill(displayName)
       await page.getByTestId('settings-save').click()
       await expect
@@ -279,7 +280,8 @@ test.describe('owner', () => {
       ['DELETE', `/api/admin/folders/${a.id}`],
       ['POST', `/api/admin/folders/${a.id}/regenerate-code`],
       ['DELETE', `/api/admin/folders/${a.id}/files/${fileA.id}`],
-      ['GET', '/api/admin/settings']
+      ['GET', '/api/admin/settings'],
+      ['GET', '/api/admin/storage-cost']
     ] as const) {
       const r = await guestApi.json(
         method,

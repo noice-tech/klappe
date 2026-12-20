@@ -83,6 +83,8 @@ export const api = {
 
   settings: (signal?: AbortSignal) =>
     call(client.admin.settings.$get(undefined, { init: { signal } })),
+  storageCost: (signal?: AbortSignal) =>
+    call(client.admin['storage-cost'].$get(undefined, { init: { signal } })),
   updateSettings: (json: SettingsUpdateRequest) =>
     call(client.admin.settings.$put({ json })),
   uploadLogo: (file: Blob) =>

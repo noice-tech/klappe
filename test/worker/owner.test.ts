@@ -4,6 +4,7 @@
 import { env } from 'cloudflare:test'
 import { expect, it } from 'vitest'
 import type { FolderSummaryDto } from '../../src/shared/api'
+import { monthlyStorageUsd } from '../../src/shared/constants'
 import { bytesOf, call, expectError, login, PASSWORD } from './client'
 
 const PNG = Uint8Array.from([
@@ -18,6 +19,7 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
   })
   expectError(await call('/api/admin/folders'), 401, 'UNAUTHORIZED')
   expectError(await call('/api/admin/settings'), 401, 'UNAUTHORIZED')
+  expectError(await call('/api/admin/storage-cost'), 401, 'UNAUTHORIZED')
 
   const health = await call('/api/health')
   expect(health.headers.get('cache-control')).toBe('no-store')
@@ -255,6 +257,29 @@ it('owner: sign in, configure branding, manage folders, sign out', async () => {
     .folders as FolderSummaryDto[]
 
   expect(list.map((f) => f.id).sort()).toEqual([a.id, b.id].sort())
+
+  /** b: 100 GB stored + 11 GB reserved; a (expired): 50 GB stored. */
+  await env.DB.batch([
+    env.DB.prepare(
+      'UPDATE folders SET used_bytes = 100e9, reserved_bytes = 11e9 WHERE id = ?'
+    ).bind(b.id),
+    env.DB.prepare('UPDATE folders SET used_bytes = 50e9 WHERE id = ?').bind(
+      a.id
+    )
+  ])
+  const cost = (await call('/api/admin/storage-cost', { cookie })).body
+  expect(cost).toEqual({
+    totalBytes: 161e9,
+    monthlyUsd: monthlyStorageUsd(161e9, Date.now()),
+    afterExpiryUsd: monthlyStorageUsd(111e9, Date.now())
+  })
+
+  const sized = (await call('/api/admin/folders', { cookie })).body
+    .folders as FolderSummaryDto[]
+
+  expect(sized.reduce((sum, f) => sum + f.usedBytes + f.reservedBytes, 0)).toBe(
+    cost.totalBytes
+  )
 
   expect(
     (await call(`/api/admin/folders/${b.id}`, { method: 'DELETE', cookie }))

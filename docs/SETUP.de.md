@@ -93,10 +93,12 @@ wenn jemand anderes das Passwort kennen könnte. Ordner-Links bleiben gleich.
 Klappe läuft im **kostenlosen Workers-Tarif** von Cloudflare. Geld kosten nur **gespeicherte
 Dateien** über dem kostenlosen Kontingent; Downloads sind immer kostenlos.
 
-- **Speicher:** Die ersten **10 GB** sind jeden Monat frei. Darüber kostet R2 etwa **0,015–0,0185 $
-  pro GB und Monat** (aktuell auf [der Preisseite](https://developers.cloudflare.com/r2/pricing/)):
+- **Speicher:** Die ersten **10 GB** sind jeden Monat frei. Darüber kostet R2 **0,015 $ pro GB
+  und Monat**; ab dem 15. März 2027 sind es 0,0185 $, bei R2-Abos ab 2027 von Anfang an (aktuell auf
+  [der Preisseite](https://developers.cloudflare.com/r2/pricing/)). Zum neuen Preis kosten
   100 GB einen Monat lang etwa 1,70 $, 1 TB etwa 18 $. Bezahlt wird nur, solange Dateien liegen;
   abgelaufene und gelöschte Ordner kosten nichts mehr, sobald die Bereinigung sie entfernt hat.
+  Unter **Einstellungen** siehst du deinen Gesamtspeicher und eine Schätzung der monatlichen Kosten.
 - **Deine Limits** (Dashboard → Einstellungen): standardmäßig 500 GB pro Ordner und **2 TB
   insgesamt**. Das Gesamtlimit kann Geld kosten; setze es auf **10 GB**, wenn Klappe nie etwas
   kosten soll. Uploads über einem Limit werden mit einer klaren Meldung abgelehnt. Unfertige

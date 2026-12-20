@@ -16,6 +16,13 @@ export const settingsQuery = () =>
     }
   })
 
+/** Total storage and its estimated cost. Apart from the settings, because only an owner may read it. */
+export const storageCostQuery = () =>
+  queryOptions({
+    queryKey: ['storage-cost'],
+    queryFn: ({ signal }) => api.storageCost(signal)
+  })
+
 /** Puts the server's answer to a change into the cache. A read still running could be older: stop it. */
 export function settingsSaved(settings: SettingsDto): void {
   const { queryKey } = settingsQuery()

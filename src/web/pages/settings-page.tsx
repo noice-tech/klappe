@@ -16,6 +16,7 @@ import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
 import { AppVersion } from '../components/admin/app-version'
 import { FieldError } from '../components/admin/new-folder-dialog'
+import { StorageCost } from '../components/admin/storage-cost'
 import { Delayed } from '../components/delayed'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
 import { Select } from '../components/select'
@@ -678,8 +679,8 @@ export function SettingsPage(): JSX.Element {
                   })}
                 />
               )}
-              <p class={field.hint}>{t('settings.costHint')}</p>
             </div>
+            <StorageCost />
           </Section>
 
           <div

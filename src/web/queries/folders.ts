@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/preact-query'
 import type { FolderSummaryDto } from '../../shared/api'
 import { api } from '../lib/api-client'
 import { queryClient } from './client'
-import { settingsQuery } from './settings'
+import { settingsQuery, storageCostQuery } from './settings'
 import { shareQuery } from './share'
 
 export const foldersQuery = () =>
@@ -12,11 +12,12 @@ export const foldersQuery = () =>
     queryFn: async ({ signal }) => (await api.folders(signal)).folders
   })
 
-/** The folder list and the storage usage (part of the settings) are out of date: reload what is on screen. */
+/** The folder list, the storage usage (part of the settings) and its cost are out of date: reload what is on screen. */
 export async function invalidateFolders(): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: foldersQuery().queryKey }),
-    queryClient.invalidateQueries({ queryKey: settingsQuery().queryKey })
+    queryClient.invalidateQueries({ queryKey: settingsQuery().queryKey }),
+    queryClient.invalidateQueries({ queryKey: storageCostQuery().queryKey })
   ])
 }
 

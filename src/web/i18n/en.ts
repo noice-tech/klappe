@@ -252,8 +252,16 @@ export const en = {
     'Please enter a valid time zone, e.g. Europe/Berlin.',
   'settings.usageLine':
     '{used} stored, {reserved} reserved by unfinished uploads, limit {cap}',
+  'settings.costTitle': 'Estimated storage cost',
+  'settings.costTotal': 'Total storage used',
+  'settings.costMonthly': 'Cost per month',
+  'settings.costAbout': 'about {usd}',
+  'settings.costAfterExpiry': 'Without expiring folders',
   'settings.costHint':
-    'Cloudflare R2 storage above the free 10 GB is billed by Cloudflare. Set the limit to 10 GB for a free instance.',
+    'This is an estimate: Cloudflare charges {price} per GB stored for a month, and the first {free} GB are free. Requests and other Cloudflare charges are not included, and everything else in your Cloudflare account shares the free {free} GB.',
+  'settings.costPriceChange':
+    'The price rises from {old} to {new}: on 1 January 2027 for new R2 subscriptions, on 15 March 2027 for older ones.',
+  'settings.costPricing': 'R2 pricing',
   'settings.saved': 'Saved.',
   'settings.unsaved': 'Unsaved changes',
   'settings.discard': 'Discard',

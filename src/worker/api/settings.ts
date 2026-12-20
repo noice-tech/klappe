@@ -4,7 +4,13 @@
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
+import type { StorageCostDto } from '../../shared/api'
+import {
+  EXPIRES_SOON_MS,
+  LOGO_CONTENT_TYPES,
+  MAX_LOGO_BYTES,
+  monthlyStorageUsd
+} from '../../shared/constants'
 import { newId } from '../../shared/ids'
 import { settingsUpdateSchema } from '../../shared/schemas'
 import {
@@ -58,6 +64,25 @@ async function settingsDto(db: Db) {
   }
 }
 
+async function storageCost(db: Db, now: number): Promise<StorageCostDto> {
+  const bytes = sql`${folders.usedBytes} + ${folders.reservedBytes}`
+
+  const [row] = await db
+    .select({
+      total: sql<number>`COALESCE(SUM(${bytes}), 0)`,
+      expiring: sql<number>`COALESCE(SUM(CASE WHEN ${folders.expiresAt} <= ${now + EXPIRES_SOON_MS} THEN ${bytes} END), 0)`
+    })
+    .from(folders)
+
+  const { total, expiring } = row!
+
+  return {
+    totalBytes: total,
+    monthlyUsd: monthlyStorageUsd(total, now),
+    afterExpiryUsd: monthlyStorageUsd(total - expiring, now)
+  }
+}
+
 /** Replace the logo key, queueing the old object for the cron's delete (one atomic batch). */
 async function setLogo(
   d1: D1Database,
@@ -99,6 +124,10 @@ export const settingsRoutes = new Hono<OwnerEnv>()
   })
   .use('/admin/settings', ownerOnly)
   .use('/admin/settings/*', ownerOnly)
+  /** Its own route, so that it stays owner-only when other roles may read the settings. */
+  .get('/admin/storage-cost', ownerOnly, async (c) =>
+    c.json(await storageCost(c.var.db, c.var.now))
+  )
   .get('/admin/settings', async (c) => c.json(await settingsDto(c.var.db)))
   .put('/admin/settings', valid('json', settingsUpdateSchema), async (c) => {
     const body = c.req.valid('json')

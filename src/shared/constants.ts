@@ -154,3 +154,44 @@ export const ACTIVITY_DEBOUNCE_MS = 10 * 60 * 1000
  */
 export const D1_FREE_ROWS_WRITTEN_PER_DAY = 100_000
 export const D1_FREE_ROWS_READ_PER_DAY = 5_000_000
+
+/** A folder expiring within this time counts as "about to expire". */
+export const EXPIRES_SOON_MS = 3 * 24 * 60 * 60 * 1000
+
+/**
+ * R2 Standard storage price (R2_PRICING_URL, checked 2026-12-20): $0.015 per GB-month after a free
+ * 10 GB-month, rising to $0.0185. Subscriptions from 2027 on pay the new price at once, older ones from
+ * 2027-03-15. Per TB so that the numbers stay exact in binary.
+ */
+export const R2_PRICING_URL = 'https://developers.cloudflare.com/r2/pricing/'
+export const R2_FREE_GB_MONTH = 10
+export const R2_OLD_USD_PER_TB_MONTH = 15
+export const R2_USD_PER_TB_MONTH = 18.5
+export const R2_PRICE_CHANGES_AT = Date.UTC(2027, 0, 1)
+export const R2_OLD_PRICE_ENDS_AT = Date.UTC(2027, 2, 15)
+
+/** `min` and `max` differ while the price depends on when the subscription started. */
+export interface UsdRange {
+  min: number
+  max: number
+}
+
+export const storageUsdPerTb = (now: number): UsdRange => ({
+  min:
+    now < R2_OLD_PRICE_ENDS_AT ? R2_OLD_USD_PER_TB_MONTH : R2_USD_PER_TB_MONTH,
+  max: now < R2_PRICE_CHANGES_AT ? R2_OLD_USD_PER_TB_MONTH : R2_USD_PER_TB_MONTH
+})
+
+/**
+ * Storage cost in USD of keeping `bytes` for a whole month, to the cent, at the price of `now`. As
+ * Cloudflare bills it: 1 GB is 10^9 bytes and a started GB-month counts in full.
+ */
+export function monthlyStorageUsd(bytes: number, now: number): UsdRange {
+  const billableGb = Math.max(0, Math.ceil(bytes / 1e9) - R2_FREE_GB_MONTH)
+  const { min, max } = storageUsdPerTb(now)
+
+  const cost = (usdPerTb: number) =>
+    Math.round((billableGb * usdPerTb) / 10) / 100
+
+  return { min: cost(min), max: cost(max) }
+}

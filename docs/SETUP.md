@@ -86,10 +86,12 @@ links do not change.
 Klappe runs on Cloudflare's **free Workers plan**. Only **stored files** beyond the free allowance
 cost money; downloads are always free.
 
-- **Storage:** the first **10 GB** are free each month. Above that, R2 costs about **$0.015–0.0185
-  per GB per month** (check [the price page](https://developers.cloudflare.com/r2/pricing/)): 100 GB
+- **Storage:** the first **10 GB** are free each month. Above that, R2 costs **$0.015 per GB
+  per month**; it rises to $0.0185 on 15 March 2027, or at once if you turn R2 on in 2027 or later (check
+  [the price page](https://developers.cloudflare.com/r2/pricing/)). At the new price, 100 GB
   kept for a month is about $1.70, 1 TB about $18. You pay only while files are stored; expired and
   deleted folders stop costing once the cleanup has removed them.
+  **Settings** shows your total and an estimate of the monthly cost.
 - **Your limits** (dashboard → Settings): 500 GB per folder and **2 TB in total** by default. The
   total default can cost money; set it to **10 GB** if Klappe should never cost anything. Uploads
   over a limit are refused with a clear message. Unfinished uploads count until they finish or are

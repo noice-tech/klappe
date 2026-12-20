@@ -254,8 +254,16 @@ export const de: Record<MessageKey, string> = {
     'Bitte geben Sie eine gültige Zeitzone ein, z. B. Europe/Berlin.',
   'settings.usageLine':
     '{used} gespeichert, {reserved} für unfertige Uploads reserviert, Limit {cap}',
+  'settings.costTitle': 'Geschätzte Speicherkosten',
+  'settings.costTotal': 'Belegter Speicher gesamt',
+  'settings.costMonthly': 'Kosten pro Monat',
+  'settings.costAbout': 'etwa {usd}',
+  'settings.costAfterExpiry': 'Ohne ablaufende Ordner',
   'settings.costHint':
-    'R2-Speicher über die kostenlosen 10 GB hinaus berechnet Cloudflare. Mit einem Limit von 10 GB bleibt die Instanz kostenlos.',
+    'Das ist eine Schätzung: Cloudflare berechnet {price} pro GB, das einen Monat lang gespeichert ist; die ersten {free} GB sind kostenlos. Anfragen und andere Cloudflare-Kosten sind nicht enthalten, und die kostenlosen {free} GB teilen Sie sich mit allem anderen in Ihrem Cloudflare-Konto.',
+  'settings.costPriceChange':
+    'Der Preis steigt von {old} auf {new}: für neue R2-Abos am 1. Januar 2027, für ältere am 15. März 2027.',
+  'settings.costPricing': 'R2-Preise',
   'settings.saved': 'Gespeichert.',
   'settings.unsaved': 'Ungespeicherte Änderungen',
   'settings.discard': 'Verwerfen',
