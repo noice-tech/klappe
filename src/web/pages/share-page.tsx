@@ -3,6 +3,7 @@
  * and focus order: owner strip → title block (with Download all) → download progress → drop zone
  * → needs-attention banner → upload progress → "From {ownerName}" → Files.
  */
+import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { IncompleteUploadDto } from '../../shared/api'
@@ -26,8 +27,10 @@ import { DownloadPanel } from '../components/share/download-panel'
 import { FolderHeading } from '../components/share/folder-heading'
 import { ProgressPanel } from '../components/share/progress-panel'
 import { ConfirmDialog } from '../components/confirm-dialog'
+import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
 import { body, btn, container, page } from '../components/ui'
+import { shareQuery } from '../queries/share'
 import { branding, pageTitle } from '../state/branding'
 import { createDownloadStore } from '../state/downloads'
 import { navigate, pathname, setLeaveGuard } from '../state/router'
@@ -36,8 +39,6 @@ import { createShareStore } from '../state/share'
 import { showToast } from '../state/toast'
 import { createUploadStore, type FileUploadState } from '../upload'
 import { ExpiredPage } from './status-pages'
-
-const VISIBLE_REFRESH_MIN_MS = 15_000
 
 /** Warn before closing the tab while transfers run (registered only while needed: keeps bfcache). */
 function useBeforeUnload(active: boolean): void {
@@ -77,8 +78,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const downloads = useMemo(
     () =>
       createDownloadStore(code, {
-        files: () => store.view.value?.files ?? [],
-        folderName: () => store.view.value?.folder.name ?? ''
+        files: () => store.view()?.files ?? [],
+        folderName: () => store.view()?.folder.name ?? ''
       }),
     [code, store]
   )
@@ -87,8 +88,17 @@ export function SharePage({ code }: { code: string }): JSX.Element {
   const folderInput = useRef<HTMLInputElement>(null)
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
 
-  const view = store.view.value
-  const error = store.error.value
+  /** Signing out empties the cache: rendering again loads the folder as a guest. */
+  void session.value
+
+  const {
+    data: view,
+    error: loadError,
+    refetch
+  } = useQuery({ ...shareQuery(code), enabled: !store.linkInvalid.value })
+
+  const error = loadError && errorCodeOf(loadError)
+  const linkInvalid = store.linkInvalid.value || error === 'LINK_INVALID'
   const snapshot = uploads.snapshot.value
   const job = downloads.job.value
   const uploading = snapshot.active && !snapshot.paused
@@ -97,11 +107,9 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     job?.mode === 'directory' && job.snapshot.active && !job.snapshot.paused
 
   useEffect(() => {
-    void store.refresh()
-
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        store.refreshIfOlderThan(VISIBLE_REFRESH_MIN_MS)
+        store.recheckLink()
       }
     }
 
@@ -115,16 +123,11 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     }
   }, [store, uploads, downloads])
 
-  const authenticated = session.value?.authenticated
-  const firstAuth = useRef(authenticated)
   useEffect(() => {
-    if (firstAuth.current === authenticated) {
-      return
+    if (error === 'LINK_INVALID') {
+      store.markLinkInvalid()
     }
-
-    firstAuth.current = authenticated
-    void store.refresh()
-  }, [authenticated, store])
+  }, [error, store])
 
   const wasActive = useRef(false)
   useEffect(() => {
@@ -209,8 +212,8 @@ export function SharePage({ code }: { code: string }): JSX.Element {
     )
   }, [view?.incompleteUploads, snapshot.files])
 
-  if (error === 'LINK_INVALID' || error === 'RATE_LIMITED') {
-    return <ExpiredPage rateLimited={error === 'RATE_LIMITED'} />
+  if (linkInvalid || (!view && error === 'RATE_LIMITED')) {
+    return <ExpiredPage rateLimited={!linkInvalid} />
   }
 
   if (!view) {
@@ -226,17 +229,23 @@ export function SharePage({ code }: { code: string }): JSX.Element {
               <button
                 type="button"
                 class={btn.secondary}
-                onClick={() => void store.refresh()}
+                onClick={() => void refetch()}
               >
                 {t('common.retry')}
               </button>
             </div>
           ) : (
-            <div class="flex flex-col gap-3" aria-label={t('common.loading')}>
-              <div class="h-4 w-32 animate-pulse rounded-sm bg-hover" />
-              <div class="h-9 w-72 max-w-full animate-pulse rounded-sm bg-hover" />
-              <div class="h-4 w-56 animate-pulse rounded-sm bg-hover" />
-            </div>
+            <Delayed>
+              <div
+                class="flex flex-col gap-3"
+                aria-label={t('common.loading')}
+                data-testid="loading"
+              >
+                <div class="h-4 w-32 animate-pulse rounded-sm bg-hover" />
+                <div class="h-9 w-72 max-w-full animate-pulse rounded-sm bg-hover" />
+                <div class="h-4 w-56 animate-pulse rounded-sm bg-hover" />
+              </div>
+            </Delayed>
           )}
         </div>
       </div>
@@ -251,9 +260,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       ? view.files
       : view.files.filter((f) => !f.uploadedByOwner)
 
-  const displayName =
-    view.branding.displayName.trim() || branding.value.displayName.trim()
-
+  const displayName = branding.value.displayName.trim()
   const ownerName = displayName || t('share.ownerFallback')
 
   const quota = view.folder.quotaBytes

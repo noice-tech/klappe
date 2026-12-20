@@ -1,115 +1,72 @@
 /**
- * Shared-folder state for one share code. The view is loaded once, files that
- * finish uploading are inserted locally (no re-list per file), and full refreshes are rate-limited:
- * after owner actions, on tab focus, and at most once per 30 s while uploads report new files.
+ * What one open share page does to its cached view (queries/share.ts). Files that finish uploading
+ * are inserted locally (no re-list per file), and full refreshes are rate-limited: after owner
+ * actions, on tab focus, and at most once per 30 s while uploads report new files.
  */
 import { signal, type Signal } from '@preact/signals'
-import type { AnyErrorCode, FileDto, ShareViewDto } from '../../shared/api'
+import type { FileDto, ShareViewDto } from '../../shared/api'
 import { compareUtf8 } from '../../shared/paths'
-import { api, ApiClientError } from '../lib/api-client'
-import { setBranding } from './branding'
+import { queryClient } from '../queries/client'
+import { invalidateFolders } from '../queries/folders'
+import { shareQuery } from '../queries/share'
 
-const REFRESH_MIN_INTERVAL_MS = 30_000
+const REFRESH_INTERVAL_MS = 30_000
+const RECHECK_MIN_INTERVAL_MS = 15_000
 
 export interface ShareStore {
   readonly code: string
-  readonly view: Signal<ShareViewDto | null>
-  /** Fatal error of the initial load, or LINK_INVALID at any time (→ expired page). */
-  readonly error: Signal<AnyErrorCode | null>
-  readonly loading: Signal<boolean>
+  /** The link stopped working: nothing is loaded and the invalid-link page shows. */
+  readonly linkInvalid: Signal<boolean>
+  /** The view as last loaded, including local changes. */
+  view(): ShareViewDto | undefined
   /** Full reload now. */
   refresh(): Promise<void>
   /** Reload at most once per 30 s (trailing call guaranteed). */
   scheduleRefresh(): void
-  /** Reload unless the last load is younger than `ms` (tab focus). */
-  refreshIfOlderThan(ms: number): void
   insertFile(file: FileDto): void
   removeFiles(ids: ReadonlySet<string>): void
   removeIncomplete(uploadId: string): void
   markLinkInvalid(): void
+  /** Looks whether an invalid link works again, e.g. because the owner extended it (tab focus). */
+  recheckLink(): void
   dispose(): void
 }
 
 export function createShareStore(code: string): ShareStore {
-  const view = signal<ShareViewDto | null>(null)
-  const error = signal<AnyErrorCode | null>(null)
-  const loading = signal(false)
-  let controller: AbortController | null = null
-  let lastRefresh = 0
+  const { queryKey } = shareQuery(code)
+  const linkInvalid = signal(false)
+  let lastCheck = 0
   let timer: ReturnType<typeof setTimeout> | null = null
-  let disposed = false
+
+  const view = (): ShareViewDto | undefined =>
+    queryClient.getQueryData(queryKey)
+
+  function clearTimer(): void {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
 
   async function refresh(): Promise<void> {
-    if (disposed) {
-      return
-    }
-
-    controller?.abort()
-    const ac = new AbortController()
-    controller = ac
-    lastRefresh = Date.now()
-    loading.value = true
-
-    try {
-      const v = await api.share(code, ac.signal)
-
-      if (ac.signal.aborted || disposed) {
-        return
-      }
-
-      view.value = v
-      error.value = null
-      setBranding(v.branding)
-    } catch (e) {
-      if (
-        ac.signal.aborted ||
-        disposed ||
-        (e as Error)?.name === 'AbortError'
-      ) {
-        return
-      }
-
-      const code = e instanceof ApiClientError ? e.code : 'UNKNOWN'
-
-      if (
-        code === 'LINK_INVALID' ||
-        code === 'RATE_LIMITED' ||
-        view.value === null
-      ) {
-        error.value = code
-      }
-    } finally {
-      if (controller === ac) {
-        controller = null
-        loading.value = false
-      }
-    }
+    clearTimer()
+    void invalidateFolders()
+    await queryClient.invalidateQueries({ queryKey })
   }
 
   function scheduleRefresh(): void {
-    if (disposed || timer) {
-      return
-    }
-
-    const wait = Math.max(0, lastRefresh + REFRESH_MIN_INTERVAL_MS - Date.now())
-    timer = setTimeout(() => {
-      timer = null
-      void refresh()
-    }, wait)
+    timer ??= setTimeout(() => void refresh(), REFRESH_INTERVAL_MS)
   }
 
-  function refreshIfOlderThan(ms: number): void {
-    if (Date.now() - lastRefresh >= ms) {
-      void refresh()
-    }
-  }
-
+  /** A read still running could be older than the change: stop it and reload later. */
   function update(fn: (v: ShareViewDto) => ShareViewDto): void {
-    const v = view.value
-
-    if (v) {
-      view.value = fn(v)
+    if (view() && queryClient.isFetching({ queryKey }) > 0) {
+      void queryClient.cancelQueries({ queryKey })
+      scheduleRefresh()
     }
+
+    queryClient.setQueryData(queryKey, (v) => v && fn(v))
+    void invalidateFolders()
   }
 
   function insertFile(file: FileDto): void {
@@ -156,30 +113,40 @@ export function createShareStore(code: string): ShareStore {
   }
 
   function markLinkInvalid(): void {
-    error.value = 'LINK_INVALID'
+    clearTimer()
+    lastCheck = Date.now()
+    linkInvalid.value = true
+    queryClient.removeQueries({ queryKey })
   }
 
-  function dispose(): void {
-    disposed = true
-    controller?.abort()
-
-    if (timer) {
-      clearTimeout(timer)
+  function recheckLink(): void {
+    if (
+      !linkInvalid.value ||
+      Date.now() - lastCheck < RECHECK_MIN_INTERVAL_MS
+    ) {
+      return
     }
+
+    lastCheck = Date.now()
+    queryClient.fetchQuery(shareQuery(code)).then(
+      () => {
+        linkInvalid.value = false
+      },
+      () => undefined
+    )
   }
 
   return {
     code,
+    linkInvalid,
     view,
-    error,
-    loading,
     refresh,
     scheduleRefresh,
-    refreshIfOlderThan,
     insertFile,
     removeFiles,
     removeIncomplete,
     markLinkInvalid,
-    dispose
+    recheckLink,
+    dispose: clearTimer
   }
 }

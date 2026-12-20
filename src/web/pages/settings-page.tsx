@@ -4,6 +4,7 @@
  * Layout: sections on the paper (h2 + one sentence left, fields right), and a save row
  * that turns sticky while the form has unsaved changes.
  */
+import { useQuery } from '@tanstack/preact-query'
 import type { ComponentChildren, JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import type { SettingsDto } from '../../shared/api'
@@ -14,6 +15,7 @@ import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
 import { FieldError } from '../components/admin/new-folder-dialog'
+import { Delayed } from '../components/delayed'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
 import { Select } from '../components/select'
 import {
@@ -27,7 +29,8 @@ import {
   titlePage
 } from '../components/ui'
 import { buttonColorsFor, darkAccentFor } from '../lib/color'
-import { isHexColor, pageTitle, setBranding } from '../state/branding'
+import { settingsQuery, settingsSaved } from '../queries/settings'
+import { isHexColor, pageTitle } from '../state/branding'
 import { showToast } from '../state/toast'
 import { navigate } from '../state/router'
 import { handleOwnerError, loginUrl, session } from '../state/session'
@@ -143,10 +146,16 @@ function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
 
 export function SettingsPage(): JSX.Element {
   const s = session.value
-  const [settings, setSettings] = useState<SettingsDto | null>(null)
-  const [form, setForm] = useState<Form | null>(null)
+
+  const {
+    data: settings,
+    error: loadError,
+    refetch
+  } = useQuery({ ...settingsQuery(), enabled: s?.authenticated === true })
+
+  /** Only the fields the owner changed: a background refresh updates the others, never these. */
+  const [edits, setEdits] = useState<Partial<Form>>({})
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -168,68 +177,44 @@ export function SettingsPage(): JSX.Element {
     }
   }, [s?.authenticated])
 
-  /** Applies a server response; keeps unsaved edits of other fields when `keepForm` is set (logo upload). */
-  const apply = (st: SettingsDto, keepForm = false) => {
-    setSettings(st)
-
-    if (!keepForm || !form) {
-      setForm(toForm(st))
-    }
-
-    setBranding(st)
-  }
-
-  const load = async () => {
-    try {
-      apply(await api.settings())
-      setLoadError(null)
-    } catch (e) {
-      if (handleOwnerError(e)) {
-        return
-      }
-
-      setLoadError(errorText(errorCodeOf(e)))
-    }
-  }
-
-  useEffect(() => {
-    if (s?.authenticated) {
-      void load()
-    }
-  }, [s?.authenticated])
-
   if (!s?.authenticated) {
     return <div class="py-24" aria-busy="true" />
   }
 
-  if (!settings || !form) {
+  if (!settings) {
     return (
       <div class={container}>
         <div class={page}>
           <h1 class={titlePage}>{t('settings.title')}</h1>
           {loadError ? (
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FieldError>{loadError}</FieldError>
+              <FieldError>{errorText(errorCodeOf(loadError))}</FieldError>
               <button
                 type="button"
                 class={btnSm.secondary}
-                onClick={() => void load()}
+                onClick={() => void refetch()}
               >
                 {t('common.retry')}
               </button>
             </div>
           ) : (
-            <p class={credit}>{t('common.loading')}</p>
+            <Delayed>
+              <p class={credit} data-testid="loading">
+                {t('common.loading')}
+              </p>
+            </Delayed>
           )}
         </div>
       </div>
     )
   }
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings))
+  const saved = toForm(settings)
+  const form: Form = { ...saved, ...edits }
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
 
   const set = (k: FieldName, v: string) => {
-    setForm({ ...form, [k]: v })
+    setEdits({ ...edits, [k]: v })
 
     if (errors[k]) {
       setErrors({ ...errors, [k]: undefined })
@@ -237,7 +222,7 @@ export function SettingsPage(): JSX.Element {
   }
 
   const discard = () => {
-    setForm(toForm(settings))
+    setEdits({})
     setErrors({})
   }
 
@@ -315,7 +300,7 @@ export function SettingsPage(): JSX.Element {
     }
 
     if (Object.keys(body).length === 0) {
-      setForm(toForm(settings))
+      setEdits({})
       showToast(t('toast.saved'))
 
       return
@@ -324,7 +309,8 @@ export function SettingsPage(): JSX.Element {
     setSaving(true)
 
     try {
-      apply(await api.updateSettings(body))
+      settingsSaved(await api.updateSettings(body))
+      setEdits({})
       showToast(t('toast.saved'))
     } catch (err) {
       if (handleOwnerError(err)) {
@@ -369,7 +355,7 @@ export function SettingsPage(): JSX.Element {
     setLogoBusy(true)
 
     try {
-      apply(await api.uploadLogo(file), true)
+      settingsSaved(await api.uploadLogo(file))
     } catch (err) {
       if (handleOwnerError(err)) {
         return
@@ -386,7 +372,7 @@ export function SettingsPage(): JSX.Element {
     setLogoError(null)
 
     try {
-      apply(await api.deleteLogo(), true)
+      settingsSaved(await api.deleteLogo())
     } catch (err) {
       if (handleOwnerError(err)) {
         return

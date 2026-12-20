@@ -39,6 +39,7 @@
   "dependencies": {
     "@hono/zod-validator": "0.9.1",
     "@preact/signals": "2.11.4",
+    "@tanstack/preact-query": "5.108.9",
     "@uppy/core": "6.3.2",
     "culori": "4.0.2",
     "drizzle-orm": "0.45.4",

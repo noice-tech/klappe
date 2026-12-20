@@ -1,7 +1,8 @@
 /** "/admin" — folder list + New folder. Redirects to the login page without a session. */
+import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
-import { useCallback, useEffect, useState } from 'preact/hooks'
-import type { FolderSummaryDto, SettingsDto } from '../../shared/api'
+import { useEffect, useState } from 'preact/hooks'
+import type { FolderSummaryDto } from '../../shared/api'
 import { t, tn } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
@@ -13,6 +14,7 @@ import {
   NewFolderDialog
 } from '../components/admin/new-folder-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
+import { Delayed } from '../components/delayed'
 import { Icon } from '../components/icon'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
 import {
@@ -24,6 +26,13 @@ import {
   page,
   titlePage
 } from '../components/ui'
+import {
+  folderDeleted,
+  folderSaved,
+  foldersQuery,
+  invalidateFolders
+} from '../queries/folders'
+import { settingsQuery } from '../queries/settings'
 import { pageTitle } from '../state/branding'
 import { navigate } from '../state/router'
 import { handleOwnerError, loginUrl, session } from '../state/session'
@@ -31,9 +40,19 @@ import { showToast } from '../state/toast'
 
 export function DashboardPage(): JSX.Element {
   const s = session.value
-  const [folders, setFolders] = useState<FolderSummaryDto[] | null>(null)
-  const [settings, setSettings] = useState<SettingsDto | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const enabled = s?.authenticated === true
+
+  const { data: folders, error: foldersError } = useQuery({
+    ...foldersQuery(),
+    enabled
+  })
+
+  const { data: settings, error: settingsError } = useQuery({
+    ...settingsQuery(),
+    enabled
+  })
+
+  const error = foldersError ?? settingsError
   const [dialogOpen, setDialogOpen] = useState(false)
   const [extending, setExtending] = useState<FolderSummaryDto | null>(null)
   const [deleting, setDeleting] = useState<FolderSummaryDto | null>(null)
@@ -52,39 +71,6 @@ export function DashboardPage(): JSX.Element {
     }
   }, [s?.authenticated])
 
-  const load = useCallback(async () => {
-    try {
-      const [list, st] = await Promise.all([api.folders(), api.settings()])
-      setFolders(list.folders)
-      setSettings(st)
-      setError(null)
-    } catch (e) {
-      if (handleOwnerError(e)) {
-        return
-      }
-
-      setError(errorText(errorCodeOf(e)))
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!s?.authenticated) {
-      return
-    }
-
-    void load()
-
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void load()
-      }
-    }
-
-    document.addEventListener('visibilitychange', onVisible)
-
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [s?.authenticated, load])
-
   if (!s?.authenticated) {
     return <div class="py-24" aria-busy="true" />
   }
@@ -95,8 +81,8 @@ export function DashboardPage(): JSX.Element {
   const ratio =
     usage && cap > 0 ? (usage.usedBytes + usage.reservedBytes) / cap : 0
 
-  const empty = folders !== null && folders.length === 0
-  const canCreate = settings !== null
+  const loaded = folders !== undefined && settings !== undefined
+  const empty = loaded && folders.length === 0
 
   const newFolderButton = (
     <button
@@ -104,7 +90,6 @@ export function DashboardPage(): JSX.Element {
       class={btnLead.primary}
       onClick={() => setDialogOpen(true)}
       data-testid="new-folder-button"
-      disabled={!canCreate}
     >
       <Icon name="plus" />
       {t('dashboard.newFolder')}
@@ -130,9 +115,7 @@ export function DashboardPage(): JSX.Element {
                 </p>
               )}
             </div>
-            {!empty && folders !== null && (
-              <div class="ml-auto">{newFolderButton}</div>
-            )}
+            {loaded && !empty && <div class="ml-auto">{newFolderButton}</div>}
           </div>
           {showMeter(ratio) && (
             <div class="flex flex-col gap-2">
@@ -157,19 +140,25 @@ export function DashboardPage(): JSX.Element {
 
         {error && (
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <FieldError>{error}</FieldError>
+            <FieldError>{errorText(errorCodeOf(error))}</FieldError>
             <button
               type="button"
               class={btnSm.secondary}
-              onClick={() => void load()}
+              onClick={() => void invalidateFolders()}
             >
               {t('common.retry')}
             </button>
           </div>
         )}
 
-        {folders === null ? (
-          !error && <p class={credit}>{t('common.loading')}</p>
+        {!loaded ? (
+          !error && (
+            <Delayed>
+              <p class={credit} data-testid="loading">
+                {t('common.loading')}
+              </p>
+            </Delayed>
+          )
         ) : empty ? (
           <section
             class="flex flex-col items-start gap-4"
@@ -198,9 +187,7 @@ export function DashboardPage(): JSX.Element {
           defaultExpiryDays={settings?.defaultExpiryDays ?? 30}
           onClose={() => setExtending(null)}
           onSaved={(updated) => {
-            setFolders((cur) =>
-              (cur ?? []).map((x) => (x.id === updated.id ? updated : x))
-            )
+            folderSaved(updated)
             setExtending(null)
             showToast(t('toast.expiryUpdated'))
           }}
@@ -229,22 +216,16 @@ export function DashboardPage(): JSX.Element {
               }
             }
 
-            setFolders((cur) => (cur ?? []).filter((x) => x.id !== deleting.id))
+            folderDeleted(deleting.id, deleting.code)
             setDeleting(null)
             showToast(t('toast.folderDeleted'))
-            void load()
           }}
         />
       )}
       {dialogOpen && settings && (
         <NewFolderDialog
           defaultExpiryDays={settings.defaultExpiryDays}
-          onCreated={(f) =>
-            setFolders((cur) => [
-              f,
-              ...(cur ?? []).filter((x) => x.id !== f.id)
-            ])
-          }
+          onCreated={folderSaved}
           onClose={() => setDialogOpen(false)}
         />
       )}

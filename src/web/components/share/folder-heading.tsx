@@ -21,6 +21,7 @@ import {
   shareUrl,
   toDateInputValue
 } from '../../lib/format'
+import { folderDeleted, folderSaved } from '../../queries/folders'
 import { navigate } from '../../state/router'
 import { handleOwnerError } from '../../state/session'
 import type { ShareStore } from '../../state/share'
@@ -263,6 +264,8 @@ export function FolderHeading({
               setDialog(null)
               showToast(t('toast.newLink'))
               navigate(updated.sharePath, { replace: true, force: true })
+              folderDeleted(owner.folderId, owner.store.code)
+              folderSaved(updated)
             } catch (e) {
               if (handleOwnerError(e)) {
                 return
@@ -288,6 +291,7 @@ export function FolderHeading({
               setDialog(null)
               showToast(t('toast.folderDeleted'))
               navigate('/admin', { replace: true, force: true })
+              folderDeleted(owner.folderId, owner.store.code)
             } catch (e) {
               if (handleOwnerError(e)) {
                 return

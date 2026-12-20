@@ -1,0 +1,25 @@
+/** Settings, storage usage and branding. Branding is applied to the page whenever it arrives. */
+import { queryOptions } from '@tanstack/preact-query'
+import type { SettingsDto } from '../../shared/api'
+import { api } from '../lib/api-client'
+import { setBranding } from '../state/branding'
+import { queryClient } from './client'
+
+export const settingsQuery = () =>
+  queryOptions({
+    queryKey: ['settings'],
+    queryFn: async ({ signal }) => {
+      const settings = await api.settings(signal)
+      setBranding(settings)
+
+      return settings
+    }
+  })
+
+/** Puts the server's answer to a change into the cache. A read still running could be older: stop it. */
+export function settingsSaved(settings: SettingsDto): void {
+  const { queryKey } = settingsQuery()
+  void queryClient.cancelQueries({ queryKey })
+  queryClient.setQueryData(queryKey, (cur) => cur && settings)
+  setBranding(settings)
+}

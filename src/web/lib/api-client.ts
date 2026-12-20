@@ -73,13 +73,16 @@ const share = (code: string) => ({ param: { code } })
 const folder = (folderId: string) => ({ param: { folderId } })
 
 export const api = {
-  branding: () => call(client.branding.$get()),
-  session: () => call(client.owner.session.$get()),
+  branding: (signal?: AbortSignal) =>
+    call(client.branding.$get(undefined, { init: { signal } })),
+  session: (signal?: AbortSignal) =>
+    call(client.owner.session.$get(undefined, { init: { signal } })),
   login: (json: { password: string }) =>
     call(client.owner.login.$post({ json })),
   logout: () => call(client.owner.logout.$post()),
 
-  settings: () => call(client.admin.settings.$get()),
+  settings: (signal?: AbortSignal) =>
+    call(client.admin.settings.$get(undefined, { init: { signal } })),
   updateSettings: (json: SettingsUpdateRequest) =>
     call(client.admin.settings.$put({ json })),
   uploadLogo: (file: Blob) =>
@@ -90,7 +93,8 @@ export const api = {
     ),
   deleteLogo: () => call(client.admin.settings.logo.$delete()),
 
-  folders: () => call(client.admin.folders.$get()),
+  folders: (signal?: AbortSignal) =>
+    call(client.admin.folders.$get(undefined, { init: { signal } })),
   createFolder: (json: CreateFolderRequest) =>
     call(client.admin.folders.$post({ json })),
   updateFolder: (id: string, json: UpdateFolderRequest) =>

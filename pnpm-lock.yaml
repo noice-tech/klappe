@@ -172,6 +172,9 @@ importers:
       '@preact/signals':
         specifier: 2.11.4
         version: 2.11.4(preact@11.3.0)
+      '@tanstack/preact-query':
+        specifier: 5.108.9
+        version: 5.108.9(preact@11.3.0)
       '@uppy/core':
         specifier: 6.3.2
         version: 6.3.2
@@ -1329,6 +1332,14 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/preact-query@5.108.9':
+    resolution: {integrity: sha512-+srrLZeGETgmfIHRfRlqto76MUfMGRkwQpanKIkhBLGn/JFht3kcB34V64N1vx5STFwy1AkF6lb685NdoUNRHA==}
+    peerDependencies:
+      preact: ^10.0.0 || ^11.0.0-0
+
+  '@tanstack/query-core@5.108.9':
+    resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
 
   '@transloadit/prettier-bytes@2.0.0':
     resolution: {integrity: sha512-GYzxSL3y9XlhwamBLkHT1y2jFrRsHkZZ1jNctn8NeMNyTtIbMK1Qf0f1koHkDdW+MwOUowCmpm8zP6ZpQ36G5w==}
@@ -3284,6 +3295,13 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)
+
+  '@tanstack/preact-query@5.108.9(preact@11.3.0)':
+    dependencies:
+      '@tanstack/query-core': 5.108.9
+      preact: 11.3.0
+
+  '@tanstack/query-core@5.108.9': {}
 
   '@transloadit/prettier-bytes@2.0.0': {}
 

@@ -2,6 +2,7 @@
  * Root component + tiny router. Routes are decided from the `pathname`
  * signal; share links are recognised with parseSharePath() (the code is the only credential).
  */
+import { QueryClientProvider } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
 import { parseSharePath } from '../shared/slug'
 import { t } from './i18n'
@@ -14,6 +15,7 @@ import { LoginPage } from './pages/login-page'
 import { SettingsPage } from './pages/settings-page'
 import { SharePage } from './pages/share-page'
 import { NotFoundPage } from './pages/status-pages'
+import { queryClient } from './queries/client'
 import { pathname } from './state/router'
 
 function normalize(path: string): string {
@@ -61,7 +63,9 @@ export function App(): JSX.Element {
       </a>
       <Header />
       <main id="main" class="flex-1 focus:outline-none" tabIndex={-1}>
-        <Route />
+        <QueryClientProvider client={queryClient}>
+          <Route />
+        </QueryClientProvider>
       </main>
       <footer class="border-t border-line">
         <div

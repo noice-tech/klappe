@@ -6,7 +6,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { t } from '../i18n'
-import { ApiClientError, api } from '../lib/api-client'
+import { ApiClientError } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import {
   body,
@@ -21,7 +21,7 @@ import { Icon } from '../components/icon'
 import { Link } from '../components/link'
 import { branding, pageTitle } from '../state/branding'
 import { navigate, safeNextPath, search } from '../state/router'
-import { loadSession, session } from '../state/session'
+import { login, session } from '../state/session'
 
 function nextTarget(): string {
   return safeNextPath(new URLSearchParams(search.value).get('next')) ?? '/admin'
@@ -111,8 +111,7 @@ export function LoginPage(): JSX.Element {
     setError(null)
 
     try {
-      await api.login({ password })
-      await loadSession()
+      await login(password)
       navigate(nextTarget(), { replace: true })
     } catch (err) {
       const code = errorCodeOf(err)
