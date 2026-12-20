@@ -9,7 +9,11 @@ import type { JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import type { SettingsDto } from '../../shared/api'
 import type { SettingsUpdateRequest } from '../../shared/schemas'
-import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
+import {
+  LOGO_CONTENT_TYPES,
+  MAX_LOGO_BYTES,
+  TEAM_PATH
+} from '../../shared/constants'
 import { t } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
@@ -22,6 +26,7 @@ import {
 import { FieldError } from '../components/admin/new-folder-dialog'
 import { StorageCost } from '../components/admin/storage-cost'
 import { Delayed } from '../components/delayed'
+import { Link } from '../components/link'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
 import { Section } from '../components/section'
 import { Select } from '../components/select'
@@ -38,7 +43,7 @@ import { buttonColorsFor, darkAccentFor } from '../lib/color'
 import { settingsQuery, settingsSaved } from '../queries/settings'
 import { isHexColor, pageTitle } from '../state/branding'
 import { showToast } from '../state/toast'
-import { handleOwnerError, useTeamPage } from '../state/session'
+import { handleOwnerError, useOwnerPage } from '../state/session'
 
 const GB = 1e9
 const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
@@ -123,7 +128,7 @@ function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
 }
 
 export function SettingsPage(): JSX.Element {
-  const enabled = useTeamPage()
+  const enabled = useOwnerPage()
 
   const {
     data: settings,
@@ -417,6 +422,20 @@ export function SettingsPage(): JSX.Element {
         <h1 class={titlePage}>{t('settings.title')}</h1>
 
         <form class="flex flex-col gap-10" onSubmit={save} noValidate>
+          <Section
+            id={`${id}-team`}
+            title={t('team.title')}
+            desc={t('team.settingsDesc')}
+          >
+            <Link
+              href={TEAM_PATH}
+              class={`${btn.secondary} self-start`}
+              data-testid="settings-team"
+            >
+              {t('team.manage')}
+            </Link>
+          </Section>
+
           <Section
             id={`${id}-s1`}
             title={t('settings.branding')}

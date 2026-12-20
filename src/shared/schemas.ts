@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { FEATURE_IDS } from './features'
-import { FOLDER_ROLES } from './roles'
+import { FOLDER_ROLES, TEAM_ROLES } from './roles'
 import {
   MAX_FILE_BYTES,
   MAX_FILES_PER_DELETE,
@@ -70,7 +70,15 @@ export const inviteSchema = z.object({
   locale
 })
 
+export const teamInviteSchema = inviteSchema.extend({
+  role: z.enum(TEAM_ROLES)
+})
+
 export const resendInviteSchema = z.object({ locale })
+
+export const changeRoleSchema = z.object({
+  role: z.enum([...TEAM_ROLES, 'guest'])
+})
 
 function isTimeZone(tz: string): boolean {
   try {
@@ -185,6 +193,8 @@ export type CreateFolderRequest = z.input<typeof createFolderSchema>
 export type UpdateFolderRequest = z.input<typeof updateFolderSchema>
 
 export type InviteRequest = z.input<typeof inviteSchema>
+
+export type TeamInviteRequest = z.input<typeof teamInviteSchema>
 
 export type SettingsUpdateRequest = z.input<typeof settingsUpdateSchema>
 

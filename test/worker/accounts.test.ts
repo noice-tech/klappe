@@ -414,7 +414,8 @@ it('accounts: a guest gains nothing, and unlisted endpoints do not exist', async
     headers: new Headers({ cookie: ownerCookie }),
     body: { userId: savedGuest.id, role: 'member' }
   })
-  expectError(await call('/api/admin/folders', { cookie }), 403, 'FORBIDDEN')
+  expect((await call('/api/admin/folders', { cookie })).status).toBe(200)
+  expectError(await call('/api/admin/settings', { cookie }), 403, 'FORBIDDEN')
   expect(
     (await call(`/api/s/${folder.code}`, { cookie })).body.viewer.kind
   ).toBe('team')

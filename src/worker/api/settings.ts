@@ -4,7 +4,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import type { StorageCostDto } from '../../shared/api'
+import type { FolderDefaultsDto, StorageCostDto } from '../../shared/api'
 import {
   EXPIRES_SOON_MS,
   LOGO_CONTENT_TYPES,
@@ -22,9 +22,9 @@ import {
   type Db
 } from '../db'
 import type { Env, OwnerEnv } from '../env'
-import { ownerOnly } from '../lib/access'
+import { ownerOnly, teamOnly } from '../lib/access'
 import { ApiError } from '../lib/errors'
-import { featureList } from '../lib/features'
+import { featureActive, featureList } from '../lib/features'
 import { valid } from '../lib/validate'
 
 type LogoType = (typeof LOGO_CONTENT_TYPES)[number]
@@ -126,7 +126,15 @@ export const settingsRoutes = new Hono<OwnerEnv>()
   })
   .use('/admin/settings', ownerOnly)
   .use('/admin/settings/*', ownerOnly)
-  /** Its own route, so that it stays owner-only when other roles may read the settings. */
+  .get('/admin/folder-defaults', teamOnly, (c) => {
+    const { defaultExpiryDays, defaultQuotaBytes } = c.var.settings
+
+    return c.json<FolderDefaultsDto>({
+      defaultExpiryDays,
+      defaultQuotaBytes,
+      anyoneWithLink: featureActive(c.env, c.var.settings, 'anyoneWithLink')
+    })
+  })
   .get('/admin/storage-cost', ownerOnly, async (c) =>
     c.json(await storageCost(c.var.db, c.var.now))
   )

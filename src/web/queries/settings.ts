@@ -17,6 +17,13 @@ export const settingsQuery = () =>
     }
   })
 
+/** What the team needs to know of the settings to create and share folders. */
+export const folderDefaultsQuery = () =>
+  queryOptions({
+    queryKey: ['folder-defaults'],
+    queryFn: ({ signal }) => api.folderDefaults(signal)
+  })
+
 /** Total storage and its estimated cost. Apart from the settings, because only an owner may read it. */
 export const storageCostQuery = () =>
   queryOptions({
@@ -31,6 +38,9 @@ export function settingsSaved(settings: SettingsDto): void {
   queryClient.setQueryData(queryKey, (cur) => cur && settings)
   void queryClient.invalidateQueries({
     queryKey: signInMethodsQuery().queryKey
+  })
+  void queryClient.invalidateQueries({
+    queryKey: folderDefaultsQuery().queryKey
   })
   setBranding(settings)
 }

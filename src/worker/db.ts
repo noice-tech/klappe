@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import type { FileDto, IncompleteUploadDto } from '../shared/api'
 import type { FeatureId } from '../shared/features'
-import type { FolderRole, Role } from '../shared/roles'
+import type { FolderRole, Role, TeamRole } from '../shared/roles'
 import { ACTIVITY_DEBOUNCE_MS } from '../shared/constants'
 import { sharePath } from '../shared/slug'
 import type { SessionUser } from './lib/auth'
@@ -34,6 +34,8 @@ export const settings = sqliteTable('settings', {
     .$type<Partial<Record<FeatureId, boolean>>>()
     .notNull()
     .default({}),
+  /** See lib/team.ts. */
+  retiredOwnerPassword: text(),
   updatedAt: integer().notNull()
 })
 
@@ -51,6 +53,9 @@ export const folders = sqliteTable('folders', {
   createdAt: integer().notNull(),
   lastActivityAt: integer().notNull(),
   createdByUserId: text(),
+  /** The last change to the folder itself; `updatedAt` stays when the account is gone. */
+  updatedByUserId: text(),
+  updatedAt: integer(),
   /** Opens without signing in, while the feature of the same name is on. */
   anyoneWithLink: integer({ mode: 'boolean' }).notNull().default(false)
 })
@@ -74,11 +79,23 @@ export const folderInvites = sqliteTable(
     userId: text().notNull(),
     tokenHash: text().notNull(),
     emailed: integer({ mode: 'boolean' }).notNull(),
+    /** null once their account is gone. */
+    invitedByUserId: text(),
     expiresAt: integer().notNull(),
     createdAt: integer().notNull()
   },
   (t) => [primaryKey({ columns: [t.folderId, t.userId] })]
 )
+
+export const teamInvites = sqliteTable('team_invites', {
+  userId: text().primaryKey(),
+  role: text().$type<TeamRole>().notNull(),
+  tokenHash: text().notNull(),
+  emailed: integer({ mode: 'boolean' }).notNull(),
+  invitedByUserId: text().notNull(),
+  expiresAt: integer().notNull(),
+  createdAt: integer().notNull()
+})
 
 export const files = sqliteTable('files', {
   id: text().primaryKey(),
@@ -91,6 +108,8 @@ export const files = sqliteTable('files', {
   r2Key: text('r2_key').notNull(),
   /** null for someone with the link, and once the account is gone. */
   uploadedByUserId: text(),
+  /** What the uploader was at that time; null for someone with the link. Stays when the account is gone. */
+  uploadedAs: text({ enum: ['team', 'guest'] }),
   /** See lib/uploader.ts; null for signed-in people. */
   uploader: text(),
   /** Typed by someone with the link, checked by nobody. */
@@ -113,6 +132,7 @@ export const uploads = sqliteTable('uploads', {
   /** null for single-part uploads (one R2 put). */
   r2UploadId: text('r2_upload_id'),
   uploadedByUserId: text(),
+  uploadedAs: text({ enum: ['team', 'guest'] }),
   uploader: text(),
   uploaderName: text(),
   status: text({ enum: ['active', 'completed'] })
@@ -315,11 +335,18 @@ export function isExpired(expiresAt: number | null, now: number): boolean {
   return expiresAt !== null && expiresAt <= now
 }
 
-export function toFolderSummary(f: Folder, incomplete: number, now: number) {
-  const { createdByUserId: _, ...folder } = f
+export function toFolderSummary(
+  f: Folder,
+  incomplete: number,
+  by: { creator: string | null; changer: string | null },
+  now: number
+) {
+  const { createdByUserId: _, updatedByUserId: _by, updatedAt, ...folder } = f
 
   return {
     ...folder,
+    createdBy: by.creator,
+    updated: updatedAt === null ? null : { name: by.changer, at: updatedAt },
     sharePath: sharePath(f.slug, f.showSlug, f.code),
     expired: isExpired(f.expiresAt, now),
     incompleteCount: incomplete

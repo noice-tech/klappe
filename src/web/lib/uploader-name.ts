@@ -2,7 +2,12 @@
 import type { UploaderDto } from '../../shared/api'
 import { t } from '../i18n'
 
-export function uploaderLabel({ kind, name, you }: UploaderDto): string {
+export function uploaderLabel({
+  kind,
+  name,
+  you,
+  former
+}: UploaderDto): string {
   if (you) {
     return name && kind !== 'link'
       ? t('uploader.youNamed', { name })
@@ -11,7 +16,7 @@ export function uploaderLabel({ kind, name, you }: UploaderDto): string {
 
   switch (kind) {
     case 'team':
-      return name ?? t('uploader.team')
+      return former ? t('uploader.former') : (name ?? t('uploader.team'))
     case 'guest':
       return name ? t('uploader.guestNamed', { name }) : t('uploader.guest')
     case 'link':

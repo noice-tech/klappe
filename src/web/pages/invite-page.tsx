@@ -18,6 +18,8 @@ export function InvitePage(): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const user = session.value?.user
+  const params = new URLSearchParams(location.hash.slice(1))
+  const team = params.get('for') === 'team'
 
   useEffect(() => {
     pageTitle.value = t('invite.pageTitle')
@@ -28,10 +30,10 @@ export function InvitePage(): JSX.Element {
   }, [])
 
   const open = async () => {
-    const token = new URLSearchParams(location.hash.slice(1)).get('token')
+    const token = params.get('token')
 
     if (!token) {
-      setError(t('invite.invalid'))
+      setError(t(team ? 'invite.teamInvalid' : 'invite.invalid'))
 
       return
     }
@@ -44,7 +46,7 @@ export function InvitePage(): JSX.Element {
     } catch (err) {
       setError(
         errorCodeOf(err) === 'INVALID_TOKEN'
-          ? t('invite.invalid')
+          ? t(team ? 'invite.teamInvalid' : 'invite.invalid')
           : signInErrorText(err)
       )
       setBusy(false)
@@ -54,7 +56,9 @@ export function InvitePage(): JSX.Element {
   return (
     <SignInPanel>
       <div class="flex flex-col gap-2">
-        <p class={`${body} text-pretty text-muted`}>{t('invite.body')}</p>
+        <p class={`${body} text-pretty text-muted`}>
+          {t(team ? 'invite.teamBody' : 'invite.body')}
+        </p>
         {user && !error && (
           <p
             class={`${field.hint} [overflow-wrap:anywhere]`}
@@ -80,7 +84,9 @@ export function InvitePage(): JSX.Element {
           aria-busy={busy}
           data-testid="invite-open"
         >
-          {busy ? t('common.working') : t('invite.open')}
+          {busy
+            ? t('common.working')
+            : t(team ? 'invite.teamOpen' : 'invite.open')}
         </button>
         {error && (
           <Link href="/admin/login" class={`${btnSm.ghost} self-center`}>

@@ -131,6 +131,14 @@ export const MAGIC_LINK_TTL_SECONDS = 15 * 60
 export const SIGN_IN_LINK_PATH = '/sign-in/link'
 export const ACCOUNT_PATH = '/account'
 
+export const TEAM_PATH = '/admin/settings/team'
+
+/** The account OWNER_PASSWORD and OWNER_EMAIL belong to, while it is an owner. Migration 0005 uses the id too. */
+export const OWNER_ID = 'owner'
+
+/** Stands in until OWNER_EMAIL is set. `.invalid` never receives mail. */
+export const PLACEHOLDER_EMAIL = 'owner@klappe.invalid'
+
 /** Where guests find the folders shared with them. */
 export const SHARED_PATH = '/shared'
 

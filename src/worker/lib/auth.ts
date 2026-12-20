@@ -18,12 +18,14 @@ import { admin } from 'better-auth/plugins/admin'
 import { magicLink } from 'better-auth/plugins/magic-link'
 import { timingSafeEqual } from 'node:crypto'
 import { env, waitUntil } from 'cloudflare:workers'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   MAGIC_LINK_TTL_SECONDS,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
+  OWNER_ID,
+  PLACEHOLDER_EMAIL,
   SESSION_TTL_SECONDS,
   SIGN_IN_LINK_PATH
 } from '../../shared/constants'
@@ -49,13 +51,8 @@ import { IS_DEV } from '../env'
 import { emailLocale, sendEmail, signInEmail, type EmailLocale } from './email'
 import { errorMessage } from './errors'
 import { claimFirstSignIn, copiedLinkSignsInAgain, takeInvite } from './invites'
-import { hashPassword, verifyPassword } from './password'
-
-/** The account of whoever runs the instance: OWNER_PASSWORD signs in to it. Migration 0005 uses the id too. */
-const OWNER_ID = 'owner'
-
-/** Stands in until OWNER_EMAIL is set. `.invalid` never receives mail. */
-const PLACEHOLDER_EMAIL = 'owner@klappe.invalid'
+import { hashPassword, ownerPasswordMark, verifyPassword } from './password'
+import { joinTeam, ownerPasswordAccount } from './team'
 
 const MIN_SECRET_LENGTH = 32
 
@@ -93,16 +90,15 @@ async function findOwner(): Promise<User | undefined> {
   const [owner] = await db
     .select()
     .from(user)
-    .where(eq(user.role, 'owner'))
-    .orderBy(desc(sql`${user.id} = ${OWNER_ID}`), asc(user.createdAt))
-    .limit(1)
+    .where(inArray(user.id, ownerPasswordAccount(db)))
 
   return owner
 }
 
 /**
- * The owner's account, created when there is none. It keeps its id when OWNER_EMAIL is added or
- * changed later, so folders, files and sessions stay with it.
+ * The owner's account, created when there is no owner at all. It keeps its id when OWNER_EMAIL is added or
+ * changed later, so folders, files and sessions stay with it. Once other owners removed it or changed its
+ * role, it is not brought back and OWNER_EMAIL changes nothing: this is then the owner who was there first.
  */
 export async function ensureOwner(): Promise<User> {
   const email = ownerEmail()
@@ -154,6 +150,14 @@ export async function ensureOwner(): Promise<User> {
   }
 }
 
+async function isOwner(userId: string | null): Promise<boolean> {
+  const [found] = userId
+    ? await db.select({ role: user.role }).from(user).where(eq(user.id, userId))
+    : []
+
+  return found?.role === 'owner'
+}
+
 const hasOwnerRole = (role: unknown) =>
   typeof role === 'string' && role.split(',').includes('owner')
 
@@ -182,7 +186,8 @@ async function isOwnerPassword(candidate: string): Promise<boolean> {
   return timingSafeEqual(new Uint8Array(a), new Uint8Array(b))
 }
 
-async function requireOwnerPassword(candidate: string): Promise<void> {
+/** Returns the owner whom the password signs in. */
+async function requireOwnerPassword(candidate: string): Promise<User> {
   if (!ownerPasswordSet()) {
     throw new APIError('SERVICE_UNAVAILABLE', {
       code: 'LOGIN_DISABLED',
@@ -196,6 +201,22 @@ async function requireOwnerPassword(candidate: string): Promise<void> {
       message: 'Wrong password'
     })
   }
+
+  /** Before the check: when this owner leaves meanwhile, the password must not open the next one's account. */
+  const owner = await ensureOwner()
+  const { retiredOwnerPassword } = await loadSettings(db)
+
+  if (
+    retiredOwnerPassword ===
+    ownerPasswordMark(env.OWNER_PASSWORD!, env.BETTER_AUTH_SECRET!)
+  ) {
+    throw new APIError('FORBIDDEN', {
+      code: 'OWNER_PASSWORD_RETIRED',
+      message: 'The owner of this password left; set a new OWNER_PASSWORD'
+    })
+  }
+
+  return owner
 }
 
 /** Sends nothing when nobody has this address. Runs after the response, which is the same either way. */
@@ -230,8 +251,7 @@ const klappePlugin = {
       '/sign-in/owner-password',
       { method: 'POST', body: loginSchema },
       async (ctx) => {
-        await requireOwnerPassword(ctx.body.password)
-        const owner = await ensureOwner()
+        const owner = await requireOwnerPassword(ctx.body.password)
 
         const created = await ctx.context.internalAdapter.createSession(
           owner.id
@@ -243,17 +263,54 @@ const klappePlugin = {
       }
     ),
     /**
-     * Uses up an invite link and answers with the folder's path. The link signs in to a guest's account
-     * when it was emailed (it proves the mailbox), when nobody has signed in to that account before, or
-     * with `copiedLinkSignsInAgain`. Otherwise whoever copied the link could become that person: they
-     * sign in as usual instead.
+     * Uses up an invite link and answers with the page it leads to. The link signs in to a guest's account, or
+     * to the one that joins the team with it, when it was emailed (it proves the mailbox), when nobody has
+     * signed in to that account before, or with `copiedLinkSignsInAgain`. Otherwise whoever copied the link
+     * could become that person: they sign in as usual instead.
      */
     acceptInvite: createAuthEndpoint(
       '/accept-invite',
       { method: 'POST', body: signInLinkSchema },
       async (ctx) => {
         const { internalAdapter } = ctx.context
-        const invite = await takeInvite(db, ctx.body.token, Date.now())
+        const { token } = ctx.body
+        const now = Date.now()
+        const current = await getSessionFromCtx(ctx)
+
+        /** A link to a folder gives no session when the account joins the team at the same moment. */
+        const signInAs = async (person: { id: string }, role: Role) => {
+          if (current) {
+            await internalAdapter.deleteSession(current.session.token)
+          }
+
+          const created = await internalAdapter.createSession(person.id)
+          const after = await internalAdapter.findUserById(person.id)
+
+          if (!after || toSessionUser(after).role !== role) {
+            await internalAdapter.deleteSession(created.token)
+
+            return
+          }
+
+          await setSessionCookie(ctx, { session: created, user: after })
+        }
+
+        const joined = await joinTeam(db, token, now)
+
+        if (joined) {
+          if (
+            joined.emailed ||
+            current?.user.id === joined.user.id ||
+            copiedLinkSignsInAgain(env, joined.user) ||
+            (await claimFirstSignIn(db, joined.user.id))
+          ) {
+            await signInAs(joined.user, joined.user.role)
+          }
+
+          return ctx.json<AcceptInviteDto>({ path: '/admin' })
+        }
+
+        const invite = await takeInvite(db, token, now)
 
         const [[folder], invited] = invite
           ? await Promise.all([
@@ -266,7 +323,7 @@ const klappePlugin = {
           !invite ||
           !invited ||
           !folder ||
-          isExpired(folder.expiresAt, Date.now())
+          isExpired(folder.expiresAt, now)
         ) {
           throw new APIError('BAD_REQUEST', {
             code: 'INVALID_TOKEN',
@@ -275,11 +332,10 @@ const klappePlugin = {
         }
 
         const answer: AcceptInviteDto = {
-          sharePath: sharePath(folder.slug, folder.showSlug, folder.code)
+          path: sharePath(folder.slug, folder.showSlug, folder.code)
         }
 
         const proves = invite.emailed && !invited.emailVerified
-        const current = await getSessionFromCtx(ctx)
 
         if (current?.user.id === invited.id && !proves) {
           return ctx.json(answer)
@@ -289,23 +345,19 @@ const klappePlugin = {
           toSessionUser(invited).role !== 'guest' ||
           !(
             invite.emailed ||
-            copiedLinkSignsInAgain(env, invited) ||
+            (copiedLinkSignsInAgain(env, invited) &&
+              (await isOwner(invite.invitedByUserId))) ||
             (await claimFirstSignIn(db, invited.id))
           )
         ) {
           return ctx.json(answer)
         }
 
-        const guest = proves
-          ? ((await revokeUnprovenAccountAccess(ctx, invited.id)) ?? invited)
-          : invited
-
-        if (current && current.user.id !== guest.id) {
-          await internalAdapter.deleteSession(current.session.token)
+        if (proves) {
+          await revokeUnprovenAccountAccess(ctx, invited.id)
         }
 
-        const created = await internalAdapter.createSession(guest.id)
-        await setSessionCookie(ctx, { session: created, user: guest })
+        await signInAs(invited, 'guest')
 
         return ctx.json(answer)
       }

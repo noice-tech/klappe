@@ -17,9 +17,10 @@ import { parseSharePath, sharePath } from '../shared/slug'
 import { authRoutes } from './api/auth'
 import { dirRoutes } from './api/dirs'
 import { folderRoutes } from './api/folders'
-import { guestRoutes, ownerPeopleRoutes } from './api/people'
+import { folderPeopleRoutes, guestRoutes } from './api/people'
 import { settingsRoutes } from './api/settings'
 import { shareRoutes } from './api/share'
+import { teamRoutes } from './api/team'
 import { uploadRoutes } from './api/uploads'
 import { runCleanup } from './cleanup'
 import { getDb } from './db'
@@ -104,7 +105,8 @@ const api = new Hono<AppEnv>()
   .route('/', authRoutes)
   .route('/', settingsRoutes)
   .route('/', folderRoutes)
-  .route('/', ownerPeopleRoutes)
+  .route('/', folderPeopleRoutes)
+  .route('/', teamRoutes)
   .route('/', guestRoutes)
   .route('/', shareRoutes)
   .route('/', uploadRoutes)

@@ -95,6 +95,10 @@ export function mapD1Error(e: unknown): ApiError | null {
     return new ApiError(507, 'QUOTA_INSTANCE', 'Instance storage cap exceeded')
   }
 
+  if (msg.includes('KLAPPE_LAST_OWNER')) {
+    return new ApiError(409, 'LAST_OWNER', 'At least one owner must remain')
+  }
+
   if (msg.includes('KLAPPE_DIR_NOT_FOUND')) {
     return new ApiError(404, 'DIR_NOT_FOUND', 'Folder not found')
   }

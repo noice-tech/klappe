@@ -1,9 +1,13 @@
-/** The owner's folder list, and what a change to a folder means for the other cached data. */
+/** The team's folder list, and what a change to a folder means for the other cached data. */
 import { queryOptions } from '@tanstack/preact-query'
 import type { FolderSummaryDto } from '../../shared/api'
 import { api } from '../lib/api-client'
 import { queryClient } from './client'
-import { settingsQuery, storageCostQuery } from './settings'
+import {
+  folderDefaultsQuery,
+  settingsQuery,
+  storageCostQuery
+} from './settings'
 import { shareQuery } from './share'
 
 export const foldersQuery = () =>
@@ -17,6 +21,9 @@ export async function invalidateFolders(): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: foldersQuery().queryKey }),
     queryClient.invalidateQueries({ queryKey: settingsQuery().queryKey }),
+    queryClient.invalidateQueries({
+      queryKey: folderDefaultsQuery().queryKey
+    }),
     queryClient.invalidateQueries({ queryKey: storageCostQuery().queryKey })
   ])
 }

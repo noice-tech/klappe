@@ -31,6 +31,8 @@ const errors = {
     'This folder isn’t shared with you. Please ask the person who shared it.',
   'error.ALREADY_ON_TEAM':
     'This person is on the team and can already open every folder.',
+  'error.LAST_OWNER':
+    'At least one owner has to remain. Make someone else an owner first.',
   'error.AUTH_NOT_CONFIGURED':
     'Sign-in is not set up yet. Add the BETTER_AUTH_SECRET secret (at least 32 characters) in the Cloudflare dashboard.',
   'error.FEATURE_DISABLED': 'This is switched off on this instance.',
@@ -38,6 +40,8 @@ const errors = {
     'This link was already used or has expired. Please ask for a new one.',
   'error.LOGIN_DISABLED':
     'Sign-in is not set up yet. Add the OWNER_PASSWORD secret in the Cloudflare dashboard.',
+  'error.OWNER_PASSWORD_RETIRED':
+    'This owner password stopped working when its owner was removed or got another role. Set a new OWNER_PASSWORD in the Cloudflare dashboard.',
   'error.INVALID_EMAIL_OR_PASSWORD':
     'Email or password is not correct. Please try again.',
   'error.PASSWORD_TOO_SHORT': 'Please use at least 8 characters.',
@@ -232,6 +236,8 @@ export const en = {
   'dashboard.colExpires': 'Expires',
   'dashboard.colActions': 'Actions',
   'dashboard.updated': 'updated {date}',
+  'dashboard.createdBy': 'created by {name}',
+  'dashboard.changedBy': 'changed by {name}',
   'dashboard.expiresIn_one': 'in {count} day',
   'dashboard.expiresIn_other': 'in {count} days',
   'dashboard.never': 'Never',
@@ -610,6 +616,7 @@ export const en = {
   'uploader.you': 'You',
   'uploader.youNamed': '{name} (you)',
   'uploader.team': 'The sender',
+  'uploader.former': 'Former team member',
   'uploader.guestNamed': '{name} (guest)',
   'uploader.guest': 'A guest',
   'uploader.link': 'Someone with the link',
@@ -702,6 +709,10 @@ export const en = {
   'invite.open': 'Open the folder',
   'invite.invalid':
     'This invite was already used, has expired or was withdrawn. If you have opened it before, sign in. Otherwise ask the person who shared the folder for a new one.',
+  'invite.teamBody': 'You are invited to the team. Press the button to accept.',
+  'invite.teamOpen': 'Accept the invite',
+  'invite.teamInvalid':
+    'This invite was already used, has expired or was withdrawn. If you have accepted it before, sign in. Otherwise ask the person who invited you for a new one.',
   'invite.signedIn':
     'You are signed in as {name} in this browser. If the invite is for someone else, opening it signs you out.',
   'invite.signedInTeam':
@@ -752,7 +763,51 @@ export const en = {
   'sharing.anyone': 'Anyone with the link',
   'sharing.anyoneHint':
     'Anyone who has the link can open this folder and upload files, without signing in.',
-  'sharing.anyoneOff': 'Switched off for all folders in Settings.'
+  'sharing.anyoneOff': 'Switched off for all folders in Settings.',
+
+  'team.title': 'Team',
+  'team.settingsDesc': 'Who works with you, and which guests have an account.',
+  'team.manage': 'Manage the team',
+  'team.invite': 'Invite to the team',
+  'team.inviteDesc':
+    'For people who work with you. To give someone only certain folders, share the folder with them instead.',
+  'team.role': 'Role',
+  'team.role.owner': 'Owner',
+  'team.role.member': 'Team member',
+  'team.role.guest': 'Guest',
+  'team.roleOption.owner': 'Owner: also the team, settings and costs',
+  'team.roleOption.member': 'Team member: every folder',
+  'team.members': 'Owners and team members',
+  'team.membersDesc':
+    'Everyone here can open and manage every folder. Only owners see this page and the settings.',
+  'team.guests': 'Guests',
+  'team.guestsDesc':
+    'They only open folders that are shared with them, and never see who is on the team.',
+  'team.neverSignedIn': 'Never signed in',
+  'team.roleFor': 'Role of {name}',
+  'team.removeFor': 'Remove {name}',
+  'team.newLink': 'New sign-in link',
+  'team.newLinkFor': 'New sign-in link for {name}',
+  'team.inviteGuest': 'Invite to the team…',
+  'team.inviteGuestFor': 'Invite {name} to the team',
+  'team.sendAccountLink':
+    '{name} already has an account here. Please send this link yourself.',
+  'team.accountLinkHint':
+    'It works once, for 7 days, and adds this person to the team. After that they sign in as usual.',
+  'team.roleTitle': 'Change the role of {name} to “{role}”?',
+  'team.roleConfirm': 'Change role',
+  'team.roleBody.owner':
+    'An owner can do everything, including changing the settings and removing you.',
+  'team.roleBody.member':
+    'A team member opens and manages every folder, but not the team or the settings. It applies immediately.',
+  'team.roleBody.guest':
+    'This person can’t open any folder until you share one with them. It applies immediately.',
+  'team.removeBody':
+    'This person is signed out immediately and their account is deleted. Folders and files they added stay, shown as “Former team member”.',
+  'team.removeGuestBody':
+    'This person is signed out immediately and their account is deleted, with their access to every folder. Files they uploaded stay.',
+  'team.ownerPasswordEnds':
+    'The current owner password stops working too. To be able to recover access, set a new OWNER_PASSWORD in the Cloudflare dashboard.'
 } as const
 
 export type MessageKey = keyof typeof en

@@ -34,6 +34,7 @@ async function reset() {
   await env.DB.prepare('DROP VIEW IF EXISTS folder_checks').run()
 
   for (const table of [
+    'team_invites',
     'folder_invites',
     'folder_access',
     'upload_parts',
@@ -144,13 +145,19 @@ it('upgrade: folders, files and a running upload stay and belong to the owner', 
   )
   expect(
     await rows(
-      'SELECT id, uploaded_by_user_id, uploader FROM files ORDER BY id'
+      'SELECT id, uploaded_by_user_id, uploaded_as, uploader FROM files ORDER BY id'
     )
   ).toEqual([
-    ['f1', 'owner', null],
-    ['f2', null, browser],
-    ['f3', null, null]
+    ['f1', 'owner', 'team', null],
+    ['f2', null, null, browser],
+    ['f3', null, null, null]
   ])
+  expect(await rows('SELECT id, uploaded_as FROM uploads ORDER BY id')).toEqual(
+    [
+      ['upload1', 'team'],
+      ['upload2', null]
+    ]
+  )
   expect(await rows('SELECT created_by_user_id FROM folders')).toEqual([
     ['owner'],
     ['owner']

@@ -89,7 +89,7 @@ Cookies erhalten bleiben; ein eingetippter Name erscheint als „nicht geprüft�
 
 **Ordner im Ordner:** Ein Klick auf den Namen öffnet einen Ordner. Uploads landen dann darin, und er lässt sich
 einzeln herunterladen. Wer hochladen darf, kann mit **Neuer Ordner** weitere anlegen; umbenennen, verschieben und
-löschen kannst nur du (**⋯** neben dem Ordner), ebenso Dateien verschieben (auf einen Ordner ziehen oder auswählen und
+löschen könnt nur du und dein Team (**⋯** neben dem Ordner), ebenso Dateien verschieben (auf einen Ordner ziehen oder auswählen und
 auf **Verschieben …** klicken). Solange in einen Ordner hochgeladen wird und einige Sekunden danach, lässt er sich nicht
 umbenennen oder verschieben. Auch löschen lässt er sich erst, wenn keine Uploads mehr laufen.
 
@@ -121,7 +121,7 @@ Links funktionieren weiter.
 
 ## 5. Anmelden
 
-Das **Inhaber-Passwort** (`OWNER_PASSWORD`) funktioniert immer und braucht sonst nichts. Mit einer E-Mail-Adresse
+Das **Inhaber-Passwort** (`OWNER_PASSWORD`) braucht sonst nichts und gilt, solange der erste Inhaber einer bleibt (siehe [Dein Team](#dein-team)). Mit einer E-Mail-Adresse
 kannst du dich auch über einen Link per E-Mail oder mit einem eigenen Passwort anmelden. Was bei dir möglich ist,
 zeigt Klappe unter **Einstellungen**; dort schaltest du es ein oder aus:
 
@@ -167,11 +167,41 @@ Hast du es vergessen oder hat es jemand anderes festgelegt, melde dich auf ander
 auf **Vergessen? Inhaber-Passwort verwenden**. Mit dem Inhaber-Passwort legst du ein neues fest; alle anderen Browser
 werden dabei abgemeldet.
 
+### Dein Team
+
+Unter **Einstellungen → Team** laden Inhaber die Menschen ein, mit denen sie arbeiten, in einer von zwei Rollen:
+
+- **Teammitglied:** öffnet und verwaltet alle Ordner und kann Gäste dazu einladen. Kein Zugriff auf Team,
+  Einstellungen und Kosten.
+- **Inhaber:** darf alles. Es kann mehrere geben, und mindestens einer bleibt immer.
+
+Die Einladung gilt 7 Tage und nur einmal; die Rolle gilt, sobald sie angenommen ist. Lässt sich keine E-Mail senden,
+zeigt Klappe dir den Link zum Verschicken. Ohne E-Mail können nur Inhaber jemandem, der schon ein Konto hat, einen
+neuen Link zum Anmelden geben.
+
+Eine neue Rolle oder das Entfernen gilt sofort. Wer zum **Gast** wird, öffnet keinen Ordner mehr, bis du einen mit
+ihm teilst. Einladungslinks für Gäste, die diese Person kopiert hat und die noch niemand benutzt hat, gelten nicht
+mehr; neue bekommst du im Ordner über **Teilen**. Wen du **entfernst**, der wird abgemeldet und sein Konto gelöscht; seine Ordner und Dateien
+bleiben und stehen für das Team unter „Ehemaliges Teammitglied“. Unfertige Uploads kann nur noch das Team fortsetzen.
+
+**OWNER_PASSWORD und OWNER_EMAIL gehören zum Konto des ersten Inhabers.** Entfernt ein anderer Inhaber dieses Konto
+oder gibt ihm eine andere Rolle, dann:
+
+- Das bisherige **OWNER_PASSWORD** gilt nicht mehr, damit sich niemand nach dem Ausscheiden noch damit anmelden kann.
+  Lege gleich ein **neues** fest. Es meldet dich als den Inhaber an, der am längsten dabei ist, und ist dein Weg
+  zurück, wenn sonst nichts geht. Geht auch dieser Inhaber, endet es genauso.
+- **OWNER_EMAIL** hat keine Wirkung mehr: Es bringt weder das Konto zurück noch macht es jemanden zum Inhaber.
+- Änderst du später **BETTER_AUTH_SECRET**, lege auch ein neues **OWNER_PASSWORD** fest. Das alte erkennt Klappe
+  danach nicht mehr.
+
+Kannte jemand anderes, der geht, das Passwort, ändere es ebenfalls.
+
 ### Das Inhaber-Passwort ändern
 
 Bearbeite **OWNER_PASSWORD**. Angemeldete Browser bleiben angemeldet. Könnte jemand anderes das Passwort kennen,
 öffne zusätzlich **Konto** und klicke auf **Überall abmelden**; das beendet sofort alle deine Sitzungen. Ordner-Links
-bleiben gleich. Ein neues **BETTER_AUTH_SECRET** meldet alle ab.
+bleiben gleich. Ein neues **BETTER_AUTH_SECRET** meldet alle ab. Ist schon einmal ein Inhaber gegangen, ändere
+**OWNER_PASSWORD** gleich mit, sonst kann das Passwort von damals wieder gelten (siehe [Dein Team](#dein-team)).
 
 ## 6. Kosten und Limits
 

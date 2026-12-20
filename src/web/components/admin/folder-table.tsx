@@ -168,6 +168,25 @@ export function FolderTable({
                       date: formatDay(f.lastActivityAt, now)
                     })}
                   </time>
+                  {' · '}
+                  <span data-testid="folder-created-by">
+                    {t('dashboard.createdBy', {
+                      name: f.createdBy ?? t('uploader.former')
+                    })}
+                  </span>
+                  {f.updated && (
+                    <>
+                      {' · '}
+                      <span
+                        title={formatDateTime(f.updated.at)}
+                        data-testid="folder-changed-by"
+                      >
+                        {t('dashboard.changedBy', {
+                          name: f.updated.name ?? t('uploader.former')
+                        })}
+                      </span>
+                    </>
+                  )}
                   {openLinks && f.anyoneWithLink && !f.expired && (
                     <>
                       {' · '}

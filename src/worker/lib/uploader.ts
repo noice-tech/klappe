@@ -7,6 +7,7 @@ import { getCookie, setCookie } from 'hono/cookie'
 import { UPLOADER_COOKIE, UPLOADER_TTL_MS } from '../../shared/constants'
 import { isValidId, newId } from '../../shared/ids'
 import type { UploaderDto } from '../../shared/api'
+import { isTeamRole } from '../../shared/roles'
 import type { FileRow, ShareContext } from '../db'
 import type { AppEnv } from '../env'
 import { sha256Hex } from './hash'
@@ -41,17 +42,44 @@ export async function ensureUploader<E extends AppEnv>(
   return sha256Hex(id)
 }
 
+/** What `user` uploads as, which the file keeps when the account changes or goes. */
+export const uploadedAs = (user: SessionUser | null): FileRow['uploadedAs'] =>
+  user && (isTeamRole(user.role) ? 'team' : 'guest')
+
 /**
  * The only place that decides which name somebody sees on a file or upload. The team sees everybody's
- * own name. Guests and people with the link get the instance's display name for the whole team, and only
- * guests get the names of other guests.
+ * own name. Guests and people with the link get the instance's display name for everybody who is or was on
+ * the team when they uploaded, and only guests get the names of other guests.
  */
 export function toUploaderDto(
-  by: Pick<FileRow, 'uploadedByUserId' | 'uploader' | 'uploaderName'>,
+  by: Pick<
+    FileRow,
+    'uploadedByUserId' | 'uploadedAs' | 'uploader' | 'uploaderName'
+  >,
   account: Pick<SessionUser, 'name' | 'role'> | null,
   { viewer, user, settings }: ShareContext,
   uploader: string | null
 ): UploaderDto {
+  const you = user !== null && by.uploadedByUserId === user.id
+  const team = viewer.kind === 'team'
+
+  if (
+    !team &&
+    !you &&
+    (by.uploadedAs === 'team' || isTeamRole(account?.role))
+  ) {
+    return { kind: 'team', name: settings.displayName || null, you }
+  }
+
+  if (!account && by.uploadedAs) {
+    return {
+      kind: by.uploadedAs,
+      name: null,
+      you,
+      ...(team && { former: true as const })
+    }
+  }
+
   if (!account) {
     return {
       kind: 'link',
@@ -59,8 +87,6 @@ export function toUploaderDto(
       you: uploader !== null && by.uploader === uploader
     }
   }
-
-  const you = user !== null && by.uploadedByUserId === user.id
 
   if (account.role === 'guest') {
     return {
@@ -70,9 +96,5 @@ export function toUploaderDto(
     }
   }
 
-  return {
-    kind: 'team',
-    name: viewer.kind === 'team' ? account.name : settings.displayName || null,
-    you
-  }
+  return { kind: 'team', name: account.name, you }
 }

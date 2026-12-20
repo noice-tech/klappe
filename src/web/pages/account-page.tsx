@@ -5,7 +5,8 @@ import { useEffect, useId, useState } from 'preact/hooks'
 import type { SessionDto } from '../../shared/api'
 import {
   MAX_PASSWORD_LENGTH,
-  MIN_PASSWORD_LENGTH
+  MIN_PASSWORD_LENGTH,
+  OWNER_ID
 } from '../../shared/constants'
 import { t } from '../i18n'
 import { authClient, postAuth } from '../lib/auth-client'
@@ -138,7 +139,7 @@ function Profile({ user }: { user: User }): JSX.Element {
         >
           {user.email ?? t('account.emailNone')}
         </dd>
-        {user.role === 'owner' && (
+        {user.role === 'owner' && user.id === OWNER_ID && (
           <dd class={field.hint}>{t('account.emailHint')}</dd>
         )}
       </dl>

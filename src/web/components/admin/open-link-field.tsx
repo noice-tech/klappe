@@ -1,14 +1,14 @@
 /** The switch "Anyone with the link" of one folder. It does nothing while the feature is off in Settings. */
 import { useQuery } from '@tanstack/preact-query'
 import type { JSX } from 'preact'
-import type { SettingsDto } from '../../../shared/api'
+import type { FolderDefaultsDto } from '../../../shared/api'
 import { t } from '../../i18n'
-import { settingsQuery } from '../../queries/settings'
+import { folderDefaultsQuery } from '../../queries/settings'
 import { CheckField } from '../check-field'
 
-/** Whether folders may be open at all. Settings that are not loaded yet count as on, the default. */
-export const openLinksOn = (settings: SettingsDto | undefined): boolean =>
-  settings?.features.find((f) => f.id === 'anyoneWithLink')?.enabled !== false
+/** Whether folders may be open at all. Defaults that are not loaded yet count as on, the default. */
+export const openLinksOn = (defaults: FolderDefaultsDto | undefined): boolean =>
+  defaults?.anyoneWithLink !== false
 
 export function OpenLinkField({
   checked,
@@ -19,9 +19,9 @@ export function OpenLinkField({
   onChecked: (checked: boolean) => void
   disabled?: boolean
 }): JSX.Element {
-  const { data: settings } = useQuery(settingsQuery())
+  const { data: defaults } = useQuery(folderDefaultsQuery())
 
-  const off = !openLinksOn(settings)
+  const off = !openLinksOn(defaults)
 
   return (
     <CheckField

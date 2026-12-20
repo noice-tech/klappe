@@ -16,7 +16,7 @@ import type {
   FeatureRequirement,
   FeatureUnavailableReason
 } from './features'
-import type { FolderRole, Role } from './roles'
+import type { FolderRole, Role, TeamRole } from './roles'
 
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
@@ -44,6 +44,8 @@ export const ERROR_CODES = [
   'NO_ACCESS',
   /** 409 inviting an owner or team member, who can open every folder already */
   'ALREADY_ON_TEAM',
+  /** 409 removing the last owner or changing their role */
+  'LAST_OWNER',
   /** 503 BETTER_AUTH_SECRET missing or too short: nobody can sign in, links keep working */
   'AUTH_NOT_CONFIGURED',
   /** 403 the feature is switched off or unavailable (details.feature) */
@@ -64,6 +66,8 @@ export const ERROR_CODES = [
   'LOGIN_DISABLED',
   /** 401 wrong password */
   'INVALID_PASSWORD',
+  /** 403 the right OWNER_PASSWORD, but the owner it belonged to was removed or is no owner any more */
+  'OWNER_PASSWORD_RETIRED',
   /** 404 unknown code OR expired folder (deliberately indistinguishable) */
   'LINK_INVALID',
   /** 400 path fails src/shared/paths.ts validation */
@@ -188,6 +192,15 @@ export interface SettingsDto extends BrandingDto {
   }
 }
 
+/** GET /api/admin/folder-defaults: all a team member gets to know of the settings. */
+export interface FolderDefaultsDto {
+  /** null = never */
+  defaultExpiryDays: number | null
+  defaultQuotaBytes: number
+  /** Folders can be open for anyone with the link. */
+  anyoneWithLink: boolean
+}
+
 /** GET /api/admin/storage-cost: an estimate from the folder byte counters and the R2 storage price. */
 export interface StorageCostDto {
   /** Stored files plus space reserved by unfinished uploads. */
@@ -217,6 +230,10 @@ export interface FolderSummaryDto {
   lastActivityAt: number
   /** The folder's own switch. It also needs the feature `anyoneWithLink`. */
   anyoneWithLink: boolean
+  /** null: a former team member. */
+  createdBy: string | null
+  /** The last change to the folder itself, not to its files. `name` is null for a former team member. */
+  updated: { name: string | null; at: number } | null
 }
 
 /** GET /api/admin/folders */
@@ -258,7 +275,46 @@ export interface InviteResultDto {
 
 /** POST /api/auth/accept-invite */
 export interface AcceptInviteDto {
-  sharePath: string
+  /** The page to open: the folder, or the dashboard for a new team member. */
+  path: string
+}
+
+/** Somebody with an account on this instance. */
+export interface TeamPersonDto {
+  userId: string
+  name: string
+  /** null: the owner without OWNER_EMAIL. */
+  email: string | null
+  /** What they are now; an invite changes it only once it is used. */
+  role: Role
+  you: boolean
+  /** They have never signed in. */
+  pending: boolean
+  /** Their invite to the team, until it is used or withdrawn. */
+  invite: { role: TeamRole; expiresAt: number; expired: boolean } | null
+  /** Without email, a new link is their only way back in. */
+  canSendLink: boolean
+  /** OWNER_PASSWORD signs in to this account, and ends when they leave or get another role. */
+  ownerPassword: boolean
+}
+
+/** GET /api/admin/team (owners only) */
+export interface TeamDto {
+  /** Owners, team members, then guests, each in the order they were added. */
+  people: TeamPersonDto[]
+}
+
+/** POST /api/admin/team, POST /api/admin/team/:userId/invite */
+export interface TeamInviteResultDto {
+  person: TeamPersonDto
+  /**
+   * `link`: no email went out, send `path` yourself; it signs them in once. `account`: the same, but they
+   * have to sign in themselves.
+   */
+  delivery: 'email' | 'link' | 'account'
+  path: string | null
+  /** Email is set up, but Cloudflare refused the message. */
+  emailFailed: boolean
 }
 
 /** GET /api/shared-folders: what is shared with the signed-in person. */
@@ -284,6 +340,8 @@ export interface UploaderDto {
   name: string | null
   /** The requester: this account, or this browser. */
   you: boolean
+  /** Only for the team: the account is gone. */
+  former?: true
 }
 
 export interface FileDto {

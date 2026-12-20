@@ -34,9 +34,9 @@ import {
   foldersQuery,
   invalidateFolders
 } from '../queries/folders'
-import { settingsQuery } from '../queries/settings'
+import { folderDefaultsQuery, settingsQuery } from '../queries/settings'
 import { pageTitle } from '../state/branding'
-import { handleOwnerError, useTeamPage } from '../state/session'
+import { handleOwnerError, isOwner, useTeamPage } from '../state/session'
 import { showToast } from '../state/toast'
 
 export function DashboardPage(): JSX.Element {
@@ -47,12 +47,18 @@ export function DashboardPage(): JSX.Element {
     enabled
   })
 
-  const { data: settings, error: settingsError } = useQuery({
-    ...settingsQuery(),
+  const { data: defaults, error: defaultsError } = useQuery({
+    ...folderDefaultsQuery(),
     enabled
   })
 
-  const error = foldersError ?? settingsError
+  /** The storage limit. */
+  const { data: settings, error: settingsError } = useQuery({
+    ...settingsQuery(),
+    enabled: isOwner()
+  })
+
+  const error = foldersError ?? defaultsError ?? settingsError
   const [dialogOpen, setDialogOpen] = useState(false)
   const [sharing, setSharing] = useState<FolderSummaryDto | null>(null)
   const [extending, setExtending] = useState<FolderSummaryDto | null>(null)
@@ -70,13 +76,19 @@ export function DashboardPage(): JSX.Element {
     return <div class="py-24" aria-busy="true" />
   }
 
-  const usage = settings?.usage
+  const total = (key: 'usedBytes' | 'reservedBytes') =>
+    (folders ?? []).reduce((sum, f) => sum + f[key], 0)
+
+  const usedBytes = total('usedBytes')
+  const reservedBytes = total('reservedBytes')
   const cap = settings?.instanceCapBytes ?? 0
+  const ratio = cap > 0 ? (usedBytes + reservedBytes) / cap : 0
 
-  const ratio =
-    usage && cap > 0 ? (usage.usedBytes + usage.reservedBytes) / cap : 0
+  const loaded =
+    folders !== undefined &&
+    defaults !== undefined &&
+    (settings !== undefined || !isOwner())
 
-  const loaded = folders !== undefined && settings !== undefined
   const empty = loaded && folders.length === 0
 
   const newFolderButton = (
@@ -98,15 +110,16 @@ export function DashboardPage(): JSX.Element {
           <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
             <div class="flex min-w-0 flex-col gap-1">
               <h1 class={titlePage}>{t('dashboard.title')}</h1>
-              {usage && (
+              {loaded && (
                 <p class={`${credit} tabular-nums`}>
                   {t('dashboard.usageStored', {
-                    size: formatBytes(usage.usedBytes)
+                    size: formatBytes(usedBytes)
                   })}
-                  {usage.reservedBytes > 0 &&
-                    ` · ${t('dashboard.usageReserved', { size: formatBytes(usage.reservedBytes) })}`}
-                  {` · ${t('dashboard.usageCap', { size: formatBytes(cap) })}`}
-                  {` · ${tn('dashboard.folderCount', usage.folderCount, { count: formatNumber(usage.folderCount) })}`}
+                  {reservedBytes > 0 &&
+                    ` · ${t('dashboard.usageReserved', { size: formatBytes(reservedBytes) })}`}
+                  {settings &&
+                    ` · ${t('dashboard.usageCap', { size: formatBytes(cap) })}`}
+                  {` · ${tn('dashboard.folderCount', folders.length, { count: formatNumber(folders.length) })}`}
                 </p>
               )}
             </div>
@@ -120,9 +133,7 @@ export function DashboardPage(): JSX.Element {
                 tone={meterTone(ratio)}
                 label={t('dashboard.instanceUsage')}
                 valueText={t('common.ofTotal', {
-                  done: formatBytes(
-                    (usage?.usedBytes ?? 0) + (usage?.reservedBytes ?? 0)
-                  ),
+                  done: formatBytes(usedBytes + reservedBytes),
                   total: formatBytes(cap)
                 })}
               />
@@ -170,7 +181,7 @@ export function DashboardPage(): JSX.Element {
         ) : (
           <FolderTable
             folders={folders}
-            openLinks={openLinksOn(settings)}
+            openLinks={openLinksOn(defaults)}
             onShare={setSharing}
             onEditExpiry={setExtending}
             onDelete={setDeleting}
@@ -184,7 +195,7 @@ export function DashboardPage(): JSX.Element {
       {extending && (
         <ExtendDialog
           folder={extending}
-          defaultExpiryDays={settings?.defaultExpiryDays ?? 30}
+          defaultExpiryDays={defaults?.defaultExpiryDays ?? 30}
           onClose={() => setExtending(null)}
           onSaved={(updated) => {
             folderSaved(updated)
@@ -222,9 +233,9 @@ export function DashboardPage(): JSX.Element {
           }}
         />
       )}
-      {dialogOpen && settings && (
+      {dialogOpen && defaults && (
         <NewFolderDialog
-          defaultExpiryDays={settings.defaultExpiryDays}
+          defaultExpiryDays={defaults.defaultExpiryDays}
           onCreated={folderSaved}
           onShare={(folder) => {
             setDialogOpen(false)

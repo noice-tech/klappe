@@ -8,7 +8,7 @@ import type { AcceptInviteDto, SessionDto } from '../../shared/api'
 import { SHARED_PATH } from '../../shared/constants'
 import { isTeamRole } from '../../shared/roles'
 import { lang } from '../i18n'
-import { ApiClientError } from '../lib/api-client'
+import { api, ApiClientError } from '../lib/api-client'
 import { authClient, postAuth } from '../lib/auth-client'
 import { queryClient } from '../queries/client'
 import { sessionQuery } from '../queries/session'
@@ -25,14 +25,16 @@ export const session = signal<SessionState | null>(null)
 /** Signed in as an owner or team member. */
 export const isTeam = (): boolean => isTeamRole(session.value?.user?.role)
 
+/** Only owners see the team, the settings and what storage costs. */
+export const isOwner = (): boolean => session.value?.user?.role === 'owner'
+
 /** Where somebody starts: their folders when signed in. */
 export const homePath = (): string =>
   !session.value?.user ? '/' : isTeam() ? '/admin' : SHARED_PATH
 
-/** For pages only the team may open: sends everybody else to the sign-in page or their own folders. */
-export function useTeamPage(): boolean {
+/** Sends everybody who may not open a page to the sign-in page or to where they start. */
+function useAllowed(allowed: boolean): boolean {
   const s = session.value
-  const allowed = isTeam()
 
   useEffect(() => {
     if (s && !allowed) {
@@ -42,6 +44,12 @@ export function useTeamPage(): boolean {
 
   return allowed
 }
+
+/** For pages only the team may open. */
+export const useTeamPage = () => useAllowed(isTeam())
+
+/** For pages only owners may open. */
+export const useOwnerPage = () => useAllowed(isOwner())
 
 export async function loadSession(): Promise<void> {
   try {
@@ -90,18 +98,18 @@ export const signInWithLink = (token: string) =>
   signIn(postAuth('/magic-link/verify', { token }))
 
 /**
- * Uses an invite up and answers with the folder to open. It usually signs in, but not to an account that
- * is in use already; then the folder asks for it.
+ * Uses an invite up and answers with the page to open. It usually signs in, but not to an account that
+ * is in use already; then the page asks for it.
  */
 export async function acceptInvite(token: string): Promise<string> {
-  const { sharePath } = (await postAuth('/accept-invite', {
+  const { path } = (await postAuth('/accept-invite', {
     token
   })) as AcceptInviteDto
 
   clearServerData()
   await loadSession()
 
-  return sharePath
+  return path
 }
 
 /** Succeeds for unknown addresses too. The link leads back to `next`. */
@@ -154,6 +162,20 @@ export function ownerSessionEnded(): void {
   navigate(loginUrl(), { replace: true, force: true })
 }
 
+/** Whoever changed this account's role may have done it while the page was open. */
+async function recheckRole(): Promise<void> {
+  const before = session.value?.user
+
+  try {
+    const s = await api.session()
+
+    if (before && s.user?.id === before.id && s.user.role !== before.role) {
+      clearServerData()
+      session.value = { ...s, authenticated: true }
+    }
+  } catch {}
+}
+
 /**
  * Owner changes funnel their errors through this; failed queries get here by themselves (below).
  * Returns true when it was a 401 and handled.
@@ -163,6 +185,10 @@ export function handleOwnerError(e: unknown): boolean {
     ownerSessionEnded()
 
     return true
+  }
+
+  if (e instanceof ApiClientError && e.code === 'FORBIDDEN') {
+    void recheckRole()
   }
 
   return false

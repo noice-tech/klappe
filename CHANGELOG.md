@@ -6,6 +6,9 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
 
 ## Unreleased
 
+- Work as a team: invite team members and further owners under **Settings → Team**. Team members manage every folder;
+  only owners see the team, the settings and the costs. Owners can change roles and remove people, whose folders and
+  files stay. The dashboard shows who created each folder and who changed it last. Migration `0008`.
 - Share a folder with guests by email: they can view, or also upload, find their folders under "Shared with you", and
   lose access as soon as you remove them. Without email, Klappe gives you an invite link to send. Migration `0006`.
 - New folders open only for people you invite. "Anyone with the link" is now a switch per folder; it stays on for

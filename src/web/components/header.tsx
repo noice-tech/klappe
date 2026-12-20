@@ -11,7 +11,7 @@ import { ACCOUNT_PATH, SHARED_PATH } from '../../shared/constants'
 import { lang, setLang, t, type Lang } from '../i18n'
 import { branding } from '../state/branding'
 import { navigate, pathname } from '../state/router'
-import { isTeam, logout, session } from '../state/session'
+import { isOwner, isTeam, logout, session } from '../state/session'
 import { IconButton } from './icon-button'
 import { Link } from './link'
 import { btnSm, container, focusRing } from './ui'
@@ -131,7 +131,7 @@ export function Header(): JSX.Element {
             >
               {t(team ? 'nav.dashboard' : 'nav.shared')}
             </Link>
-            {team && (
+            {isOwner() && (
               <Link
                 href="/admin/settings"
                 class={navItem}

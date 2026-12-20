@@ -17,6 +17,7 @@ download: camera cards, proxies, exports, whole project folders.
 - **Often free.** Cloudflare's free tier is generous, so a solo editor or small team may never see a bill.
 - **Made for video.** Huge files, whole folders, uploads that resume after a dropped connection,
   downloads that resume too. Built for editors and the people they work with.
+- **Work as a team.** Team members manage every folder; only owners change the settings and the team.
 - **You decide who gets in.** Invite guests to a folder to view or to upload, or open it for anyone with the link.
 - **You own it.** Clicking "Deploy" copies the code to your GitHub account. The app is yours: change
   it however you like.

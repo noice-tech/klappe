@@ -9,8 +9,10 @@ import type {
   InitUploadRequest,
   InviteRequest,
   SettingsUpdateRequest,
+  TeamInviteRequest,
   UpdateFolderRequest
 } from '../../shared/schemas'
+import type { Role } from '../../shared/roles'
 import type { ApiType } from '../../worker'
 
 export class ApiClientError extends Error {
@@ -87,6 +89,7 @@ async function call<R extends AnyResponse>(
 
 const share = (code: string) => ({ param: { code } })
 const folder = (folderId: string) => ({ param: { folderId } })
+const person = (userId: string) => ({ param: { userId } })
 
 export const api = {
   branding: (signal?: AbortSignal) =>
@@ -98,6 +101,8 @@ export const api = {
 
   settings: (signal?: AbortSignal) =>
     call(client.admin.settings.$get(undefined, { init: { signal } })),
+  folderDefaults: (signal?: AbortSignal) =>
+    call(client.admin['folder-defaults'].$get(undefined, { init: { signal } })),
   storageCost: (signal?: AbortSignal) =>
     call(client.admin['storage-cost'].$get(undefined, { init: { signal } })),
   updateSettings: (json: SettingsUpdateRequest) =>
@@ -146,6 +151,27 @@ export const api = {
         param: { folderId, userId }
       })
     ),
+
+  team: (signal?: AbortSignal) =>
+    call(client.admin.team.$get(undefined, { init: { signal } })),
+  inviteToTeam: (json: TeamInviteRequest) =>
+    call(client.admin.team.$post({ json })),
+  resendTeamInvite: (userId: string, locale: 'en' | 'de') =>
+    call(
+      client.admin.team[':userId'].invite.$post({
+        ...person(userId),
+        json: { locale }
+      })
+    ),
+  withdrawTeamInvite: (userId: string) =>
+    call(client.admin.team[':userId'].invite.$delete(person(userId))),
+  changeRole: (userId: string, role: Role) =>
+    call(
+      client.admin.team[':userId'].$patch({ ...person(userId), json: { role } })
+    ),
+  removeAccount: (userId: string) =>
+    call(client.admin.team[':userId'].$delete(person(userId))),
+
   sharedFolders: (signal?: AbortSignal) =>
     call(client['shared-folders'].$get(undefined, { init: { signal } })),
 

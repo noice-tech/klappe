@@ -234,7 +234,7 @@ it('sharing: Anna is invited, uploads, sees the right names, and loses her acces
   expect(both.map((r) => r.status).sort()).toEqual([200, 400])
   expect(both.filter(sessionCookie)).toHaveLength(1)
   const won = both.find((r) => r.status === 200)!
-  expect(won.body).toEqual({ sharePath: spot.sharePath })
+  expect(won.body).toEqual({ path: spot.sharePath })
   const anna = sessionCookie(won)!
   expectErrorCode(await accept(token), 'INVALID_TOKEN')
   expect(await me(anna)).toMatchObject({
@@ -508,7 +508,7 @@ it('sharing: a copied invite link starts an account once and never opens somebod
   const kept = await accept(tokenIn(elsewhere.path!))
   expect(kept).toMatchObject({
     status: 200,
-    body: { sharePath: two.sharePath }
+    body: { path: two.sharePath }
   })
   expect(sessionCookie(kept)).toBeUndefined()
 
@@ -815,7 +815,9 @@ it('sharing: folders inside a shared folder open for the same people, with the s
   expect(zip.body.fileCount).toBe(2)
 
   /** Team members manage folders like the owner. */
-  const { userId } = (await people(folder)).find((p) => p.name === 'Ben')!
+  const { userId, email } = (await people(folder)).find(
+    (p) => p.name === 'Ben'
+  )!
 
   const setRole = (role: string) =>
     env.DB.prepare('UPDATE user SET role = ? WHERE id = ?')
@@ -839,6 +841,8 @@ it('sharing: folders inside a shared folder open for the same people, with the s
   ])
   expect((await openFolder(code, anna)).body.files[0].uploader.you).toBe(true)
   await setRole('guest')
+  expectError(await move('Material', 'Rushes'), 403, 'NO_ACCESS')
+  await invite(folder, email, 'Ben', 'view')
   expectError(await move('Material', 'Rushes'), 403, 'FORBIDDEN')
 
   /** Opening the link lets others add folders, but gives Ben no more than he has. */

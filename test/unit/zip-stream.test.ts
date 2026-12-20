@@ -339,6 +339,8 @@ describe('zip handlers (local D1 + R2)', () => {
     createdAt: 1,
     lastActivityAt: 1,
     createdByUserId: null,
+    updatedByUserId: null,
+    updatedAt: null,
     anyoneWithLink: true
   }
 

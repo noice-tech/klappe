@@ -24,6 +24,8 @@ export const de: Record<MessageKey, string> = {
     'Dieser Ordner ist nicht mit Ihnen geteilt. Bitte fragen Sie die Person, die ihn geteilt hat.',
   'error.ALREADY_ON_TEAM':
     'Diese Person gehört zum Team und kann schon jeden Ordner öffnen.',
+  'error.LAST_OWNER':
+    'Es muss immer mindestens einen Inhaber geben. Machen Sie zuerst jemand anderen zum Inhaber.',
   'error.AUTH_NOT_CONFIGURED':
     'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret BETTER_AUTH_SECRET (mindestens 32 Zeichen) im Cloudflare-Dashboard an.',
   'error.FEATURE_DISABLED': 'Das ist auf dieser Instanz ausgeschaltet.',
@@ -31,6 +33,8 @@ export const de: Record<MessageKey, string> = {
     'Dieser Link wurde schon benutzt oder ist abgelaufen. Bitte fordern Sie einen neuen an.',
   'error.LOGIN_DISABLED':
     'Die Anmeldung ist noch nicht eingerichtet. Legen Sie das Secret OWNER_PASSWORD im Cloudflare-Dashboard an.',
+  'error.OWNER_PASSWORD_RETIRED':
+    'Dieses Inhaber-Passwort gilt nicht mehr, seit sein Inhaber entfernt wurde oder eine andere Rolle hat. Legen Sie im Cloudflare-Dashboard ein neues OWNER_PASSWORD fest.',
   'error.INVALID_EMAIL_OR_PASSWORD':
     'E-Mail-Adresse oder Passwort ist nicht korrekt. Bitte versuchen Sie es erneut.',
   'error.PASSWORD_TOO_SHORT': 'Bitte verwenden Sie mindestens 8 Zeichen.',
@@ -212,6 +216,8 @@ export const de: Record<MessageKey, string> = {
   'dashboard.colExpires': 'Läuft ab',
   'dashboard.colActions': 'Aktionen',
   'dashboard.updated': 'aktualisiert {date}',
+  'dashboard.createdBy': 'angelegt von {name}',
+  'dashboard.changedBy': 'geändert von {name}',
   'dashboard.expiresIn_one': 'in {count} Tag',
   'dashboard.expiresIn_other': 'in {count} Tagen',
   'dashboard.never': 'Nie',
@@ -611,6 +617,7 @@ export const de: Record<MessageKey, string> = {
   'uploader.you': 'Sie',
   'uploader.youNamed': '{name} (Sie)',
   'uploader.team': 'Die Person, die den Ordner geteilt hat',
+  'uploader.former': 'Ehemaliges Teammitglied',
   'uploader.guestNamed': '{name} (Gast)',
   'uploader.guest': 'Ein Gast',
   'uploader.link': 'Jemand mit dem Link',
@@ -706,6 +713,11 @@ export const de: Record<MessageKey, string> = {
   'invite.open': 'Ordner öffnen',
   'invite.invalid':
     'Diese Einladung wurde schon benutzt, ist abgelaufen oder wurde zurückgezogen. Wenn Sie sie schon einmal geöffnet haben, melden Sie sich an. Sonst fragen Sie die Person, die den Ordner geteilt hat, nach einer neuen.',
+  'invite.teamBody':
+    'Sie sind ins Team eingeladen. Klicken Sie auf die Schaltfläche, um die Einladung anzunehmen.',
+  'invite.teamOpen': 'Einladung annehmen',
+  'invite.teamInvalid':
+    'Diese Einladung wurde schon benutzt, ist abgelaufen oder wurde zurückgezogen. Wenn Sie sie schon angenommen haben, melden Sie sich an. Sonst fragen Sie die Person, die Sie eingeladen hat, nach einer neuen.',
   'invite.signedIn':
     'Sie sind in diesem Browser als {name} angemeldet. Ist die Einladung für eine andere Person, werden Sie beim Öffnen abgemeldet.',
   'invite.signedInTeam':
@@ -758,5 +770,50 @@ export const de: Record<MessageKey, string> = {
   'sharing.anyone': 'Alle mit dem Link',
   'sharing.anyoneHint':
     'Wer den Link hat, kann diesen Ordner ohne Anmeldung öffnen und Dateien hochladen.',
-  'sharing.anyoneOff': 'In den Einstellungen für alle Ordner ausgeschaltet.'
+  'sharing.anyoneOff': 'In den Einstellungen für alle Ordner ausgeschaltet.',
+
+  'team.title': 'Team',
+  'team.settingsDesc':
+    'Wer mit Ihnen arbeitet und welche Gäste ein Konto haben.',
+  'team.manage': 'Team verwalten',
+  'team.invite': 'Ins Team einladen',
+  'team.inviteDesc':
+    'Für alle, die mit Ihnen arbeiten. Soll jemand nur bestimmte Ordner sehen, teilen Sie stattdessen den Ordner.',
+  'team.role': 'Rolle',
+  'team.role.owner': 'Inhaber',
+  'team.role.member': 'Teammitglied',
+  'team.role.guest': 'Gast',
+  'team.roleOption.owner': 'Inhaber: auch Team, Einstellungen und Kosten',
+  'team.roleOption.member': 'Teammitglied: alle Ordner',
+  'team.members': 'Inhaber und Teammitglieder',
+  'team.membersDesc':
+    'Alle hier können jeden Ordner öffnen und verwalten. Nur Inhaber sehen diese Seite und die Einstellungen.',
+  'team.guests': 'Gäste',
+  'team.guestsDesc':
+    'Sie öffnen nur Ordner, die mit ihnen geteilt sind, und sehen nie, wer zum Team gehört.',
+  'team.neverSignedIn': 'Noch nie angemeldet',
+  'team.roleFor': 'Rolle von {name}',
+  'team.removeFor': '{name} entfernen',
+  'team.newLink': 'Neuer Anmeldelink',
+  'team.newLinkFor': 'Neuer Anmeldelink für {name}',
+  'team.inviteGuest': 'Ins Team einladen …',
+  'team.inviteGuestFor': '{name} ins Team einladen',
+  'team.sendAccountLink':
+    '{name} hat hier schon ein Konto. Bitte schicken Sie diesen Link selbst.',
+  'team.accountLinkHint':
+    'Er gilt 7 Tage und nur einmal und nimmt die Person ins Team auf. Danach meldet sie sich wie gewohnt an.',
+  'team.roleTitle': 'Rolle von {name} auf „{role}“ ändern?',
+  'team.roleConfirm': 'Rolle ändern',
+  'team.roleBody.owner':
+    'Ein Inhaber darf alles, auch die Einstellungen ändern und Sie entfernen.',
+  'team.roleBody.member':
+    'Ein Teammitglied öffnet und verwaltet alle Ordner, aber nicht das Team oder die Einstellungen. Das gilt sofort.',
+  'team.roleBody.guest':
+    'Diese Person kann keinen Ordner mehr öffnen, bis Sie einen mit ihr teilen. Das gilt sofort.',
+  'team.removeBody':
+    'Diese Person wird sofort abgemeldet und ihr Konto gelöscht. Ihre Ordner und Dateien bleiben und stehen dann unter „Ehemaliges Teammitglied“.',
+  'team.removeGuestBody':
+    'Diese Person wird sofort abgemeldet und ihr Konto mit dem Zugriff auf alle Ordner gelöscht. Ihre hochgeladenen Dateien bleiben.',
+  'team.ownerPasswordEnds':
+    'Auch das jetzige Inhaber-Passwort gilt dann nicht mehr. Damit Sie den Zugang notfalls wiederherstellen können, legen Sie im Cloudflare-Dashboard ein neues OWNER_PASSWORD fest.'
 }

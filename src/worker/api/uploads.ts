@@ -45,7 +45,7 @@ import type { ShareEnv } from '../env'
 import { shareAccess, uploadAccess } from '../lib/access'
 import { checkUploadPath } from '../lib/dirs'
 import { ApiError, errorMessage, r2ErrorCode } from '../lib/errors'
-import { currentUploader, ensureUploader } from '../lib/uploader'
+import { currentUploader, ensureUploader, uploadedAs } from '../lib/uploader'
 import { valid } from '../lib/validate'
 
 const INIT_ATTEMPTS = 3
@@ -83,13 +83,13 @@ export function checkPartEtag(r2Etag: string, md5: string, n: number): void {
 /**
  * Unfinished uploads this person may continue or cancel. Whoever sends the missing parts decides what the
  * file holds, so an upload that shows somebody's account stays with them and the team. Uploads made
- * without signing in are open to everybody who may upload here.
+ * without signing in are open to everybody who may upload here, those of a removed person only to the team.
  */
 export const resumableBy = ({ viewer, user }: ShareContext) =>
   viewer.kind === 'team'
     ? undefined
     : or(
-        isNull(uploads.uploadedByUserId),
+        isNull(uploads.uploadedAs),
         user ? eq(uploads.uploadedByUserId, user.id) : undefined
       )
 
@@ -212,7 +212,7 @@ async function targetPath(
 
 /**
  * Turn an active session into a file (in one batch; a concurrent completion yields its file). When its
- * folder was renamed since `u` was read, nothing happens and it runs again with the new path.
+ * folder was renamed or its account removed since `u` was read, nothing happens and it runs again.
  */
 async function finish(
   c: Context<ShareEnv>,
@@ -225,7 +225,7 @@ async function finish(
   /** Not when the request began: the part it carried may have taken minutes. */
   const now = Date.now()
 
-  await d1.batch([
+  const completion = d1.batch([
     d1
       .prepare(
         "UPDATE uploads SET status = 'completed' WHERE id = ? AND status = 'active' AND path = ?"
@@ -238,8 +238,8 @@ async function finish(
     d1
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-           uploaded_by_user_id, uploader, uploader_name, renamed_from, created_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
+           uploaded_by_user_id, uploaded_as, uploader, uploader_name, renamed_from, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
       )
       .bind(
         id,
@@ -251,6 +251,7 @@ async function finish(
         u.lastModified,
         u.r2Key,
         u.uploadedByUserId,
+        u.uploadedAs,
         u.uploader,
         u.uploaderName,
         u.path === u.clientPath ? null : u.clientPath,
@@ -263,16 +264,24 @@ async function finish(
       .bind(now, u.folderId, now - ACTIVITY_DEBOUNCE_MS)
   ])
 
+  try {
+    await completion
+  } catch (e) {
+    if (!errorMessage(e).includes('FOREIGN KEY constraint failed')) {
+      throw e
+    }
+  }
+
   const [file] = await filesWithUploader(db).where(eq(files.r2Key, u.r2Key))
 
   if (!file) {
-    const [renamed] = await db
+    const [changed] = await db
       .select()
       .from(uploads)
       .where(and(eq(uploads.id, u.id), eq(uploads.status, 'active')))
 
-    if (renamed) {
-      return finish(c, renamed, crc32)
+    if (changed) {
+      return finish(c, changed, crc32)
     }
 
     c.executionCtx.waitUntil(c.env.FILES.delete(u.r2Key))
@@ -415,6 +424,7 @@ export const uploadRoutes = new Hono<ShareEnv>()
           r2Key: r2Keys.file(folderId, id),
           r2UploadId: mpu?.uploadId ?? null,
           uploadedByUserId: share.user?.id ?? null,
+          uploadedAs: uploadedAs(share.user),
           uploader: share.user ? null : uploader,
           uploaderName: share.user ? null : (uploaderName ?? null),
           status: 'active' as const,

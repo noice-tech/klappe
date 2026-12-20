@@ -81,7 +81,7 @@ name. They can delete files they uploaded themselves: click **ⓘ** next to the 
 as long as its cookies are kept, and the name they can type in is shown as not verified. You can delete any file or folder.
 
 **Folders inside the folder:** click a folder's name to open it. Uploads then go into it, and it can be downloaded on
-its own. Everyone who can upload can add folders with **New folder**; only you can rename, move and delete them
+its own. Everyone who can upload can add folders with **New folder**; only you and your team can rename, move and delete them
 (**⋯** next to the folder) and move files (drag them onto a folder, or select them and click **Move…**). While files
 are being uploaded into a folder, and for a few seconds after, it cannot be renamed or moved. Deleting it also waits
 for running uploads.
@@ -111,7 +111,7 @@ hour. Klappe copies links with the address you are using, so open the dashboard 
 
 ## 5. Signing in
 
-The **owner password** (`OWNER_PASSWORD`) always works and needs nothing else. With an email address you can
+The **owner password** (`OWNER_PASSWORD`) needs nothing else and works as long as the first owner stays one (see [Your team](#your-team)). With an email address you can
 also sign in with an emailed link or with your own password. Klappe shows what is possible on your instance
 under **Settings**, where you can switch it on or off:
 
@@ -154,11 +154,41 @@ password on the **Account** page.
 If you forgot it, or someone else set it, sign in another way, open **Account** and click **Forgot it? Use the owner
 password**. With the owner password you can set a new one; that also signs out every other browser.
 
+### Your team
+
+Under **Settings → Team**, owners invite the people they work with, as one of two roles:
+
+- **Team member:** opens and manages every folder, and can invite guests to it. No access to the team, the settings
+  or the costs.
+- **Owner:** everything. There can be several, and at least one always stays.
+
+The invite works once, for 7 days, and the role starts when it is accepted. If no email can be sent, Klappe shows
+you the link to send yourself; without email, only owners can give someone who already has an account a new link to
+sign in.
+
+A new role or a removal applies at once. Someone who becomes a **guest** opens no folder until you share one with
+them. Invite links they copied for guests and nobody used yet stop working; click **Share** on the folder to make new
+ones. **Removing** someone signs them out and deletes their account; their folders and files stay, shown to the team
+as "Former team member". Only the team can continue their unfinished uploads.
+
+**OWNER_PASSWORD and OWNER_EMAIL belong to the first owner's account.** If another owner removes that account or
+gives it another role:
+
+- The current **OWNER_PASSWORD** stops working, so that nobody who leaves can still sign in with it. Set a **new** one
+  right away. It then signs in as the owner who has been there longest, and is your way back in if nothing else works.
+  If that owner leaves too, it ends the same way.
+- **OWNER_EMAIL** has no effect any more: it neither brings the account back nor makes anyone an owner.
+- If you change **BETTER_AUTH_SECRET** later, set a new **OWNER_PASSWORD** too. Klappe no longer recognizes the old
+  one after that.
+
+If someone else who leaves knew the password, change it as well.
+
 ### Change the owner password
 
 Edit **OWNER_PASSWORD**. Browsers that are signed in stay signed in. If someone else may know the password, also
 open **Account** and click **Sign out everywhere**; that ends every session of yours at once. Folder links do not
-change. A new **BETTER_AUTH_SECRET** signs out everyone.
+change. A new **BETTER_AUTH_SECRET** signs out everyone. If an owner has left, change **OWNER_PASSWORD** along with it,
+or the password they knew can work again (see [Your team](#your-team)).
 
 ## 6. Costs and limits
 

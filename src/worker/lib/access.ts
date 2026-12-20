@@ -1,6 +1,6 @@
 /**
  * Who is asking and what they may do. `folderViewer` decides that for a folder, and the route guards
- * apply it: `ownerOnly` (signed in as an owner, else 401 or 403), `shareAccess` (a known, unexpired link
+ * apply it: `ownerOnly` and `teamOnly` (signed in with that role, else 401 or 403), `shareAccess` (a known, unexpired link
  * code, else 404 LINK_INVALID, and the folder must open for this person) and `uploadAccess`.
  */
 import { and, eq } from 'drizzle-orm'
@@ -8,7 +8,7 @@ import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { SESSION_COOKIE } from '../../shared/constants'
 import { isValidCode } from '../../shared/ids'
-import { isTeamRole } from '../../shared/roles'
+import { isTeamRole, type Role } from '../../shared/roles'
 import {
   folderAccess,
   folderByCode,
@@ -66,29 +66,42 @@ export async function currentUser<E extends AppEnv>(
 }
 
 // EXTERNAL: in Hono '/x/*' also matches '/x', so a guard registered for both runs twice per request.
-export const ownerOnly = createMiddleware<OwnerEnv>(async (c, next) => {
-  if (c.var.user) {
-    return next()
-  }
+const roleOnly = (allowed: (role: Role) => boolean, message: string) =>
+  createMiddleware<OwnerEnv>(async (c, next) => {
+    if (!auth) {
+      throw authNotConfigured()
+    }
 
-  if (!auth) {
-    throw authNotConfigured()
-  }
+    const known: SessionUser | undefined = c.var.user
+    const user = known ?? (await currentUser(c))
 
-  const user = await currentUser(c)
+    if (!user) {
+      throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in')
+    }
 
-  if (!user) {
-    throw new ApiError(401, 'UNAUTHORIZED', 'Not signed in')
-  }
+    if (!allowed(user.role)) {
+      throw new ApiError(403, 'FORBIDDEN', message)
+    }
 
-  if (user.role !== 'owner') {
-    throw new ApiError(403, 'FORBIDDEN', 'Only an owner can do this')
-  }
+    if (!known) {
+      c.set('user', user)
+      c.set('settings', await loadSettings(c.var.db))
+    }
 
-  c.set('user', user)
-  c.set('settings', await loadSettings(c.var.db))
-  await next()
-})
+    await next()
+  })
+
+/** The team, the settings and what storage costs. */
+export const ownerOnly = roleOnly(
+  (role) => role === 'owner',
+  'Only an owner can do this'
+)
+
+/** Every folder, and who it is shared with. */
+export const teamOnly = roleOnly(
+  isTeamRole,
+  'Only an owner or a team member can do this'
+)
 
 export interface FoundFolder {
   folder: Folder

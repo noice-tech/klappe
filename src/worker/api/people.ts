@@ -1,5 +1,5 @@
 /**
- * Sharing a folder with people: who has access, inviting, inviting again and taking access away (owner),
+ * Sharing a folder with people: who has access, inviting, inviting again and taking access away (team),
  * and the list of folders a guest finds on "Shared with you".
  */
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
@@ -20,7 +20,7 @@ import {
   type Folder
 } from '../db'
 import type { AppEnv, OwnerEnv } from '../env'
-import { currentUser, ownerOnly } from '../lib/access'
+import { currentUser, teamOnly } from '../lib/access'
 import { auth, ensureOwner } from '../lib/auth'
 import { ApiError } from '../lib/errors'
 import { listPeople, sendInvite } from '../lib/invites'
@@ -53,7 +53,7 @@ const findAccount = async (db: Db, email: string) =>
 
 /** The account with this address. A new one is a guest without a password; an existing one is not changed. OWNER_EMAIL
  * may belong to the owner's account without being stored there yet, so that is settled first. */
-async function guestAccount(db: Db, email: string, name: string) {
+export async function guestAccount(db: Db, email: string, name: string) {
   await ensureOwner()
   const known = await findAccount(db, email)
 
@@ -76,9 +76,9 @@ async function guestAccount(db: Db, email: string, name: string) {
   return (await findAccount(db, email))!
 }
 
-export const ownerPeopleRoutes = new Hono<OwnerEnv>()
-  .use('/admin/folders/:folderId/access', ownerOnly)
-  .use('/admin/folders/:folderId/access/*', ownerOnly)
+export const folderPeopleRoutes = new Hono<OwnerEnv>()
+  .use('/admin/folders/:folderId/access', teamOnly)
+  .use('/admin/folders/:folderId/access/*', teamOnly)
   .get('/admin/folders/:folderId/access', async (c) =>
     c.json<FolderAccessDto>({
       people: await listPeople(c.var.db, c.req.param('folderId'), c.var.now)

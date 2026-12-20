@@ -4,6 +4,10 @@ import { defaultStatements } from 'better-auth/plugins/admin/access'
 
 export type Role = 'owner' | 'member' | 'guest'
 
+export const TEAM_ROLES = ['member', 'owner'] as const
+
+export type TeamRole = (typeof TEAM_ROLES)[number]
+
 /** Owners and team members, who can do everything in every folder. */
 export const isTeamRole = (role: Role | undefined) =>
   role === 'owner' || role === 'member'

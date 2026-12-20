@@ -45,6 +45,7 @@ export interface AppEnv {
   }
 }
 
+/** Behind `ownerOnly` or `teamOnly`. */
 export interface OwnerEnv extends AppEnv {
   Variables: AppEnv['Variables'] & {
     settings: Settings

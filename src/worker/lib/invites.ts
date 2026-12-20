@@ -1,7 +1,7 @@
 /**
- * Invites to a folder: access for one person, plus a link that starts their account. The link is single
- * use, lasts INVITE_TTL_MS and is stored only as a hash. `acceptInvite` (the Better Auth endpoint in
- * lib/auth.ts) decides whether a link may sign somebody in.
+ * Invites to a folder: access for one person, plus a link that starts their account. Invites to the team
+ * (lib/team.ts) have the same kind of link. It is single use, lasts INVITE_TTL_MS and is stored only as a
+ * hash. `acceptInvite` (the Better Auth endpoint in lib/auth.ts) decides whether a link may sign somebody in.
  */
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Context } from 'hono'
@@ -11,7 +11,13 @@ import { newId } from '../../shared/ids'
 import { sharePath } from '../../shared/slug'
 import { folderAccess, folderInvites, user, type Db, type Folder } from '../db'
 import type { Env, OwnerEnv } from '../env'
-import { emailLocale, emailUnavailable, inviteEmail, sendEmail } from './email'
+import {
+  emailLocale,
+  emailUnavailable,
+  inviteEmail,
+  sendEmail,
+  type EmailContent
+} from './email'
 import { ApiError, errorMessage } from './errors'
 import { sha256Hex } from './hash'
 
@@ -57,20 +63,51 @@ const toPerson = (
 export const listPeople = async (db: Db, folderId: string, now: number) =>
   (await people(db, folderId)).map((p) => toPerson(p, now))
 
+/** A new token: what the database keeps of it, and the link with the token and `params`. */
+export async function newInvite(
+  emailed: boolean,
+  now: number,
+  params: Record<string, string> = {}
+) {
+  const token = newId() + newId()
+
+  return {
+    path: `${INVITE_PATH}#${new URLSearchParams({ token, ...params })}`,
+    row: {
+      tokenHash: await sha256Hex(token),
+      emailed,
+      expiresAt: now + INVITE_TTL_MS,
+      createdAt: now
+    }
+  }
+}
+
+/** False when Cloudflare refused the message. */
+export async function mailInvite(
+  env: Env,
+  to: string,
+  senderName: string,
+  content: EmailContent
+): Promise<boolean> {
+  try {
+    await sendEmail(env, to, senderName, content)
+
+    return true
+  } catch (e) {
+    console.error('invite email failed', errorMessage(e))
+
+    return false
+  }
+}
+
 async function createInvite(
   db: Db,
   key: { folderId: string; userId: string },
-  emailed: boolean,
+  by: { emailed: boolean; invitedByUserId: string },
   now: number
 ): Promise<string> {
-  const token = newId() + newId()
-
-  const row = {
-    tokenHash: await sha256Hex(token),
-    emailed,
-    expiresAt: now + INVITE_TTL_MS,
-    createdAt: now
-  }
+  const { path, row: invite } = await newInvite(by.emailed, now)
+  const row = { ...invite, invitedByUserId: by.invitedByUserId }
 
   await db
     .insert(folderInvites)
@@ -80,12 +117,13 @@ async function createInvite(
       set: row
     })
 
-  return `${INVITE_PATH}#${new URLSearchParams({ token })}`
+  return path
 }
 
 /**
  * Whether a copied link may sign in to an account that is in use already. Without email it is the only way
  * back in for somebody who signed out or changes devices. It stops once the mailbox is proven or email works.
+ * Only for links made by an owner: a team member could use one to become somebody else.
  */
 export const copiedLinkSignsInAgain = (
   env: Env,
@@ -113,33 +151,38 @@ export async function sendInvite(
   }
 
   const hasEmail = emailUnavailable(c.env) === null
-  const linkSignsIn = !before.signedIn || copiedLinkSignsInAgain(c.env, before)
+  const { id: invitedByUserId, role } = c.var.user
+
+  const linkSignsIn =
+    !before.signedIn ||
+    (role === 'owner' && copiedLinkSignsInAgain(c.env, before))
+
   let emailed = false
   let path: string | null = null
 
   if (hasEmail) {
-    const url = new URL(await createInvite(db, key, true, now), c.req.url).href
+    const link = await createInvite(
+      db,
+      key,
+      { emailed: true, invitedByUserId },
+      now
+    )
 
-    try {
-      await sendEmail(
-        c.env,
-        before.email,
+    emailed = await mailInvite(
+      c.env,
+      before.email,
+      settings.displayName,
+      inviteEmail(
+        emailLocale(locale, c.req.raw.headers),
         settings.displayName,
-        inviteEmail(
-          emailLocale(locale, c.req.raw.headers),
-          settings.displayName,
-          { person: before.name, folder: folder.name },
-          url
-        )
+        { person: before.name, folder: folder.name },
+        new URL(link, c.req.url).href
       )
-      emailed = true
-    } catch (e) {
-      console.error('invite email failed', errorMessage(e))
-    }
+    )
   }
 
   if (!emailed && linkSignsIn) {
-    path = await createInvite(db, key, false, now)
+    path = await createInvite(db, key, { emailed: false, invitedByUserId }, now)
   } else if (!emailed) {
     await db
       .delete(folderInvites)

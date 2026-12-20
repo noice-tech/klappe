@@ -1,7 +1,8 @@
 /**
- * Owner folder management: list, create, update, delete, regenerate code, delete a file.
+ * Folder management for the team: list, create, update, delete, regenerate code, delete a file.
  */
 import { and, desc, eq } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 import { Hono } from 'hono'
 import { newCode, newId } from '../../shared/ids'
 import { dirName } from '../../shared/paths'
@@ -16,10 +17,11 @@ import {
   folders,
   incompleteCount,
   toFolderSummary,
+  user,
   type Db
 } from '../db'
 import type { OwnerEnv } from '../env'
-import { ownerOnly } from '../lib/access'
+import { teamOnly } from '../lib/access'
 import { keepDirs } from '../lib/dirs'
 import { ApiError, errorMessage } from '../lib/errors'
 import { valid } from '../lib/validate'
@@ -68,31 +70,43 @@ async function withFreshCode<T>(run: (code: string) => Promise<T>): Promise<T> {
   }
 }
 
-async function summary(db: Db, folderId: string, now: number) {
-  const [row] = await db
-    .select({ folder: folders, incomplete: incompleteCount })
+const creator = alias(user, 'creator')
+const changer = alias(user, 'changer')
+
+const summaries = (db: Db) =>
+  db
+    .select({
+      folder: folders,
+      incomplete: incompleteCount,
+      creator: creator.name,
+      changer: changer.name
+    })
     .from(folders)
-    .where(eq(folders.id, folderId))
+    .leftJoin(creator, eq(creator.id, folders.createdByUserId))
+    .leftJoin(changer, eq(changer.id, folders.updatedByUserId))
+
+async function summary(db: Db, folderId: string, now: number) {
+  const [row] = await summaries(db).where(eq(folders.id, folderId))
 
   if (!row) {
     throw folderNotFound()
   }
 
-  return toFolderSummary(row.folder, row.incomplete, now)
+  return toFolderSummary(row.folder, row.incomplete, row, now)
 }
 
 export const folderRoutes = new Hono<OwnerEnv>()
-  .use('/admin/folders', ownerOnly)
-  .use('/admin/folders/*', ownerOnly)
+  .use('/admin/folders', teamOnly)
+  .use('/admin/folders/*', teamOnly)
   .get('/admin/folders', async (c) => {
-    const rows = await c.var.db
-      .select({ folder: folders, incomplete: incompleteCount })
-      .from(folders)
-      .orderBy(desc(folders.lastActivityAt), desc(folders.createdAt))
+    const rows = await summaries(c.var.db).orderBy(
+      desc(folders.lastActivityAt),
+      desc(folders.createdAt)
+    )
 
     return c.json({
       folders: rows.map((r) =>
-        toFolderSummary(r.folder, r.incomplete, c.var.now)
+        toFolderSummary(r.folder, r.incomplete, r, c.var.now)
       )
     })
   })
@@ -100,7 +114,7 @@ export const folderRoutes = new Hono<OwnerEnv>()
     const body = c.req.valid('json')
     const { now, settings } = c.var
 
-    const folder = await withFreshCode(async (code) => {
+    const { id } = await withFreshCode(async (code) => {
       const [row] = await c.var.db
         .insert(folders)
         .values({
@@ -120,12 +134,12 @@ export const folderRoutes = new Hono<OwnerEnv>()
           lastActivityAt: now,
           createdByUserId: c.var.user.id
         })
-        .returning()
+        .returning({ id: folders.id })
 
       return row!
     })
 
-    return c.json(toFolderSummary(folder, 0, now), 201)
+    return c.json(await summary(c.var.db, id, now), 201)
   })
   .get('/admin/folders/:folderId', async (c) =>
     c.json(await summary(c.var.db, c.req.param('folderId'), c.var.now))
@@ -153,7 +167,14 @@ export const folderRoutes = new Hono<OwnerEnv>()
       }
 
       if (Object.keys(changes).length > 0) {
-        await c.var.db.update(folders).set(changes).where(eq(folders.id, id))
+        await c.var.db
+          .update(folders)
+          .set({
+            ...changes,
+            updatedByUserId: c.var.user.id,
+            updatedAt: c.var.now
+          })
+          .where(eq(folders.id, id))
       }
 
       return c.json(await summary(c.var.db, id, c.var.now))
@@ -175,7 +196,10 @@ export const folderRoutes = new Hono<OwnerEnv>()
     const id = c.req.param('folderId')
 
     await withFreshCode((code) =>
-      c.var.db.update(folders).set({ code }).where(eq(folders.id, id))
+      c.var.db
+        .update(folders)
+        .set({ code, updatedByUserId: c.var.user.id, updatedAt: c.var.now })
+        .where(eq(folders.id, id))
     )
 
     return c.json(await summary(c.var.db, id, c.var.now))

@@ -3,11 +3,12 @@
  * German. Sending needs a domain set up for it, so everything must keep working without email.
  */
 import type { FeatureUnavailableReason } from '../../shared/features'
+import type { TeamRole } from '../../shared/roles'
 import type { Env } from '../env'
 
 export type EmailLocale = 'en' | 'de'
 
-interface EmailContent {
+export interface EmailContent {
   subject: string
   text: string
   html: string
@@ -155,6 +156,37 @@ export function inviteEmail(
             : `The folder “${folder}” was shared with you`,
           intro: `Hi ${person}, ${from ? `${from} shared the folder “${folder}” with you.` : `the folder “${folder}” was shared with you.`} This link signs you in and opens it. It works once, for 7 days.`,
           button: 'Open the folder',
+          url,
+          note: 'Weren’t expecting this? You can ignore this email.'
+        }
+  )
+}
+
+/** Names only the instance, like `inviteEmail`. */
+export function teamInviteEmail(
+  locale: EmailLocale,
+  instance: string,
+  to: { person: string; role: TeamRole },
+  url: string
+): EmailContent {
+  const name = oneLine(instance) || 'Klappe'
+  const person = oneLine(to.person)
+  const owner = to.role === 'owner'
+
+  return layout(
+    locale,
+    locale === 'de'
+      ? {
+          subject: `Einladung ins Team von ${name}`,
+          intro: `Guten Tag, ${person}! Sie sind eingeladen, bei ${name} ${owner ? 'als Inhaber' : 'im Team'} mitzuarbeiten. ${owner ? 'Sie verwalten dann alle Ordner, das Team und die Einstellungen.' : 'Sie können dann alle Ordner öffnen und verwalten.'} Der Link gilt 7 Tage und nur einmal.`,
+          button: 'Einladung annehmen',
+          url,
+          note: 'Sie haben das nicht erwartet? Dann können Sie diese E-Mail ignorieren.'
+        }
+      : {
+          subject: `Join the team of ${name}`,
+          intro: `Hi ${person}, you are invited to join ${name} as ${owner ? 'an owner' : 'a team member'}. You can then ${owner ? 'manage every folder, the team and the settings' : 'open and manage every folder'}. This link works once, for 7 days.`,
+          button: 'Accept the invite',
           url,
           note: 'Weren’t expecting this? You can ignore this email.'
         }
