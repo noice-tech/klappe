@@ -8,6 +8,7 @@
  *     brings it back, "New link" invalidates the old link at once, "Delete folder" removes it.
  */
 import { readFile } from 'node:fs/promises'
+import pkg from '../../package.json' with { type: 'json' }
 import { errorCodeOf } from './helpers/api'
 import { ownerPassword, uniqueName } from './helpers/env'
 import { seedFile } from './helpers/seed'
@@ -163,6 +164,9 @@ test.describe('owner', () => {
 
     try {
       await page.goto('/admin/settings')
+      await expect(page.getByTestId('app-version')).toContainText(
+        `Klappe ${pkg.version}`
+      )
       await page.getByTestId('settings-display-name').fill(displayName)
       await page.getByTestId('settings-save').click()
       await expect

@@ -1,0 +1,23 @@
+# Changelog
+
+What changed in Klappe, newest first. The version you run is shown at the bottom of **Settings**; if
+there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDATE.md)
+(Deutsch: [docs/UPDATE.de.md](docs/UPDATE.de.md)).
+
+## Unreleased
+
+- Pages you already opened appear at once and refresh in the background, without a loading flash.
+- Settings shows which version is running and links to this list.
+- New guide for updating Klappe and for going back if an update fails.
+- Deploying works with any name for the Worker, and changes the database only when the build is there.
+
+## 0.1.0 (2026-12-20)
+
+First version. Database migrations `0001` to `0004`.
+
+- Transfer folders with one private link each, for uploading and downloading, with an expiry date and a
+  storage limit.
+- Uploads of large files and whole folders that resume after an interruption.
+- "Download all" straight into a folder in Chrome and Edge, as ZIP in Safari and Firefox.
+- People with the link can delete the files they uploaded; the owner can delete any file or folder.
+- Your own name, logo and accent color, in English and German.

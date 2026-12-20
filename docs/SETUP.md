@@ -138,7 +138,8 @@ or macOS Archive Utility.
 | Cloudflare error **1102** or another error page            | Reload once. If it keeps happening, note the error number and the time and report it.                                                  |
 
 **Updates:** your copy lives in your GitHub account and every change pushed there is deployed
-automatically. Updates from the Klappe project are not pulled in by themselves.
+automatically. Updates from the Klappe project are not pulled in by themselves:
+[UPDATE.md](UPDATE.md) shows how to get them.
 
 **Removing Klappe:** delete the Worker (**Workers & Pages → klappe → Settings → Delete**), empty and
 delete the bucket (**R2 → klappe-files**), delete the database (**D1 → klappe-db → Settings**), and

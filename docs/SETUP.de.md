@@ -152,7 +152,8 @@ Browsers und ZIPs über 4 GiB in Windows Explorer, 7-Zip oder dem macOS-Archivie
 | Cloudflare-Fehler **1102** oder eine andere Fehlerseite             | Einmal neu laden. Passiert es immer wieder, Fehlernummer und Uhrzeit notieren und melden.                                                                     |
 
 **Updates:** Deine Kopie liegt in deinem GitHub-Konto, und jede Änderung dort wird automatisch
-deployt. Updates des Klappe-Projekts kommen nicht von selbst dazu.
+deployt. Updates des Klappe-Projekts kommen nicht von selbst dazu:
+[UPDATE.de.md](UPDATE.de.md) zeigt, wie du sie holst.
 
 **Klappe entfernen:** Worker löschen (**Workers & Pages → klappe → Settings → Delete**), Bucket
 leeren und löschen (**R2 → klappe-files**), Datenbank löschen (**D1 → klappe-db → Settings**) und

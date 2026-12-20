@@ -29,6 +29,9 @@ camera cards, proxies, exports, whole project folders.
 
 Step-by-step guide: [docs/SETUP.md](docs/SETUP.md) (Deutsch: [docs/SETUP.de.md](docs/SETUP.de.md)).
 
+Already running Klappe? [docs/UPDATE.md](docs/UPDATE.md) shows how to get the newest version
+(Deutsch: [docs/UPDATE.de.md](docs/UPDATE.de.md)); [CHANGELOG.md](CHANGELOG.md) lists what changed.
+
 ## License
 
 [MIT](LICENSE).

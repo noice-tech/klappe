@@ -263,6 +263,8 @@ export const en = {
   'settings.usageLimit': 'Limit',
   'settings.usageFolders': 'Folders',
   'settings.usageTitle': 'Current usage',
+  'settings.version': 'Klappe {version}',
+  'settings.whatsNew': 'What’s new',
 
   'share.fileCount_one': '{count} file',
   'share.fileCount_other': '{count} files',

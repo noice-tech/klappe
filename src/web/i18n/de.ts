@@ -265,6 +265,8 @@ export const de: Record<MessageKey, string> = {
   'settings.usageLimit': 'Limit',
   'settings.usageFolders': 'Ordner',
   'settings.usageTitle': 'Aktuelle Nutzung',
+  'settings.version': 'Klappe {version}',
+  'settings.whatsNew': 'Was ist neu?',
 
   'share.fileCount_one': '{count} Datei',
   'share.fileCount_other': '{count} Dateien',

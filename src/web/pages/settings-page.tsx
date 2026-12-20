@@ -14,6 +14,7 @@ import { t } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
+import { AppVersion } from '../components/admin/app-version'
 import { FieldError } from '../components/admin/new-folder-dialog'
 import { Delayed } from '../components/delayed'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
@@ -710,6 +711,8 @@ export function SettingsPage(): JSX.Element {
             </button>
           </div>
         </form>
+
+        <AppVersion />
       </div>
     </div>
   )
