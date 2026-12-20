@@ -45,6 +45,11 @@ import type { ShareEnv } from '../env'
 import { shareAccess, uploadAccess } from '../lib/access'
 import { checkUploadPath } from '../lib/dirs'
 import { ApiError, errorMessage, r2ErrorCode } from '../lib/errors'
+import {
+  batchUpload,
+  notificationsActive,
+  openBatchId
+} from '../lib/notifications'
 import { currentUploader, ensureUploader, uploadedAs } from '../lib/uploader'
 import { valid } from '../lib/validate'
 
@@ -224,6 +229,7 @@ async function finish(
   const id = newId()
   /** Not when the request began: the part it carried may have taken minutes. */
   const now = Date.now()
+  const notify = notificationsActive(c.env, share.settings)
 
   const completion = d1.batch([
     d1
@@ -231,6 +237,7 @@ async function finish(
         "UPDATE uploads SET status = 'completed' WHERE id = ? AND status = 'active' AND path = ?"
       )
       .bind(u.id, u.path),
+    ...(notify ? [batchUpload(d1, u, new URL(c.req.url).origin, now)] : []),
     d1
       .prepare("DELETE FROM uploads WHERE id = ? AND status = 'completed'")
       .bind(u.id),
@@ -238,8 +245,9 @@ async function finish(
     d1
       .prepare(
         `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-           uploaded_by_user_id, uploaded_as, uploader, uploader_name, renamed_from, created_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`
+           uploaded_by_user_id, uploaded_as, uploader, uploader_name, renamed_from, created_at,
+           notification_batch_id)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${openBatchId.sql} WHERE changes() = 1`
       )
       .bind(
         id,
@@ -255,7 +263,8 @@ async function finish(
         u.uploader,
         u.uploaderName,
         u.path === u.clientPath ? null : u.clientPath,
-        now
+        now,
+        ...openBatchId.params(u, notify)
       ),
     d1
       .prepare(

@@ -57,7 +57,11 @@ export function toUploaderDto(
     'uploadedByUserId' | 'uploadedAs' | 'uploader' | 'uploaderName'
   >,
   account: Pick<SessionUser, 'name' | 'role'> | null,
-  { viewer, user, settings }: ShareContext,
+  {
+    viewer,
+    user,
+    settings
+  }: Pick<ShareContext, 'viewer' | 'user' | 'settings'>,
   uploader: string | null
 ): UploaderDto {
   const you = user !== null && by.uploadedByUserId === user.id

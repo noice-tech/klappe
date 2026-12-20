@@ -535,6 +535,7 @@ export function SharePage({ code }: { code: string }): JSX.Element {
       <div class={container}>
         <div class={page}>
           <FolderHeading
+            code={code}
             view={view}
             owner={view.manage && { ...view.manage, store, uploading }}
             actions={

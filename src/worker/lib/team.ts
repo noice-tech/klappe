@@ -290,7 +290,8 @@ export async function changeRole(
 }
 
 /**
- * Deletes an account with its sessions, passwords, access and invites in one step (ON DELETE CASCADE).
+ * Deletes an account with its sessions, passwords, access, invites, email settings and the emails still to be
+ * sent about its uploads in one step (ON DELETE CASCADE and a trigger).
  * Better Auth's removeUser needs several, and would end the sessions of a last owner before it fails.
  */
 export async function removePerson(c: Context<OwnerEnv>, userId: string) {

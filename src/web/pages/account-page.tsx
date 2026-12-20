@@ -14,6 +14,7 @@ import { deviceName } from '../lib/device'
 import { errorCodeOf, errorText, signInErrorText } from '../lib/errors'
 import { formatDate } from '../lib/format'
 import { FieldError } from '../components/admin/new-folder-dialog'
+import { NotificationSetting } from '../components/notification-setting'
 import { Badge } from '../components/badge'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { Delayed } from '../components/delayed'
@@ -488,6 +489,7 @@ export function AccountPage(): JSX.Element {
         <div class="flex flex-col gap-10">
           <Profile user={s.user} />
           <Password user={s.user} />
+          <NotificationSetting />
           <Sessions />
         </div>
       </div>

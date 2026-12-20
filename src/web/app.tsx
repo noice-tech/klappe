@@ -9,7 +9,8 @@ import {
   INVITE_PATH,
   SHARED_PATH,
   SIGN_IN_LINK_PATH,
-  TEAM_PATH
+  TEAM_PATH,
+  UNSUBSCRIBE_PATH
 } from '../shared/constants'
 import { parseSharePath } from '../shared/slug'
 import { t } from './i18n'
@@ -27,6 +28,7 @@ import { SharedPage } from './pages/shared-page'
 import { SignInLinkPage } from './pages/sign-in-link-page'
 import { NotFoundPage } from './pages/status-pages'
 import { TeamPage } from './pages/team-page'
+import { UnsubscribePage } from './pages/unsubscribe-page'
 import { queryClient } from './queries/client'
 import { pathname } from './state/router'
 
@@ -71,6 +73,10 @@ function Route(): JSX.Element {
 
   if (path === SIGN_IN_LINK_PATH) {
     return <SignInLinkPage />
+  }
+
+  if (path === UNSUBSCRIBE_PATH) {
+    return <UnsubscribePage />
   }
 
   if (!path.startsWith('/admin/')) {

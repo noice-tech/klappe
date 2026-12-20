@@ -47,6 +47,7 @@ Klappe runs on Cloudflare's free plan and without email. A few features need mor
 | Open folders for anyone with the link |                                         | On       |
 | Sign in with email and password       | Workers Paid plan                       | Off      |
 | Sign in with an emailed link          | Email sending set up on your own domain | On       |
+| Email people when new files arrive    | Email sending set up on your own domain | On       |
 
 ## License
 

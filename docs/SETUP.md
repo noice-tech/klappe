@@ -122,6 +122,7 @@ under **Settings**, where you can switch it on or off:
 | Open folders for anyone with the link |                                         | On       |
 | Sign in with email and password       | Workers Paid plan                       | Off      |
 | Sign in with an emailed link          | Email sending set up on your own domain | On       |
+| Email people when new files arrive    | Email sending set up on your own domain | On       |
 
 All secrets and variables below are under **Workers & Pages → klappe → Settings → Variables and Secrets**. Save
 and deploy after a change.
@@ -144,6 +145,15 @@ Without email, everything else keeps working.
    Klappe shows you the link to send yourself.
 4. On the sign-in page, enter your address and click **Email me a sign-in link**. The link works once, for
    15 minutes. Klappe doesn't say whether an address has an account, so check it if nothing arrives.
+
+### Emails about new files
+
+With email set up, Klappe sends one email a few minutes after an upload, with the folder, the files and a link. You
+and your guests hear about each other's uploads, nobody about their own. Uploads by **someone with the link** are only
+emailed to the team. At first this is on for you and for guests and off for team members. Everyone can change it on
+their **Account** page, for a single folder under **⋯ → Email notifications…** in the folder, or with the link in each
+email. **Settings → Notifications** switches it off for everybody. On the free plan, guests only get these emails if you
+verified their address at Cloudflare (step 3 above).
 
 ### Your own password
 

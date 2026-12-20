@@ -15,6 +15,9 @@ there is none, you run 0.1.0 or older. How to update: [docs/UPDATE.md](docs/UPDA
   folders you already have, so their links keep working.
 - Files show who uploaded them. People with the link can type in a name, which is shown as not verified.
 - An unfinished upload of a signed-in person can only be continued or discarded by that person or by you.
+- Emails about new files: one per upload, a few minutes after its last file, with the folder, the files and a link. On
+  for you and for guests, off for team members. Everyone can turn them off on the account page, for one folder in its
+  menu, or with the link in the email. Needs email sending. Migration `0009`.
 - Accounts: sign in with an emailed link or your own password, see where you are signed in and sign out
   everywhere. The owner password keeps working. **Before updating, add the `BETTER_AUTH_SECRET` secret**, or
   nobody can sign in: see [what each release needs](docs/UPDATE.md#6-what-each-release-needs). Migration `0005`.

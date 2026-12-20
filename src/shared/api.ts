@@ -329,6 +329,22 @@ export interface SharedFolderListDto {
   }[]
 }
 
+/** GET, PUT /api/notifications: emails about new files. */
+export interface NotificationsDto {
+  /**
+   * Why nothing is sent, whatever is chosen. `NO_ADDRESS`: the owner's account has no email address yet.
+   */
+  unavailable: 'NO_EMAIL' | 'SWITCHED_OFF' | 'NO_ADDRESS' | null
+  /** For every folder without a setting of its own. */
+  enabled: boolean
+}
+
+/** GET, PUT /api/s/:code/notifications */
+export interface FolderNotificationsDto extends NotificationsDto {
+  /** null = as set for the account */
+  folder: boolean | null
+}
+
 /**
  * Who uploaded a file, as far as the requester may know. Only the team gets the name of a team member;
  * everybody else gets the instance's display name. Never an id, an email address or an instance role.

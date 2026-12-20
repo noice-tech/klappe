@@ -53,8 +53,9 @@
   // that is set up for it (see docs/SETUP.md).
   "send_email": [{ "name": "EMAIL" }],
   "triggers": {
-    // Hourly cleanup (UTC). Each run does a bounded slice of work (Free plan: 10 ms CPU, small subrequest budget).
-    "crons": ["17 * * * *"]
+    // Hourly cleanup (UTC), and emails about new files every 2 minutes. Each run does a bounded slice of work
+    // (Free plan: 10 ms CPU, small subrequest budget). src/worker/index.ts tells them apart by these strings.
+    "crons": ["17 * * * *", "*/2 * * * *"]
   },
   "observability": {
     "enabled": true,

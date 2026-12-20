@@ -182,6 +182,12 @@ it('accounts: sign in by link, set a password, end sessions, refuse everything e
       enabled: true,
       requires: ['emailBinding'],
       unavailableReason: null
+    },
+    {
+      id: 'notifications',
+      enabled: true,
+      requires: ['emailBinding'],
+      unavailableReason: null
     }
   ])
   expectError(

@@ -167,7 +167,7 @@ async function recheckRole(): Promise<void> {
   const before = session.value?.user
 
   try {
-    const s = await api.session()
+    const s = await api.session(lang.peek())
 
     if (before && s.user?.id === before.id && s.user.role !== before.role) {
       clearServerData()

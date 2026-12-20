@@ -94,8 +94,8 @@ const person = (userId: string) => ({ param: { userId } })
 export const api = {
   branding: (signal?: AbortSignal) =>
     call(client.branding.$get(undefined, { init: { signal } })),
-  session: (signal?: AbortSignal) =>
-    call(client.session.$get(undefined, { init: { signal } })),
+  session: (locale: 'en' | 'de', signal?: AbortSignal) =>
+    call(client.session.$get({ query: { locale } }, { init: { signal } })),
   signInMethods: (signal?: AbortSignal) =>
     call(client['sign-in-methods'].$get(undefined, { init: { signal } })),
 
@@ -174,6 +174,24 @@ export const api = {
 
   sharedFolders: (signal?: AbortSignal) =>
     call(client['shared-folders'].$get(undefined, { init: { signal } })),
+
+  notifications: (signal?: AbortSignal) =>
+    call(client.notifications.$get(undefined, { init: { signal } })),
+  setNotifications: (enabled: boolean) =>
+    call(client.notifications.$put({ json: { enabled } })),
+  folderNotifications: (code: string, signal?: AbortSignal) =>
+    call(
+      client.s[':code'].notifications.$get(share(code), { init: { signal } })
+    ),
+  setFolderNotifications: (code: string, enabled: boolean | null) =>
+    call(
+      client.s[':code'].notifications.$put({
+        ...share(code),
+        json: { enabled }
+      })
+    ),
+  unsubscribe: (token: string) =>
+    call(client.unsubscribe.$post({ query: { token } })),
 
   share: (code: string, signal?: AbortSignal) =>
     call(client.s[':code'].$get(share(code), { init: { signal } })),

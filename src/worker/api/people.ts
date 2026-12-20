@@ -115,6 +115,13 @@ export const folderPeopleRoutes = new Hono<OwnerEnv>()
           set: { role }
         })
 
+      if (locale) {
+        await db
+          .update(user)
+          .set({ locale })
+          .where(and(eq(user.id, account.id), isNull(user.locale)))
+      }
+
       return c.json<InviteResultDto>(
         await sendInvite(c, folder, account.id, locale)
       )

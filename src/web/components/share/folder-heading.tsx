@@ -32,8 +32,9 @@ import { CopyButton } from '../copy-button'
 import { Dialog } from '../dialog'
 import { ExpiryFields, toExpiryInput, type ExpiryValue } from '../expiry-fields'
 import { Icon } from '../icon'
-import { MenuButton } from '../menu'
+import { MenuButton, type MenuItem } from '../menu'
 import { showMeter } from '../progress-bar'
+import { NotificationsDialog } from './notifications-dialog'
 import { btn, btnLead, credit, field, focusRing, titleShare } from '../ui'
 
 const DAY_MS = 86_400_000
@@ -88,11 +89,13 @@ function expiryText(
 const sep = <span aria-hidden="true"> · </span>
 
 export function FolderHeading({
+  code,
   view,
   owner,
   actions,
   note
 }: {
+  code: string
   view: ShareViewDto
   /** Set when the owner is signed in: shows their controls. */
   owner?: OwnerControls
@@ -101,8 +104,15 @@ export function FolderHeading({
   note?: ComponentChildren
 }): JSX.Element {
   const [dialog, setDialog] = useState<
-    'share' | 'settings' | 'newLink' | 'delete' | null
+    'share' | 'settings' | 'notifications' | 'newLink' | 'delete' | null
   >(null)
+
+  const notificationsItem: MenuItem = {
+    label: t('notifications.item'),
+    icon: 'envelope',
+    onSelect: () => setDialog('notifications'),
+    testid: 'folder-notifications'
+  }
 
   const count = view.files.length
   let total = 0
@@ -191,7 +201,9 @@ export function FolderHeading({
 
   return (
     <div class="flex flex-col gap-6">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+      <div
+        class={`flex items-start justify-between gap-4 sm:gap-8 ${owner ? 'max-sm:flex-col' : ''}`}
+      >
         <div class="flex min-w-0 flex-col gap-2">
           <h1
             id="folder-title"
@@ -237,6 +249,7 @@ export function FolderHeading({
                   onSelect: () => setDialog('settings'),
                   testid: 'owner-link-settings'
                 },
+                notificationsItem,
                 {
                   label: t('ownerBar.deleteFolderItem'),
                   icon: 'trash',
@@ -248,6 +261,16 @@ export function FolderHeading({
             />
           </div>
         )}
+        {view.viewer.kind === 'guest' && (
+          <div class="shrink-0 sm:mt-1">
+            <MenuButton
+              label={t('ownerBar.more')}
+              testid="guest-menu"
+              class="sm:size-9"
+              items={[notificationsItem]}
+            />
+          </div>
+        )}
       </div>
       {actions && (
         <div class="flex flex-col gap-3">
@@ -256,6 +279,9 @@ export function FolderHeading({
         </div>
       )}
 
+      {dialog === 'notifications' && (
+        <NotificationsDialog code={code} onClose={() => setDialog(null)} />
+      )}
       {owner && dialog === 'share' && (
         <ShareDialog
           folder={{

@@ -1,6 +1,6 @@
 /**
  * "/admin/settings" — display name, logo, accent color, defaults for new folders, instance cap,
- * ZIP timezone, sign-in features and current usage. Branding changes apply to the page immediately after saving.
+ * ZIP timezone, optional features and current usage. Branding changes apply to the page immediately after saving.
  * Layout: sections on the paper (h2 + one sentence left, fields right), and a save row
  * that turns sticky while the form has unsaved changes.
  */
@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/preact-query'
 import type { JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import type { SettingsDto } from '../../shared/api'
+import type { FeatureId } from '../../shared/features'
 import type { SettingsUpdateRequest } from '../../shared/schemas'
 import {
   LOGO_CONTENT_TYPES,
@@ -46,6 +47,16 @@ import { showToast } from '../state/toast'
 import { handleOwnerError, useOwnerPage } from '../state/session'
 
 const GB = 1e9
+
+type FeatureGroup = 'sharing' | 'signIn' | 'notifications'
+
+const FEATURE_GROUP: Record<FeatureId, FeatureGroup> = {
+  anyoneWithLink: 'sharing',
+  passwordSignIn: 'signIn',
+  magicLink: 'signIn',
+  notifications: 'notifications'
+}
+
 const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
 
 interface Form {
@@ -687,7 +698,7 @@ export function SettingsPage(): JSX.Element {
             <StorageCost />
           </Section>
 
-          {(['sharing', 'signIn'] as const).map((group) => (
+          {(['sharing', 'signIn', 'notifications'] as const).map((group) => (
             <Section
               key={group}
               id={`${id}-${group}`}
@@ -696,7 +707,7 @@ export function SettingsPage(): JSX.Element {
             >
               <FeatureSwitches
                 features={settings.features.filter(
-                  (f) => (f.id === 'anyoneWithLink') === (group === 'sharing')
+                  (f) => FEATURE_GROUP[f.id] === group
                 )}
                 edits={featureEdits}
                 onEdit={(feature, enabled) =>

@@ -11,7 +11,9 @@ import {
 } from '../../src/shared/features'
 import { scripts } from '../../package.json'
 import viteConfig from '../../vite.config.ts?raw'
+import wrangler from '../../wrangler.jsonc?raw'
 import { de } from '../../src/web/i18n/de'
+import { NOTIFICATIONS_CRON } from '../../src/worker/lib/notifications'
 import { en } from '../../src/web/i18n/en'
 
 const NEEDS_EN = {
@@ -62,4 +64,8 @@ it('deploys the directory that is built, whatever the Worker is called', () => {
   const configs = [...scripts.deploy.matchAll(/dist\/(\w+)\/wrangler\.json/g)]
   expect(configs.map((m) => m[1])).toEqual([name, name])
   expect(scripts.deploy).toMatch(/^wrangler deploy --dry-run /)
+})
+
+it('runs the cron that sends notifications', () => {
+  expect(wrangler).toContain(JSON.stringify(NOTIFICATIONS_CRON))
 })

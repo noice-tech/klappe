@@ -91,12 +91,15 @@ const features = {
   'feature.passwordSignIn': FEATURES.passwordSignIn.label,
   'feature.magicLink': FEATURES.magicLink.label,
   'feature.anyoneWithLink': FEATURES.anyoneWithLink.label,
+  'feature.notifications': FEATURES.notifications.label,
   'featureHint.passwordSignIn':
     'Everyone sets their own password on the account page.',
   'featureHint.magicLink':
     'Klappe emails a link that works once, for 15 minutes.',
   'featureHint.anyoneWithLink':
     'You decide for each folder. Switched off here, every folder opens only for people it is shared with, links you already sent included. Switch it on again and each folder is as before.',
+  'featureHint.notifications':
+    'One email a few minutes after an upload, to the team and to the guests of the folder. Everyone can turn it off for themselves.',
   'featureUnavailable.EMAIL_BINDING_MISSING':
     'This instance has no email binding. Add "send_email" to wrangler.jsonc and deploy again.',
   'featureUnavailable.EMAIL_FROM_MISSING':
@@ -150,6 +153,7 @@ export const en = {
 
   'toast.saved': 'Settings saved.',
   'toast.saveFailed': 'Couldn’t save. Please try again.',
+  'toast.notificationsSaved': 'Notifications saved.',
   'toast.nameSaved': 'Name saved.',
   'toast.passwordSaved': 'Password saved.',
   'toast.newLink': 'New link created. The old link no longer works.',
@@ -360,6 +364,8 @@ export const en = {
   'settings.sharing': 'Sharing',
   'settings.sharingDesc': 'Who can open your folders.',
   ...features,
+  'settings.notifications': 'Notifications',
+  'settings.notificationsDesc': 'Emails that Klappe sends by itself.',
 
   'account.title': 'Account',
   'account.profile': 'Profile',
@@ -385,6 +391,35 @@ export const en = {
   'account.passwordMismatch': 'The two new passwords are not the same.',
   'account.passwordSet': 'Set password',
   'account.passwordChange': 'Change password',
+  'notifications.title': 'Notifications',
+  'notifications.desc':
+    'One email for everything someone uploads in one go, never for your own uploads.',
+  'notifications.label': 'Email me when new files arrive',
+  'notifications.hint':
+    'Applies to every folder you can open, unless you chose something else in the folder’s menu.',
+  'notifications.unavailable.NO_EMAIL':
+    'Not available: this Klappe isn’t set up to send emails.',
+  'notifications.unavailable.SWITCHED_OFF':
+    'Not available: notifications are switched off on this Klappe.',
+  'notifications.unavailable.NO_ADDRESS':
+    'Not available: your account has no email address yet.',
+  'notifications.item': 'Email notifications…',
+  'notifications.folderTitle': 'Email notifications',
+  'notifications.folderLabel': 'When new files arrive in this folder',
+  'notifications.asAccountOn': 'As set in my account (on)',
+  'notifications.asAccountOff': 'As set in my account (off)',
+  'notifications.on': 'Email me',
+  'notifications.off': 'Don’t email me',
+  'unsubscribe.title': 'Turn off emails',
+  'unsubscribe.body':
+    'Press the button and you won’t get emails about new files in this folder any more.',
+  'unsubscribe.button': 'Turn off emails for this folder',
+  'unsubscribe.done':
+    'Done. You won’t get emails about new files in this folder any more.',
+  'unsubscribe.back':
+    'To turn them on again, open the folder and choose “Email notifications” in its menu.',
+  'unsubscribe.invalid':
+    'This link doesn’t work any more. Sign in and turn the emails off on your account page.',
   'account.sessions': 'Active sessions',
   'account.sessionsDesc':
     'Browsers where you are signed in. A session ends after a year without a visit.',

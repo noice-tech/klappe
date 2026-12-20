@@ -1,12 +1,13 @@
 /** Who is signed in, how one can sign in, and what the account page shows. */
 import { queryOptions } from '@tanstack/preact-query'
+import { lang } from '../i18n'
 import { api } from '../lib/api-client'
 import { authClient } from '../lib/auth-client'
 
 export const sessionQuery = () =>
   queryOptions({
     queryKey: ['session'],
-    queryFn: ({ signal }) => api.session(signal)
+    queryFn: ({ signal }) => api.session(lang.peek(), signal)
   })
 
 export const signInMethodsQuery = () =>

@@ -6,6 +6,7 @@
 import type { JSX } from 'preact'
 import IArrowDownTray from '~icons/heroicons/arrow-down-tray-16-solid'
 import IArrowUpTray from '~icons/heroicons/arrow-up-tray-16-solid'
+import IEnvelope from '~icons/heroicons/envelope-16-solid'
 import IFolder from '~icons/heroicons/folder-16-solid'
 import IFolderPlus from '~icons/heroicons/folder-plus-16-solid'
 import IPencil from '~icons/heroicons/pencil-16-solid'
@@ -43,6 +44,7 @@ import IEllipsisHorizontal from '~icons/heroicons/ellipsis-horizontal-16-solid'
 const icons = {
   'arrow-down-tray': IArrowDownTray,
   'arrow-up-tray': IArrowUpTray,
+  envelope: IEnvelope,
   folder: IFolder,
   'folder-plus': IFolderPlus,
   pencil: IPencil,

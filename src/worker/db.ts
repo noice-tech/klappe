@@ -115,7 +115,9 @@ export const files = sqliteTable('files', {
   /** Typed by someone with the link, checked by nobody. */
   uploaderName: text(),
   renamedFrom: text(),
-  createdAt: integer().notNull()
+  createdAt: integer().notNull(),
+  /** Announced together (lib/notifications.ts). The batch is gone once its emails are sent. */
+  notificationBatchId: text()
 })
 
 export const uploads = sqliteTable('uploads', {
@@ -193,7 +195,16 @@ export const user = sqliteTable('user', {
   banReason: text(),
   banExpires: timestamp(),
   /** Someone signed in to this account at least once. Better Auth does not know this column. */
-  signedIn: integer({ mode: 'boolean' }).notNull().default(false)
+  signedIn: integer({ mode: 'boolean' }).notNull().default(false),
+  /** Language of emails. Better Auth does not know this column either. */
+  locale: text().$type<'en' | 'de'>()
+})
+
+/** Emails about new files. `folderId` null is the account's setting. */
+export const notificationPrefs = sqliteTable('notification_prefs', {
+  userId: text().notNull(),
+  folderId: text(),
+  enabled: integer({ mode: 'boolean' }).notNull()
 })
 
 export const session = sqliteTable('session', {

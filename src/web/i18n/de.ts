@@ -126,6 +126,7 @@ export const de: Record<MessageKey, string> = {
   'toast.saved': 'Einstellungen gespeichert.',
   'toast.saveFailed':
     'Speichern fehlgeschlagen. Bitte versuchen Sie es erneut.',
+  'toast.notificationsSaved': 'Benachrichtigungen gespeichert.',
   'toast.nameSaved': 'Name gespeichert.',
   'toast.passwordSaved': 'Passwort gespeichert.',
   'toast.newLink':
@@ -340,6 +341,11 @@ export const de: Record<MessageKey, string> = {
     'Braucht den Tarif Workers Paid. Klappe kann Ihren Tarif nicht prüfen: Im kostenlosen Tarif kann die Anmeldung mit Passwort scheitern.',
   'settings.sharing': 'Teilen',
   'settings.sharingDesc': 'Wer Ihre Ordner öffnen kann.',
+  'settings.notifications': 'Benachrichtigungen',
+  'settings.notificationsDesc': 'E-Mails, die Klappe von selbst verschickt.',
+  'feature.notifications': 'E-Mail bei neuen Dateien',
+  'featureHint.notifications':
+    'Eine E-Mail ein paar Minuten nach einem Upload, an das Team und die Gäste des Ordners. Alle können sie für sich ausschalten.',
   'feature.passwordSignIn': 'Anmelden mit E-Mail und Passwort',
   'feature.magicLink': 'Anmelden mit einem Link per E-Mail',
   'feature.anyoneWithLink': 'Ordner für alle mit dem Link öffnen',
@@ -380,6 +386,35 @@ export const de: Record<MessageKey, string> = {
     'Die beiden neuen Passwörter stimmen nicht überein.',
   'account.passwordSet': 'Passwort festlegen',
   'account.passwordChange': 'Passwort ändern',
+  'notifications.title': 'Benachrichtigungen',
+  'notifications.desc':
+    'Eine E-Mail für alles, was jemand auf einmal hochlädt, nie für Ihre eigenen Uploads.',
+  'notifications.label': 'E-Mail bei neuen Dateien',
+  'notifications.hint':
+    'Gilt für alle Ordner, die Sie öffnen können, außer Sie haben im Menü eines Ordners etwas anderes gewählt.',
+  'notifications.unavailable.NO_EMAIL':
+    'Nicht verfügbar: Für dieses Klappe ist kein E-Mail-Versand eingerichtet.',
+  'notifications.unavailable.SWITCHED_OFF':
+    'Nicht verfügbar: Benachrichtigungen sind für dieses Klappe ausgeschaltet.',
+  'notifications.unavailable.NO_ADDRESS':
+    'Nicht verfügbar: Ihr Konto hat noch keine E-Mail-Adresse.',
+  'notifications.item': 'Benachrichtigungen …',
+  'notifications.folderTitle': 'E-Mail-Benachrichtigungen',
+  'notifications.folderLabel': 'Bei neuen Dateien in diesem Ordner',
+  'notifications.asAccountOn': 'Wie in meinem Konto (an)',
+  'notifications.asAccountOff': 'Wie in meinem Konto (aus)',
+  'notifications.on': 'E-Mail schicken',
+  'notifications.off': 'Keine E-Mail schicken',
+  'unsubscribe.title': 'E-Mails ausschalten',
+  'unsubscribe.body':
+    'Klicken Sie auf die Schaltfläche, um keine E-Mails über neue Dateien in diesem Ordner mehr zu erhalten.',
+  'unsubscribe.button': 'E-Mails für diesen Ordner ausschalten',
+  'unsubscribe.done':
+    'Erledigt. Sie erhalten keine E-Mails über neue Dateien in diesem Ordner mehr.',
+  'unsubscribe.back':
+    'Um sie wieder einzuschalten, öffnen Sie den Ordner und wählen Sie in seinem Menü „Benachrichtigungen“.',
+  'unsubscribe.invalid':
+    'Dieser Link funktioniert nicht mehr. Melden Sie sich an und schalten Sie die E-Mails auf Ihrer Kontoseite aus.',
   'account.sessions': 'Aktive Sitzungen',
   'account.sessionsDesc':
     'Browser, in denen Sie angemeldet sind. Eine Sitzung endet nach einem Jahr ohne Besuch.',

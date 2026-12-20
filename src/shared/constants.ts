@@ -146,6 +146,18 @@ export const SHARED_PATH = '/shared'
 export const INVITE_PATH = '/invite'
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
+/** The page an unsubscribe link opens, `<path>#token=<token>`. Only its button unsubscribes. */
+export const UNSUBSCRIBE_PATH = '/unsubscribe'
+
+/** Takes `?token=<token>`. Mail providers post here by themselves (List-Unsubscribe). */
+export const UNSUBSCRIBE_API_PATH = '/api/unsubscribe'
+
+/** An email about new files goes out once no file arrived for this long (checked every 2 minutes). */
+export const NOTIFY_QUIET_MS = 3 * 60 * 1000
+
+/** An unfinished upload holds the email back while it made progress this recently. */
+export const NOTIFY_STALLED_MS = 15 * 60 * 1000
+
 /** Identifies the uploading browser; renewed on every folder view (browsers cap cookies at 400 days). */
 export const UPLOADER_TTL_MS = 400 * 24 * 60 * 60 * 1000
 export const UPLOADER_COOKIE = 'klappe_uploader'

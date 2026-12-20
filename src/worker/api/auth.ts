@@ -2,11 +2,12 @@
  * Sign-in and sessions. Better Auth answers under /auth, but only for the routes listed here: its other
  * endpoints (sign-up, changing the email, the whole admin API, ...) do not exist over HTTP.
  */
+import { and, eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { SessionDto, SignInMethodsDto } from '../../shared/api'
 import type { FeatureId } from '../../shared/features'
-import { signInLinkSchema } from '../../shared/schemas'
-import { loadSettings } from '../db'
+import { sessionQuerySchema, signInLinkSchema } from '../../shared/schemas'
+import { loadSettings, user as users } from '../db'
 import type { AppEnv } from '../env'
 import { authNotConfigured, hasSessionCookie, rateLimited } from '../lib/access'
 import {
@@ -17,6 +18,7 @@ import {
 } from '../lib/auth'
 import { ApiError } from '../lib/errors'
 import { featureActive } from '../lib/features'
+import { valid } from '../lib/validate'
 
 /** Method and exact path below /api/auth, with the feature that must be on. */
 const ROUTES: Record<string, FeatureId | null> = {
@@ -103,7 +105,8 @@ export const authRoutes = new Hono<AppEnv>()
 
     return res
   })
-  .get('/session', async (c) => {
+  .get('/session', valid('query', sessionQuerySchema), async (c) => {
+    const { locale } = c.req.valid('query')
     let user: SessionUser | null = null
 
     if (auth && hasSessionCookie(c)) {
@@ -117,6 +120,17 @@ export const authRoutes = new Hono<AppEnv>()
       }
 
       user = response && toSessionUser(response.user)
+
+      if (user && locale) {
+        c.executionCtx.waitUntil(
+          c.var.db
+            .update(users)
+            .set({ locale })
+            .where(
+              and(eq(users.id, user.id), sql`${users.locale} IS NOT ${locale}`)
+            )
+        )
+      }
     }
 
     return c.json<SessionDto>({

@@ -11,12 +11,18 @@ import {
   ACCOUNT_PATH,
   INVITE_PATH,
   SHARED_PATH,
-  SIGN_IN_LINK_PATH
+  SIGN_IN_LINK_PATH,
+  UNSUBSCRIBE_API_PATH,
+  UNSUBSCRIBE_PATH
 } from '../shared/constants'
 import { parseSharePath, sharePath } from '../shared/slug'
 import { authRoutes } from './api/auth'
 import { dirRoutes } from './api/dirs'
 import { folderRoutes } from './api/folders'
+import {
+  folderNotificationRoutes,
+  notificationRoutes
+} from './api/notifications'
 import { folderPeopleRoutes, guestRoutes } from './api/people'
 import { settingsRoutes } from './api/settings'
 import { shareRoutes } from './api/share'
@@ -27,6 +33,7 @@ import { getDb } from './db'
 import { IS_DEV, type AppEnv, type Env } from './env'
 import { currentUser, folderViewer, lookupFolder } from './lib/access'
 import { ApiError, errorResponse, mapD1Error, r2ErrorCode } from './lib/errors'
+import { NOTIFICATIONS_CRON, sendNotifications } from './lib/notifications'
 
 const SHELL_CSP = {
   defaultSrc: ["'self'"],
@@ -48,17 +55,22 @@ const APP_PATHS = new Set([
   ACCOUNT_PATH,
   INVITE_PATH,
   SHARED_PATH,
-  SIGN_IN_LINK_PATH
+  SIGN_IN_LINK_PATH,
+  UNSUBSCRIBE_PATH
 ])
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
-/** A browser always sends Origin on writes; refuse any that is not this site (any content type). */
+/**
+ * A browser always sends Origin on writes; refuse any that is not this site (any content type).
+ * Unsubscribing is meant to work from a mail provider's site and needs no cookie.
+ */
 const sameOriginWrites = createMiddleware<AppEnv>(async (c, next) => {
   const origin = c.req.header('origin')
 
   if (
     !READ_METHODS.has(c.req.method) &&
+    c.req.path !== UNSUBSCRIBE_API_PATH &&
     origin !== undefined &&
     origin !== new URL(c.req.url).origin
   ) {
@@ -108,9 +120,11 @@ const api = new Hono<AppEnv>()
   .route('/', folderPeopleRoutes)
   .route('/', teamRoutes)
   .route('/', guestRoutes)
+  .route('/', notificationRoutes)
   .route('/', shareRoutes)
   .route('/', uploadRoutes)
   .route('/', dirRoutes)
+  .route('/', folderNotificationRoutes)
   .all('*', () => {
     throw new ApiError(404, 'NOT_FOUND', 'Unknown API route')
   })
@@ -263,17 +277,24 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ) {
+    const notify = controller.cron === NOTIFICATIONS_CRON
+    const event = notify ? 'notifications' : 'cleanup'
+
+    const run = notify
+      ? sendNotifications(env, controller.scheduledTime)
+      : runCleanup(env, controller.scheduledTime)
+
     ctx.waitUntil(
-      runCleanup(env, controller.scheduledTime).then(
+      run.then(
         (report) =>
           console.log(
             JSON.stringify({
-              event: 'cleanup',
+              event,
               scheduledTime: controller.scheduledTime,
               ...report
             })
           ),
-        (e: unknown) => console.error('cleanup failed', e)
+        (e: unknown) => console.error(`${event} failed`, e)
       )
     )
   }

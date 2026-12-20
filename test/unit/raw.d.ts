@@ -3,6 +3,11 @@ declare module '*.md?raw' {
   export default text
 }
 
+declare module '*.jsonc?raw' {
+  const text: string
+  export default text
+}
+
 declare module '*.ts?raw' {
   const text: string
   export default text

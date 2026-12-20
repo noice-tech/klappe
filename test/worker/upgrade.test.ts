@@ -35,6 +35,8 @@ async function reset() {
 
   for (const table of [
     'team_invites',
+    'notification_prefs',
+    'notification_batches',
     'folder_invites',
     'folder_access',
     'upload_parts',

@@ -35,6 +35,11 @@ export const FEATURES = {
     label: 'Sign in with an emailed link',
     requires: ['emailBinding'],
     default: true
+  },
+  notifications: {
+    label: 'Email people when new files arrive',
+    requires: ['emailBinding'],
+    default: true
   }
 } as const satisfies Record<string, FeatureDefinition>
 

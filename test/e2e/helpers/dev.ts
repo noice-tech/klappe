@@ -65,3 +65,20 @@ export async function runSql(base: string, sql: string): Promise<void> {
     body: JSON.stringify({ sql })
   })
 }
+
+/** Runs the cron for emails about new files as if it were `minutes` later, so no test waits for the quiet period. */
+export async function sendNotifications(
+  base: string,
+  minutes = 6
+): Promise<void> {
+  const query = new URLSearchParams({
+    cron: '*/2 * * * *',
+    time: String(Date.now() + minutes * 60_000)
+  })
+
+  const res = await fetch(new URL(`/cdn-cgi/local/scheduled?${query}`, base))
+
+  if (!res.ok) {
+    throw new Error(`cron: HTTP ${res.status}`)
+  }
+}

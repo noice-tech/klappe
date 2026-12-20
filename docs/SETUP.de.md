@@ -132,6 +132,7 @@ zeigt Klappe unter **Einstellungen**; dort schaltest du es ein oder aus:
 | Ordner für alle mit dem Link öffnen |                                        | An      |
 | Anmelden mit E-Mail und Passwort    | Tarif Workers Paid                     | Aus     |
 | Anmelden mit einem Link per E-Mail  | E-Mail-Versand über eine eigene Domain | An      |
+| E-Mail bei neuen Dateien            | E-Mail-Versand über eine eigene Domain | An      |
 
 Alle Secrets und Variablen unten findest du unter **Workers & Pages → klappe → Settings → Variables and Secrets**.
 Nach einer Änderung speichern und deployen.
@@ -156,6 +157,15 @@ E-Mail funktioniert alles andere weiter.
 4. Gib auf der Anmeldeseite deine Adresse ein und klicke auf **Anmeldelink per E-Mail senden**. Der Link gilt
    15 Minuten und nur einmal. Klappe verrät nicht, ob es zu einer Adresse ein Konto gibt. Prüfe sie also, wenn nichts
    ankommt.
+
+### E-Mails bei neuen Dateien
+
+Ist E-Mail eingerichtet, schickt Klappe ein paar Minuten nach einem Upload eine E-Mail mit dem Ordner, den Dateien und
+einem Link. Du und deine Gäste erfahren so von den Uploads der anderen, niemand von den eigenen. Uploads von **jemandem
+mit dem Link** meldet Klappe nur dem Team. Anfangs ist das für dich und für Gäste an und für Teammitglieder aus. Alle
+können es auf ihrer Seite **Konto** ändern, für einen einzelnen Ordner unter **⋯ → Benachrichtigungen …** im Ordner oder
+über den Link in jeder E-Mail. Unter **Einstellungen → Benachrichtigungen** schaltest du es für alle aus. Im kostenlosen Tarif
+bekommen Gäste diese E-Mails nur, wenn du ihre Adresse bei Cloudflare bestätigt hast (Schritt 3 oben).
 
 ### Dein eigenes Passwort
 

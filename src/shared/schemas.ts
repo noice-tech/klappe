@@ -74,6 +74,20 @@ export const teamInviteSchema = inviteSchema.extend({
   role: z.enum(TEAM_ROLES)
 })
 
+/** Sent when the app loads, for the language of later emails. */
+export const sessionQuerySchema = z.object({ locale })
+
+export const unsubscribeSchema = z.object({
+  token: z.string().max(200).default('')
+})
+
+export const notificationsSchema = z.object({ enabled: z.boolean() })
+
+/** null = as set for the account */
+export const folderNotificationsSchema = z.object({
+  enabled: z.boolean().nullable()
+})
+
 export const resendInviteSchema = z.object({ locale })
 
 export const changeRoleSchema = z.object({
