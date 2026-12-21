@@ -2,6 +2,7 @@
  * Locale-aware formatting for sizes, dates, durations.
  * Sizes use decimal units like macOS Finder (1 kB = 1000 B). Formatters are cached per locale.
  */
+import type { UsdRange } from '../../shared/constants'
 import { locale, t } from '../i18n'
 
 const UNITS = ['B', 'kB', 'MB', 'GB', 'TB', 'PB'] as const
@@ -75,6 +76,31 @@ export function formatPercent(fraction: number): string {
   }
 
   return f.format(Math.min(1, Math.max(0, fraction)))
+}
+
+/** "US$18.32" / "18,32 $"; up to four decimals for unit prices ("US$0.0185"). */
+export function formatUsd(usd: number): string {
+  return usdFormat().format(usd)
+}
+
+/** "US$15.00 – US$18.50", or one amount when both are the same. */
+export const formatUsdRange = ({ min, max }: UsdRange): string =>
+  min === max ? formatUsd(min) : usdFormat().formatRange(min, max)
+
+function usdFormat(): Intl.NumberFormat {
+  const key = `${locale()}|usd`
+  let f = numberFormats.get(key)
+
+  if (!f) {
+    f = new Intl.NumberFormat(locale(), {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 4
+    })
+    numberFormats.set(key, f)
+  }
+
+  return f
 }
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
@@ -154,6 +180,17 @@ export function formatDuration(seconds: number): string {
   }
 
   return t('format.days', { d: Math.round(hours / 24) })
+}
+
+/** Position in a video: "1:23", "1:02:03". */
+export function formatTimecode(seconds: number): string {
+  const s = Math.floor(seconds)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const minutes = Math.floor(s / 60)
+
+  return minutes < 60
+    ? `${minutes}:${pad(s % 60)}`
+    : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(s % 60)}`
 }
 
 /** CRC-32 as 8 lowercase hex digits. */

@@ -8,6 +8,8 @@
  *     brings it back, "New link" invalidates the old link at once, "Delete folder" removes it.
  */
 import { readFile } from 'node:fs/promises'
+import pkg from '../../package.json' with { type: 'json' }
+import { SESSION_COOKIE } from '../../src/shared/constants'
 import { errorCodeOf } from './helpers/api'
 import { ownerPassword, uniqueName } from './helpers/env'
 import { seedFile } from './helpers/seed'
@@ -16,7 +18,8 @@ import {
   createFolderViaUi,
   expectFileTree,
   loginViaUi,
-  openShare
+  openShare,
+  submitOwnerPassword
 } from './helpers/ui'
 import { sleep } from './helpers/util'
 
@@ -35,10 +38,10 @@ test.describe('owner', () => {
       ok: true
     })
     const session = await guestApi.session()
-    expect(session.authenticated).toBe(false)
+    expect(session.user).toBeNull()
     expect(
-      session.loginAvailable,
-      'OWNER_PASSWORD must be set in .dev.vars'
+      session.authConfigured && session.ownerPasswordSet,
+      'OWNER_PASSWORD and BETTER_AUTH_SECRET must be set in .dev.vars'
     ).toBe(true)
     const brandingRes = await guestApi.fetch('/api/branding')
     expect(brandingRes.status).toBe(200)
@@ -66,16 +69,14 @@ test.describe('owner', () => {
     const page = await (await newContext()).newPage()
     await page.goto('/admin')
     await page.waitForURL((u) => u.pathname === '/admin/login')
-    await expect(page.getByTestId('login-password')).toBeFocused()
-    await page.getByTestId('login-password').fill('definitely-not-the-password')
-    await page.getByTestId('login-submit').click()
+    await submitOwnerPassword(page, 'definitely-not-the-password')
     await expect(page.getByTestId('login-error')).toBeVisible()
     await expect(page).toHaveURL(/\/admin\/login(\?.*)?$/)
 
     await loginViaUi(page, ownerPassword())
 
     const cookie = (await page.context().cookies()).find(
-      (c) => c.name === 'klappe_owner'
+      (c) => c.name === SESSION_COOKIE
     )
 
     expect(cookie, 'owner session cookie').toBeDefined()
@@ -163,6 +164,10 @@ test.describe('owner', () => {
 
     try {
       await page.goto('/admin/settings')
+      await expect(page.getByTestId('app-version')).toContainText(
+        `Klappe ${pkg.version}`
+      )
+      await expect(page.getByTestId('storage-cost-usd')).toContainText('$')
       await page.getByTestId('settings-display-name').fill(displayName)
       await page.getByTestId('settings-save').click()
       await expect
@@ -211,10 +216,9 @@ test.describe('owner', () => {
     await expect
       .poll(
         async () =>
-          (await page.request.get('/api/owner/session').then((r) => r.json()))
-            .authenticated
+          (await page.request.get('/api/session').then((r) => r.json())).user
       )
-      .toBe(false)
+      .toBeNull()
     await page.goto('/admin')
     await page.waitForURL((u) => u.pathname === '/admin/login')
     await openShare(page, seven.shareUrl)
@@ -275,7 +279,8 @@ test.describe('owner', () => {
       ['DELETE', `/api/admin/folders/${a.id}`],
       ['POST', `/api/admin/folders/${a.id}/regenerate-code`],
       ['DELETE', `/api/admin/folders/${a.id}/files/${fileA.id}`],
-      ['GET', '/api/admin/settings']
+      ['GET', '/api/admin/settings'],
+      ['GET', '/api/admin/storage-cost']
     ] as const) {
       const r = await guestApi.json(
         method,
@@ -288,16 +293,16 @@ test.describe('owner', () => {
     }
 
     const forged = await guestApi.json('GET', '/api/admin/folders', undefined, {
-      cookie: 'klappe_owner=v1.1.0.9999999999999.AAAA'
+      cookie: `${SESSION_COOKIE}=forged.AAAA`
     })
 
     expect(forged.status).toBe(401)
     const guestView = await guestApi.share(a.code)
-    expect(guestView.isOwner).toBe(false)
-    expect(guestView.ownerFolderId).toBeUndefined()
+    expect(guestView.viewer.kind).toBe('link')
+    expect(guestView.manage).toBeUndefined()
     const ownerView = await owner.share(a.code)
-    expect(ownerView.isOwner).toBe(true)
-    expect(ownerView.ownerFolderId).toBe(a.id)
+    expect(ownerView.viewer.kind).toBe('team')
+    expect(ownerView.manage?.folderId).toBe(a.id)
 
     const csrf = await owner.fetch(`/api/admin/folders/${a.id}`, {
       method: 'DELETE',

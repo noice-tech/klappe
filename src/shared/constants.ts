@@ -112,9 +112,51 @@ export const DOWNLOAD_DEFAULTS = {
  */
 export const ZIP_MAX_FILES_PER_ARCHIVE = 900
 
-/** Owner session lifetime. */
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
-export const SESSION_COOKIE = 'klappe_owner'
+/** Sliding: coming back within a year renews it. */
+export const SESSION_TTL_SECONDS = 365 * 24 * 60 * 60
+
+/** On https the name is prefixed with `__Secure-`. */
+export const SESSION_COOKIE = 'klappe.session_token'
+
+/** Better Auth's defaults. */
+export const MIN_PASSWORD_LENGTH = 8
+export const MAX_PASSWORD_LENGTH = 128
+
+export const MAGIC_LINK_TTL_SECONDS = 15 * 60
+
+/**
+ * The page an emailed sign-in link opens: `<path>?next=<path>#token=<token>`. It signs in only when the
+ * person presses the button (POST /api/auth/magic-link/verify), because mail scanners open links.
+ */
+export const SIGN_IN_LINK_PATH = '/sign-in/link'
+export const ACCOUNT_PATH = '/account'
+
+export const TEAM_PATH = '/admin/settings/team'
+
+/** The account OWNER_PASSWORD and OWNER_EMAIL belong to, while it is an owner. Migration 0005 uses the id too. */
+export const OWNER_ID = 'owner'
+
+/** Stands in until OWNER_EMAIL is set. `.invalid` never receives mail. */
+export const PLACEHOLDER_EMAIL = 'owner@klappe.invalid'
+
+/** Where guests find the folders shared with them. */
+export const SHARED_PATH = '/shared'
+
+/** The page an invite link opens, `<path>#token=<token>`. Like SIGN_IN_LINK_PATH, only its button signs in. */
+export const INVITE_PATH = '/invite'
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The page an unsubscribe link opens, `<path>#token=<token>`. Only its button unsubscribes. */
+export const UNSUBSCRIBE_PATH = '/unsubscribe'
+
+/** Takes `?token=<token>`. Mail providers post here by themselves (List-Unsubscribe). */
+export const UNSUBSCRIBE_API_PATH = '/api/unsubscribe'
+
+/** An email about new files goes out once no file arrived for this long (checked every 2 minutes). */
+export const NOTIFY_QUIET_MS = 3 * 60 * 1000
+
+/** An unfinished upload holds the email back while it made progress this recently. */
+export const NOTIFY_STALLED_MS = 15 * 60 * 1000
 
 /** Identifies the uploading browser; renewed on every folder view (browsers cap cookies at 400 days). */
 export const UPLOADER_TTL_MS = 400 * 24 * 60 * 60 * 1000
@@ -123,8 +165,38 @@ export const UPLOADER_COOKIE = 'klappe_uploader'
 /** Files deleted per request; the browser splits bigger folders (D1 and R2 calls stay bounded). */
 export const MAX_FILES_PER_DELETE = 500
 
+/** Files moved per request; the browser splits bigger selections. */
+export const MAX_FILES_PER_MOVE = 500
+
+export const MAX_COMMENT_LENGTH = 2000
+
+/** Far beyond any recording; the Worker does not know how long a video is. */
+export const MAX_TIMECODE_MS = 100 * 60 * 60 * 1000
+
 /** Upload sessions idle longer than this are aborted by the cron. */
 export const UPLOAD_IDLE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * An upload that made progress this recently is in progress: its folder cannot be renamed, moved or deleted.
+ * Long enough for a 90 MB part on a slow connection and for a break in the upload.
+ */
+export const UPLOAD_ACTIVE_MS = 60 * 60 * 1000
+
+/**
+ * An upload without progress for this long shows as stalled. Progress is a completed part: four parts of
+ * 16 MiB at a time take longer than this below about 4.5 Mbit/s, so a slow upload can look stalled
+ * between two parts.
+ */
+export const UPLOAD_STALLED_MS = 2 * 60 * 1000
+
+/** Paths a page asks about per progress request; it finds out about more by loading the folder again. */
+export const MAX_WAITING_FOR = 20
+
+/**
+ * A folder also counts as being uploaded into for this long after a file arrived in it: the browser announces
+ * the next file only then, so between two files the server sees no upload.
+ */
+export const UPLOAD_GAP_MS = 15 * 1000
 
 /**
  * The cron only processes r2_deletions / folder_purges rows older than this, so a part that was
@@ -154,3 +226,44 @@ export const ACTIVITY_DEBOUNCE_MS = 10 * 60 * 1000
  */
 export const D1_FREE_ROWS_WRITTEN_PER_DAY = 100_000
 export const D1_FREE_ROWS_READ_PER_DAY = 5_000_000
+
+/** A folder expiring within this time counts as "about to expire". */
+export const EXPIRES_SOON_MS = 3 * 24 * 60 * 60 * 1000
+
+/**
+ * R2 Standard storage price (R2_PRICING_URL, checked 2026-12-20): $0.015 per GB-month after a free
+ * 10 GB-month, rising to $0.0185. Subscriptions from 2027 on pay the new price at once, older ones from
+ * 2027-03-15. Per TB so that the numbers stay exact in binary.
+ */
+export const R2_PRICING_URL = 'https://developers.cloudflare.com/r2/pricing/'
+export const R2_FREE_GB_MONTH = 10
+export const R2_OLD_USD_PER_TB_MONTH = 15
+export const R2_USD_PER_TB_MONTH = 18.5
+export const R2_PRICE_CHANGES_AT = Date.UTC(2027, 0, 1)
+export const R2_OLD_PRICE_ENDS_AT = Date.UTC(2027, 2, 15)
+
+/** `min` and `max` differ while the price depends on when the subscription started. */
+export interface UsdRange {
+  min: number
+  max: number
+}
+
+export const storageUsdPerTb = (now: number): UsdRange => ({
+  min:
+    now < R2_OLD_PRICE_ENDS_AT ? R2_OLD_USD_PER_TB_MONTH : R2_USD_PER_TB_MONTH,
+  max: now < R2_PRICE_CHANGES_AT ? R2_OLD_USD_PER_TB_MONTH : R2_USD_PER_TB_MONTH
+})
+
+/**
+ * Storage cost in USD of keeping `bytes` for a whole month, to the cent, at the price of `now`. As
+ * Cloudflare bills it: 1 GB is 10^9 bytes and a started GB-month counts in full.
+ */
+export function monthlyStorageUsd(bytes: number, now: number): UsdRange {
+  const billableGb = Math.max(0, Math.ceil(bytes / 1e9) - R2_FREE_GB_MONTH)
+  const { min, max } = storageUsdPerTb(now)
+
+  const cost = (usdPerTb: number) =>
+    Math.round((billableGb * usdPerTb) / 10) / 100
+
+  return { min: cost(min), max: cost(max) }
+}

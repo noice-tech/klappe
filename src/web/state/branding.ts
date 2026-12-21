@@ -6,13 +6,14 @@
 import { effect, signal } from '@preact/signals'
 import type { BrandingDto } from '../../shared/api'
 import { lang, t } from '../i18n'
-import { api } from '../lib/api-client'
 import {
   buttonColorsFor,
   darkAccentFor,
   isHexColor,
   uiAccentFor
 } from '../lib/color'
+import { brandingQuery } from '../queries/branding'
+import { queryClient } from '../queries/client'
 
 export const DEFAULT_ACCENT = '#b4532a'
 
@@ -27,7 +28,7 @@ export const pageTitle = signal<string>('')
 
 export async function loadBranding(): Promise<void> {
   try {
-    setBranding(await api.branding())
+    setBranding(await queryClient.fetchQuery(brandingQuery()))
   } catch {}
 }
 

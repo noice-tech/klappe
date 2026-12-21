@@ -70,9 +70,11 @@ export function tn(base: string, count: number, params?: Params): string {
   return t(`${base}_${rule}` as MessageKey, { count, ...params })
 }
 
-/** Translate an API/client error code. */
+/** Translate an API/client error code. Better Auth has more codes than we list: those read as UNKNOWN. */
 export function tError(code: AnyErrorCode, params?: Params): string {
-  return t(`error.${code}` as MessageKey, params)
+  const key = `error.${code}` as const
+
+  return t(key in en ? key : 'error.UNKNOWN', params)
 }
 
 /** Locale-aware formatting helpers (tabular numerals are applied by CSS). */

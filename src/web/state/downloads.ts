@@ -12,6 +12,7 @@ import type {
 } from '../../shared/api'
 import { baseName } from '../../shared/paths'
 import { ApiClientError } from '../lib/api-client'
+import { accessLost } from '../lib/errors'
 import {
   getZipManifest,
   isZipArchiveCurrent,
@@ -101,7 +102,11 @@ export function triggerDownload(url: string): void {
 
 export function createDownloadStore(
   code: string,
-  context: { files: () => readonly FileDto[]; folderName: () => string }
+  context: {
+    files: () => readonly FileDto[]
+    dirs: () => readonly string[]
+    folderName: () => string
+  }
 ): DownloadStore {
   const job = signal<DownloadJob | null>(null)
   let engine: DirectoryDownloadEngine | null = null
@@ -212,7 +217,13 @@ export function createDownloadStore(
 
     try {
       engine = startDirectoryDownload(
-        { code, prefix, files: context.files(), rootName },
+        {
+          code,
+          prefix,
+          files: context.files(),
+          dirs: context.dirs(),
+          rootName
+        },
         dir
       )
     } catch (e) {
@@ -347,13 +358,13 @@ export function createDownloadStore(
       try {
         current = await isZipArchiveCurrent(archive)
       } catch (e) {
-        if (e instanceof ApiClientError && e.code === 'LINK_INVALID') {
+        if (e instanceof ApiClientError && accessLost(e.code)) {
           if (req === zipRequest) {
             job.value = {
               ...cur,
               status: 'error',
               manifest: null,
-              error: 'LINK_INVALID',
+              error: e.code,
               refreshed: false
             }
           }

@@ -1,7 +1,7 @@
 /**
- * New folder dialog: name + expiry (+ link style). After creation the same dialog
- * shows "Link ready": the read-only link, the full URL printed below it, and Copy link as the
- * focused primary, so the owner can paste it into an email at once.
+ * New folder dialog: name + expiry (+ who may open it, link style). After creation the same dialog shows
+ * the link and focuses the next step: Copy link when anyone with the link can open the folder, else
+ * Invite people.
  */
 import type { JSX } from 'preact'
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
@@ -11,7 +11,7 @@ import { api } from '../../lib/api-client'
 import { errorCodeOf, errorText } from '../../lib/errors'
 import { formatDate, shareUrl } from '../../lib/format'
 import { handleOwnerError } from '../../state/session'
-import { Checkbox } from '../checkbox'
+import { CheckField } from '../check-field'
 import { CopyButton } from '../copy-button'
 import { Dialog } from '../dialog'
 import {
@@ -22,11 +22,15 @@ import {
 } from '../expiry-fields'
 import { Icon } from '../icon'
 import { Link } from '../link'
-import { btn, credit, field, monoData } from '../ui'
+import { LinkField } from '../link-field'
+import { btn, field } from '../ui'
+import { OpenLinkField } from './open-link-field'
 
 export interface NewFolderDialogProps {
   defaultExpiryDays: number | null
   onCreated: (folder: FolderSummaryDto) => void
+  /** Invite people to the new folder. */
+  onShare: (folder: FolderSummaryDto) => void
   onClose: () => void
 }
 
@@ -45,44 +49,10 @@ export function FieldError({
   )
 }
 
-function LinkBlock({ folder }: { folder: FolderSummaryDto }): JSX.Element {
-  const url = shareUrl(folder.sharePath)
-  const id = useId()
-
-  return (
-    <div class={field.group}>
-      <label class={field.label} for={id}>
-        {t('newFolder.linkLabel')}
-      </label>
-      <input
-        id={id}
-        name="share-link"
-        type="text"
-        readOnly
-        value={url}
-        class={`${field.inputMono} select-all`}
-        onFocus={(e) => e.currentTarget.select()}
-        data-testid="share-link-input"
-        aria-describedby={`${id}-hint`}
-      />
-      <p
-        class={`${monoData} text-muted [overflow-wrap:anywhere]`}
-        aria-hidden="true"
-      >
-        {url}
-      </p>
-      <p id={`${id}-hint`} class={credit}>
-        {folder.expiresAt === null
-          ? t('newFolder.linkHintNever')
-          : t('newFolder.linkHint', { date: formatDate(folder.expiresAt) })}
-      </p>
-    </div>
-  )
-}
-
 export function NewFolderDialog({
   defaultExpiryDays,
   onCreated,
+  onShare,
   onClose
 }: NewFolderDialogProps): JSX.Element {
   const [name, setName] = useState('')
@@ -92,19 +62,20 @@ export function NewFolderDialog({
   )
 
   const [showSlug, setShowSlug] = useState(true)
+  const [anyoneWithLink, setAnyoneWithLink] = useState(false)
   const [busy, setBusy] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const [expiryError, setExpiryError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [created, setCreated] = useState<FolderSummaryDto | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
-  const copyRef = useRef<HTMLButtonElement>(null)
+  const mainRef = useRef<HTMLButtonElement>(null)
   const id = useId()
   const formId = `${id}-form`
 
   useLayoutEffect(() => {
     if (created) {
-      copyRef.current?.focus()
+      mainRef.current?.focus()
     }
   }, [created])
 
@@ -148,7 +119,8 @@ export function NewFolderDialog({
       const folder = await api.createFolder({
         name: trimmed,
         expiry: ex.input,
-        showSlug
+        showSlug,
+        anyoneWithLink
       })
 
       setCreated(folder)
@@ -179,7 +151,13 @@ export function NewFolderDialog({
     return (
       <Dialog
         title={t('newFolder.createdTitle')}
-        description={t('newFolder.createdBody', { name: created.name })}
+        size="lg"
+        description={t(
+          created.anyoneWithLink
+            ? 'newFolder.createdBody'
+            : 'newFolder.createdClosed',
+          { name: created.name }
+        )}
         onClose={onClose}
         closeOnBackdrop
         testid="new-folder-dialog"
@@ -194,14 +172,32 @@ export function NewFolderDialog({
             <CopyButton
               text={() => url}
               testid="copy-link-button"
-              variant="primary"
-              buttonRef={copyRef}
-              autofocus
+              variant={created.anyoneWithLink ? 'primary' : 'secondary'}
+              buttonRef={created.anyoneWithLink ? mainRef : undefined}
             />
+            {!created.anyoneWithLink && (
+              <button
+                type="button"
+                ref={mainRef}
+                class={btn.primary}
+                onClick={() => onShare(created)}
+                data-testid="new-folder-share"
+              >
+                {t('newFolder.invite')}
+              </button>
+            )}
           </>
         }
       >
-        <LinkBlock folder={created} />
+        <LinkField
+          label={t('newFolder.linkLabel')}
+          url={url}
+          testid="share-link-input"
+        >
+          {created.expiresAt === null
+            ? t('newFolder.linkHintNever')
+            : t('newFolder.linkHint', { date: formatDate(created.expiresAt) })}
+        </LinkField>
       </Dialog>
     )
   }
@@ -290,26 +286,20 @@ export function NewFolderDialog({
           error={expiryError}
           disabled={busy}
         />
-        <div class="flex gap-3">
-          <div class="flex h-lh items-center text-base/6 sm:text-sm/6">
-            <Checkbox
-              id={`${id}-slug`}
-              name="show-slug"
-              checked={showSlug}
-              onChecked={setShowSlug}
-              disabled={busy}
-              aria-describedby={`${id}-slug-hint`}
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label for={`${id}-slug`} class={field.label}>
-              {t('newFolder.showSlug')}
-            </label>
-            <p id={`${id}-slug-hint`} class={field.hint}>
-              {t('newFolder.showSlugHint')}
-            </p>
-          </div>
-        </div>
+        <OpenLinkField
+          checked={anyoneWithLink}
+          onChecked={setAnyoneWithLink}
+          disabled={busy}
+        />
+        <CheckField
+          name="show-slug"
+          label={t('newFolder.showSlug')}
+          checked={showSlug}
+          onChecked={setShowSlug}
+          disabled={busy}
+        >
+          {t('newFolder.showSlugHint')}
+        </CheckField>
         {formError && <FieldError>{formError}</FieldError>}
       </form>
     </Dialog>

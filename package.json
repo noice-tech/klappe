@@ -14,7 +14,7 @@
     "dev:tailscale": "node scripts/dev-tailscale.mjs",
     "build": "vite build",
     "preview": "vite preview --port 5199 --strictPort",
-    "deploy": "wrangler d1 migrations apply DB --remote -c wrangler.jsonc && wrangler deploy -c dist/klappe/wrangler.json && node scripts/r2-lifecycle.mjs",
+    "deploy": "wrangler deploy --dry-run -c dist/klappe/wrangler.json && wrangler d1 migrations apply DB --remote -c wrangler.jsonc && wrangler deploy -c dist/klappe/wrangler.json && node scripts/r2-lifecycle.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local -c wrangler.jsonc",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.test.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
@@ -32,14 +32,25 @@
   "cloudflare": {
     "bindings": {
       "OWNER_PASSWORD": {
-        "description": "Password for the owner dashboard at `/admin`. Use a **long passphrase** (at least 12 characters). You can change it later under Worker > Settings > Variables and Secrets."
+        "description": "Password for the owner dashboard at `/admin`, and your way back in if nothing else works. Use a **long passphrase** (at least 12 characters). You can change it later under Worker > Settings > Variables and Secrets."
+      },
+      "BETTER_AUTH_SECRET": {
+        "description": "Protects sign-ins. Enter **at least 32 random characters**, for example from `openssl rand -base64 32` or a password manager. You never need to type it again. Changing it signs everyone out."
+      },
+      "OWNER_EMAIL": {
+        "description": "Your email address. Optional: without it you sign in with the owner password only."
+      },
+      "EMAIL_FROM": {
+        "description": "Sender address for sign-in emails, for example `klappe@your-domain.com`. Optional: needs a domain with Cloudflare Email Sending. Leave it empty to run without email."
       }
     }
   },
   "dependencies": {
     "@hono/zod-validator": "0.9.1",
     "@preact/signals": "2.11.4",
+    "@tanstack/preact-query": "5.108.9",
     "@uppy/core": "6.3.2",
+    "better-auth": "1.7.31",
     "culori": "4.0.2",
     "drizzle-orm": "0.45.4",
     "hash-wasm": "4.13.0",

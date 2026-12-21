@@ -11,7 +11,9 @@ import {
   assignDiskPaths,
   compareUtf8,
   diskSafeSegment,
-  isUnderPrefix
+  emptyDirs,
+  isUnderPrefix,
+  withoutPrefix
 } from '../../shared/paths'
 import {
   DirectoryResolver,
@@ -135,6 +137,8 @@ const SPEED_WINDOW_MS = 10_000
 
 class DirectoryEngine implements DirectoryDownloadEngine {
   private readonly jobs: FileJob[]
+  /** Disk paths of folders without files. */
+  private readonly emptyDirs: string[]
   /** Indices of jobs waiting to start, ascending (= path order). */
   private pending: number[]
   private readonly running = new Map<number, FileControl>()
@@ -182,13 +186,21 @@ class DirectoryEngine implements DirectoryDownloadEngine {
       .filter((f) => isUnderPrefix(f.path, prefix))
       .map((file) => ({
         file,
-        rel: prefix === '' ? file.path : file.path.slice(prefix.length + 1)
+        rel: withoutPrefix(file.path, prefix)
       }))
       .sort((a, b) => compareUtf8(a.rel, b.rel))
 
+    const empty = emptyDirs(
+      selection.dirs.filter((d) => isUnderPrefix(d, prefix)),
+      selected.map((s) => s.file.path)
+    ).map((d) => withoutPrefix(d, prefix))
+
     const disk = assignDiskPaths(
-      selected.map((s) => ({ id: s.file.id, path: s.rel }))
+      selected.map((s) => ({ id: s.file.id, path: s.rel })),
+      empty
     )
+
+    this.emptyDirs = empty.map((d) => disk.get(`${d}/`)!)
 
     this.jobs = selected.map(({ file }) => {
       const assignedPath = disk.get(file.id)!
@@ -209,12 +221,6 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     })
     this.pending = this.jobs.map((_, i) => i)
     this.snapshot = this.buildSnapshot()
-
-    if (this.jobs.length === 0) {
-      this.finish()
-
-      return
-    }
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibility)
@@ -301,9 +307,15 @@ class DirectoryEngine implements DirectoryDownloadEngine {
       )
 
       this.store = await openOwnershipStore(root.handle)
+      const dirs = new DirectoryResolver(root.handle)
+
+      for (const dir of this.emptyDirs) {
+        await dirs.get(dir, 'klappe')
+      }
+
       this.ctx = {
         store: this.store,
-        dirs: new DirectoryResolver(root.handle),
+        dirs,
         reserved: new Set(this.jobs.map((j) => j.assignedPath.toLowerCase())),
         claimed: new Map(),
         onBytes: (_state, n) => {
@@ -403,7 +415,7 @@ class DirectoryEngine implements DirectoryDownloadEngine {
     s.error = error
   }
 
-  /** LINK_INVALID or a lost permission: nothing else can succeed. */
+  /** The folder no longer opens, or a lost permission: nothing else can succeed. */
   private failAll(code: AnyErrorCode): void {
     if (this.fatal !== null) {
       return
@@ -482,7 +494,7 @@ class DirectoryEngine implements DirectoryDownloadEngine {
   private buildSnapshot(): DownloadSnapshot {
     let totalBytes = 0
     let writtenBytes = 0
-    let active = false
+    let active = !this.finished && this.ctx === null
     const files: FileDownloadState[] = new Array(this.jobs.length)
 
     for (let i = 0; i < this.jobs.length; i++) {

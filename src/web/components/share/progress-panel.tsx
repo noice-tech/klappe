@@ -48,7 +48,7 @@ export interface ProgressPanelProps {
   snapshot: UploadSnapshot
   /** Owner's display name for the copy ("Nordlicht Film can see the files now."). */
   ownerName: string
-  /** Owner view: the end state addresses the owner ("Anyone with the link can see the files now."). */
+  /** Owner view: the end state addresses the owner ("Everyone with access … can see the files now."). */
   owner?: boolean
   onPause: () => void
   onResume: () => void

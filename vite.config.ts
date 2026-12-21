@@ -26,6 +26,8 @@ export default defineConfig({
     Icons({ compiler: { compiler: preactIcon, extension: 'js' } }),
     cloudflare({
       configPath: `${repoRoot}/wrangler.jsonc`,
+      /** Builds into dist/klappe whatever the Worker is called; `pnpm run deploy` reads it there. */
+      viteEnvironment: { name: 'klappe' },
       persistState: { path: `${repoRoot}/.wrangler/state` }
     })
   ],

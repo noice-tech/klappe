@@ -2,14 +2,18 @@
  * Test client for the workflow suites: the real HTTP API through SELF, with the upload protocol
  * implemented the way the browser does it (MD5 + CRC-32 per part, combined CRC on complete).
  */
-import { SELF } from 'cloudflare:test'
+import { env, SELF } from 'cloudflare:test'
 import { expect } from 'vitest'
 import type {
   FileDto,
   InitUploadResponse,
   UploadSessionDto
 } from '../../src/shared/api'
-import { partLength, partRange } from '../../src/shared/constants'
+import {
+  partLength,
+  partRange,
+  UPLOAD_GAP_MS
+} from '../../src/shared/constants'
 import { crc32Combine } from '../../src/web/upload/crc32'
 
 export const BASE = 'https://klappe.test'
@@ -76,12 +80,12 @@ export function expectError(r: Call, status: number, code: string) {
 }
 
 export async function login(): Promise<string> {
-  const r = await call('/api/owner/login', {
+  const r = await call('/api/auth/sign-in/owner-password', {
     method: 'POST',
     json: { password: PASSWORD }
   })
 
-  expect(r.status).toBe(204)
+  expect(r.status, JSON.stringify(r.body)).toBe(200)
 
   return r.headers.get('set-cookie')!.split(';')[0]!
 }
@@ -134,12 +138,13 @@ export function init(
   clientPath: string,
   size: number,
   lastModified = 1_700_000_000_000,
-  cookie?: string
+  cookie?: string,
+  uploadId?: string
 ) {
   return call(`/api/s/${code}/uploads`, {
     method: 'POST',
     cookie,
-    json: { clientPath, size, lastModified }
+    json: { clientPath, size, lastModified, uploadId }
   })
 }
 
@@ -163,6 +168,12 @@ export async function putPart(
     body: part
   })
 }
+
+/** Makes every file look as if it arrived a while ago, so folders count as no longer uploaded into. */
+export const settle = () =>
+  env.DB.prepare('UPDATE files SET created_at = created_at - ?')
+    .bind(UPLOAD_GAP_MS)
+    .run()
 
 /** CRC-32 of the whole file from per-part CRCs, as the browser computes it. */
 export function combinedCrc(

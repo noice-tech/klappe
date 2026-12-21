@@ -6,7 +6,10 @@
 import type { JSX } from 'preact'
 import IArrowDownTray from '~icons/heroicons/arrow-down-tray-16-solid'
 import IArrowUpTray from '~icons/heroicons/arrow-up-tray-16-solid'
+import IEnvelope from '~icons/heroicons/envelope-16-solid'
 import IFolder from '~icons/heroicons/folder-16-solid'
+import IFolderPlus from '~icons/heroicons/folder-plus-16-solid'
+import IPencil from '~icons/heroicons/pencil-16-solid'
 import IDocument from '~icons/heroicons/document-16-solid'
 import IFilm from '~icons/heroicons/film-16-solid'
 import IMusicalNote from '~icons/heroicons/musical-note-16-solid'
@@ -16,6 +19,7 @@ import IArchiveBox from '~icons/heroicons/archive-box-16-solid'
 import IChevronRight from '~icons/heroicons/chevron-right-16-solid'
 import IChevronDown from '~icons/heroicons/chevron-down-16-solid'
 import IInformationCircle from '~icons/heroicons/information-circle-16-solid'
+import IUserPlus from '~icons/heroicons/user-plus-16-solid'
 import ITrash from '~icons/heroicons/trash-16-solid'
 import ILink from '~icons/heroicons/link-16-solid'
 import ICheck from '~icons/heroicons/check-16-solid'
@@ -31,12 +35,19 @@ import IPlus from '~icons/heroicons/plus-16-solid'
 import IBars3 from '~icons/heroicons/bars-3-16-solid'
 import IClock from '~icons/heroicons/clock-16-solid'
 import IDocumentDuplicate from '~icons/heroicons/document-duplicate-16-solid'
+import ISpeakerWave from '~icons/heroicons/speaker-wave-16-solid'
+import ISpeakerXMark from '~icons/heroicons/speaker-x-mark-16-solid'
+import IArrowsPointingOut from '~icons/heroicons/arrows-pointing-out-16-solid'
+import IArrowsPointingIn from '~icons/heroicons/arrows-pointing-in-16-solid'
 import IEllipsisHorizontal from '~icons/heroicons/ellipsis-horizontal-16-solid'
 
 const icons = {
   'arrow-down-tray': IArrowDownTray,
   'arrow-up-tray': IArrowUpTray,
+  envelope: IEnvelope,
   folder: IFolder,
+  'folder-plus': IFolderPlus,
+  pencil: IPencil,
   document: IDocument,
   film: IFilm,
   'musical-note': IMusicalNote,
@@ -46,6 +57,7 @@ const icons = {
   'chevron-right': IChevronRight,
   'chevron-down': IChevronDown,
   'information-circle': IInformationCircle,
+  'user-plus': IUserPlus,
   trash: ITrash,
   link: ILink,
   check: ICheck,
@@ -61,6 +73,10 @@ const icons = {
   'bars-3': IBars3,
   clock: IClock,
   'document-duplicate': IDocumentDuplicate,
+  'speaker-wave': ISpeakerWave,
+  'speaker-x-mark': ISpeakerXMark,
+  'arrows-pointing-out': IArrowsPointingOut,
+  'arrows-pointing-in': IArrowsPointingIn,
   'ellipsis-horizontal': IEllipsisHorizontal
 }
 

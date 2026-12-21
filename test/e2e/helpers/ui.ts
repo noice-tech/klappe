@@ -22,11 +22,28 @@ type FileUploadStatus =
   | 'skipped'
   | 'error'
 
-/** Logs in through /admin/login and waits for the dashboard. */
+/** On the sign-in page: submits the owner password, which is one click away when email is set up. */
+export async function submitOwnerPassword(
+  page: Page,
+  password: string
+): Promise<void> {
+  const recover = page.getByTestId('login-recover')
+  const input = page.getByTestId('login-password')
+  await expect(recover.or(input)).toBeVisible()
+
+  if (await recover.isVisible()) {
+    await recover.click()
+  }
+
+  await expect(input).toBeFocused()
+  await input.fill(password)
+  await page.getByTestId('login-submit').click()
+}
+
+/** Logs in through /admin/login with the owner password and waits for the dashboard. */
 export async function loginViaUi(page: Page, password: string): Promise<void> {
   await page.goto('/admin/login')
-  await page.getByTestId('login-password').fill(password)
-  await page.getByTestId('login-submit').click()
+  await submitOwnerPassword(page, password)
   await page.waitForURL((url) => url.pathname === '/admin')
   await expect(page.getByTestId('new-folder-button')).toBeVisible()
 }
@@ -46,7 +63,8 @@ export interface CreatedFolder {
 }
 
 /**
- * Creates a folder through the dashboard's "New folder" dialog (the page must be an owner page).
+ * Creates a folder that anyone with the link can open through the dashboard's "New folder" dialog (the
+ * page must be an owner page).
  * Asserts that the result shows the full link with the Copy button focused.
  */
 export async function createFolderViaUi(
@@ -71,6 +89,7 @@ export async function createFolderViaUi(
     await page.getByTestId('new-folder-date').fill(expiry.custom)
   }
 
+  await page.getByTestId('anyone-with-link').check()
   await page.getByTestId('new-folder-submit').click()
   const linkInput = page.getByTestId('share-link-input')
   await expect(linkInput).toBeVisible()
@@ -180,9 +199,7 @@ export async function fileRowPaths(scope: Locator): Promise<string[]> {
 }
 
 /**
- * Expands every collapsed folder in the tree, so all file rows are rendered. Folder toggles are the
- * `aria-expanded="false"` controls that are not inside a file row (file rows may have their own
- * details disclosure).
+ * Expands every collapsed folder in the tree, so all file rows are rendered.
  */
 export async function expandFileTree(page: Page): Promise<void> {
   const tree = page.getByTestId('file-tree')
@@ -190,8 +207,10 @@ export async function expandFileTree(page: Page): Promise<void> {
   for (let round = 0; round < 64; round++) {
     const clicked = await tree.evaluate((root) => {
       const toggles = Array.from(
-        root.querySelectorAll<HTMLElement>('[aria-expanded="false"]')
-      ).filter((el) => el.closest('[data-testid="file-row"]') === null)
+        root.querySelectorAll<HTMLElement>(
+          '[data-testid="folder-toggle"][aria-expanded="false"]'
+        )
+      )
 
       for (const el of toggles) {
         el.click()
@@ -204,6 +223,20 @@ export async function expandFileTree(page: Page): Promise<void> {
       return
     }
   }
+}
+
+/** Locator for the row of a folder in the tree (with everything in it). */
+export const dirRow = (page: Page, dirPath: string): Locator =>
+  page.locator(`[data-testid="tree-folder"][data-path=${cssString(dirPath)}]`)
+
+/** Chooses an entry in the menu of a folder in the tree. */
+export async function dirMenu(
+  page: Page,
+  dirPath: string,
+  item: 'dir-rename' | 'dir-move' | 'folder-delete'
+): Promise<void> {
+  await dirRow(page, dirPath).getByTestId('dir-menu').first().click()
+  await page.getByTestId(item).click()
 }
 
 /** Waits until the file tree lists exactly `expected` (after expanding folders). */

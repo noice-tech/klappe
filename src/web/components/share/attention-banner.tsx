@@ -6,9 +6,11 @@
 import type { JSX } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import type { IncompleteUploadDto } from '../../../shared/api'
+import { ancestorDirs, foldPath, withoutPrefix } from '../../../shared/paths'
 import { t, tn } from '../../i18n'
 import { errorCodeOf, errorText } from '../../lib/errors'
 import { formatBytes, formatDay, formatNumber } from '../../lib/format'
+import { uploaderLabel } from '../../lib/uploader-name'
 import { restoreLostFocus } from '../dialog'
 import { Icon } from '../icon'
 import {
@@ -27,39 +29,37 @@ const VISIBLE_NAMES = 3
 
 export interface AttentionBannerProps {
   items: readonly IncompleteUploadDto[]
-  /** Tag on uploads the owner started ("from you", "from Nordlicht Film"). */
-  byOwnerLabel: string
+  /** Folders that exist without files: people made them here, so they are not what was selected. */
+  dirs: readonly string[]
   onCancel: (upload: IncompleteUploadDto) => Promise<void>
   onChooseFiles: () => void
   onChooseFolder: () => void
   disabled?: boolean
 }
 
-/** Distinct top-level segments ("Camera A", "export.mov") in first-seen order. */
-export function topLevelNames(items: readonly IncompleteUploadDto[]): {
-  names: string[]
-  hasFolders: boolean
-} {
-  const names: string[] = []
-  const seen = new Set<string>()
-  let hasFolders = false
+/**
+ * What was selected for these uploads ("Camera A", "export.mov"), in first-seen order: the first part of
+ * each path below the folders people made here.
+ */
+function selectedNames(
+  items: readonly IncompleteUploadDto[],
+  dirs: readonly string[]
+): string[] {
+  const made = new Set(
+    dirs.flatMap((d) => [...ancestorDirs(d), d]).map(foldPath)
+  )
 
-  for (const u of items) {
-    const slash = u.clientPath.indexOf('/')
+  const names = new Set<string>()
 
-    if (slash >= 0) {
-      hasFolders = true
-    }
+  for (const { clientPath } of items) {
+    const inDir = ancestorDirs(clientPath).findLast((d) =>
+      made.has(foldPath(d))
+    )
 
-    const top = slash < 0 ? u.clientPath : u.clientPath.slice(0, slash)
-
-    if (!seen.has(top)) {
-      seen.add(top)
-      names.push(top)
-    }
+    names.add(withoutPrefix(clientPath, inDir ?? '').split('/')[0]!)
   }
 
-  return { names, hasFolders }
+  return [...names]
 }
 
 function joinNames(names: string[]): string {
@@ -88,7 +88,7 @@ function joinNames(names: string[]): string {
 
 export function AttentionBanner({
   items,
-  byOwnerLabel,
+  dirs,
   onCancel,
   onChooseFiles,
   onChooseFolder,
@@ -103,7 +103,7 @@ export function AttentionBanner({
     return null
   }
 
-  const { names } = topLevelNames(items)
+  const names = selectedNames(items, dirs)
   const visible = showAll ? items : items.slice(0, VISIBLE_ITEMS)
 
   const cancel = async (u: IncompleteUploadDto) => {
@@ -204,12 +204,10 @@ export function AttentionBanner({
                 })}
                 <span aria-hidden="true"> · </span>
                 {t('attention.lastActivity', { date: formatDay(u.updatedAt) })}
-                {u.byOwner && (
-                  <>
-                    <span aria-hidden="true"> · </span>
-                    {byOwnerLabel}
-                  </>
-                )}
+                <span aria-hidden="true"> · </span>
+                {u.uploader.you
+                  ? t('attention.byYou')
+                  : t('attention.by', { name: uploaderLabel(u.uploader) })}
               </p>
             </div>
             <button

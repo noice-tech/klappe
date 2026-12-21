@@ -1,20 +1,35 @@
 /**
  * "/admin/settings" — display name, logo, accent color, defaults for new folders, instance cap,
- * ZIP timezone and current usage. Branding changes apply to the page immediately after saving.
+ * ZIP timezone, optional features and current usage. Branding changes apply to the page immediately after saving.
  * Layout: sections on the paper (h2 + one sentence left, fields right), and a save row
  * that turns sticky while the form has unsaved changes.
  */
-import type { ComponentChildren, JSX, TargetedEvent } from 'preact'
+import { useQuery } from '@tanstack/preact-query'
+import type { JSX, TargetedEvent } from 'preact'
 import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks'
 import type { SettingsDto } from '../../shared/api'
+import type { FeatureId } from '../../shared/features'
 import type { SettingsUpdateRequest } from '../../shared/schemas'
-import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
+import {
+  LOGO_CONTENT_TYPES,
+  MAX_LOGO_BYTES,
+  TEAM_PATH
+} from '../../shared/constants'
 import { t } from '../i18n'
 import { api } from '../lib/api-client'
 import { errorCodeOf, errorText } from '../lib/errors'
 import { formatBytes, formatNumber } from '../lib/format'
+import { AppVersion } from '../components/admin/app-version'
+import {
+  FeatureSwitches,
+  type FeatureEdits
+} from '../components/admin/feature-switches'
 import { FieldError } from '../components/admin/new-folder-dialog'
+import { StorageCost } from '../components/admin/storage-cost'
+import { Delayed } from '../components/delayed'
+import { Link } from '../components/link'
 import { ProgressBar, meterTone, showMeter } from '../components/progress-bar'
+import { Section } from '../components/section'
 import { Select } from '../components/select'
 import {
   btn,
@@ -22,17 +37,26 @@ import {
   container,
   credit,
   field,
-  h2,
   page,
   titlePage
 } from '../components/ui'
 import { buttonColorsFor, darkAccentFor } from '../lib/color'
-import { isHexColor, pageTitle, setBranding } from '../state/branding'
+import { settingsQuery, settingsSaved } from '../queries/settings'
+import { isHexColor, pageTitle } from '../state/branding'
 import { showToast } from '../state/toast'
-import { navigate } from '../state/router'
-import { handleOwnerError, loginUrl, session } from '../state/session'
+import { handleOwnerError, useOwnerPage } from '../state/session'
 
 const GB = 1e9
+
+type FeatureGroup = 'sharing' | 'signIn' | 'notifications'
+
+const FEATURE_GROUP: Record<FeatureId, FeatureGroup> = {
+  anyoneWithLink: 'sharing',
+  passwordSignIn: 'signIn',
+  magicLink: 'signIn',
+  notifications: 'notifications'
+}
+
 const EXPIRY_PRESETS = [7, 14, 30, 60, 90, 180, 365] as const
 
 interface Form {
@@ -90,33 +114,6 @@ const SERVER_FIELD: Record<string, FieldName> = {
   zipTimezone: 'zipTimezone'
 }
 
-function Section({
-  id,
-  title,
-  desc,
-  children
-}: {
-  id: string
-  title: string
-  desc: string
-  children: ComponentChildren
-}): JSX.Element {
-  return (
-    <section
-      class="grid gap-6 border-t border-line pt-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-12"
-      aria-labelledby={id}
-    >
-      <div class="flex flex-col gap-1">
-        <h2 id={id} class={h2}>
-          {title}
-        </h2>
-        <p class={`${credit} text-pretty`}>{desc}</p>
-      </div>
-      <div class="flex min-w-0 flex-col gap-6">{children}</div>
-    </section>
-  )
-}
-
 function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
   if (!isHexColor(hex)) {
     return null
@@ -142,11 +139,18 @@ function AccentPreview({ hex }: { hex: string }): JSX.Element | null {
 }
 
 export function SettingsPage(): JSX.Element {
-  const s = session.value
-  const [settings, setSettings] = useState<SettingsDto | null>(null)
-  const [form, setForm] = useState<Form | null>(null)
+  const enabled = useOwnerPage()
+
+  const {
+    data: settings,
+    error: loadError,
+    refetch
+  } = useQuery({ ...settingsQuery(), enabled })
+
+  /** Only the fields the owner changed: a background refresh updates the others, never these. */
+  const [edits, setEdits] = useState<Partial<Form>>({})
+  const [featureEdits, setFeatureEdits] = useState<FeatureEdits>({})
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [logoBusy, setLogoBusy] = useState(false)
   const [logoError, setLogoError] = useState<string | null>(null)
@@ -162,74 +166,50 @@ export function SettingsPage(): JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    if (s && !s.authenticated) {
-      navigate(loginUrl(), { replace: true })
-    }
-  }, [s?.authenticated])
-
-  /** Applies a server response; keeps unsaved edits of other fields when `keepForm` is set (logo upload). */
-  const apply = (st: SettingsDto, keepForm = false) => {
-    setSettings(st)
-
-    if (!keepForm || !form) {
-      setForm(toForm(st))
-    }
-
-    setBranding(st)
-  }
-
-  const load = async () => {
-    try {
-      apply(await api.settings())
-      setLoadError(null)
-    } catch (e) {
-      if (handleOwnerError(e)) {
-        return
-      }
-
-      setLoadError(errorText(errorCodeOf(e)))
-    }
-  }
-
-  useEffect(() => {
-    if (s?.authenticated) {
-      void load()
-    }
-  }, [s?.authenticated])
-
-  if (!s?.authenticated) {
+  if (!enabled) {
     return <div class="py-24" aria-busy="true" />
   }
 
-  if (!settings || !form) {
+  if (!settings) {
     return (
       <div class={container}>
         <div class={page}>
           <h1 class={titlePage}>{t('settings.title')}</h1>
           {loadError ? (
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FieldError>{loadError}</FieldError>
+              <FieldError>{errorText(errorCodeOf(loadError))}</FieldError>
               <button
                 type="button"
                 class={btnSm.secondary}
-                onClick={() => void load()}
+                onClick={() => void refetch()}
               >
                 {t('common.retry')}
               </button>
             </div>
           ) : (
-            <p class={credit}>{t('common.loading')}</p>
+            <Delayed>
+              <p class={credit} data-testid="loading">
+                {t('common.loading')}
+              </p>
+            </Delayed>
           )}
         </div>
       </div>
     )
   }
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings))
+  const saved = toForm(settings)
+  const form: Form = { ...saved, ...edits }
+
+  const changedFeatures = settings.features.filter(
+    (f) => (featureEdits[f.id] ?? f.enabled) !== f.enabled
+  )
+
+  const dirty =
+    JSON.stringify(form) !== JSON.stringify(saved) || changedFeatures.length > 0
 
   const set = (k: FieldName, v: string) => {
-    setForm({ ...form, [k]: v })
+    setEdits({ ...edits, [k]: v })
 
     if (errors[k]) {
       setErrors({ ...errors, [k]: undefined })
@@ -237,7 +217,8 @@ export function SettingsPage(): JSX.Element {
   }
 
   const discard = () => {
-    setForm(toForm(settings))
+    setEdits({})
+    setFeatureEdits({})
     setErrors({})
   }
 
@@ -305,6 +286,12 @@ export function SettingsPage(): JSX.Element {
       errs.zipTimezone = t('settings.timezoneInvalid')
     }
 
+    if (changedFeatures.length > 0) {
+      body.features = Object.fromEntries(
+        changedFeatures.map((f) => [f.id, !f.enabled])
+      )
+    }
+
     setErrors(errs)
 
     if (Object.keys(errs).length > 0) {
@@ -315,7 +302,7 @@ export function SettingsPage(): JSX.Element {
     }
 
     if (Object.keys(body).length === 0) {
-      setForm(toForm(settings))
+      setEdits({})
       showToast(t('toast.saved'))
 
       return
@@ -324,7 +311,9 @@ export function SettingsPage(): JSX.Element {
     setSaving(true)
 
     try {
-      apply(await api.updateSettings(body))
+      settingsSaved(await api.updateSettings(body))
+      setEdits({})
+      setFeatureEdits({})
       showToast(t('toast.saved'))
     } catch (err) {
       if (handleOwnerError(err)) {
@@ -369,7 +358,7 @@ export function SettingsPage(): JSX.Element {
     setLogoBusy(true)
 
     try {
-      apply(await api.uploadLogo(file), true)
+      settingsSaved(await api.uploadLogo(file))
     } catch (err) {
       if (handleOwnerError(err)) {
         return
@@ -386,7 +375,7 @@ export function SettingsPage(): JSX.Element {
     setLogoError(null)
 
     try {
-      apply(await api.deleteLogo(), true)
+      settingsSaved(await api.deleteLogo())
     } catch (err) {
       if (handleOwnerError(err)) {
         return
@@ -444,6 +433,20 @@ export function SettingsPage(): JSX.Element {
         <h1 class={titlePage}>{t('settings.title')}</h1>
 
         <form class="flex flex-col gap-10" onSubmit={save} noValidate>
+          <Section
+            id={`${id}-team`}
+            title={t('team.title')}
+            desc={t('team.settingsDesc')}
+          >
+            <Link
+              href={TEAM_PATH}
+              class={`${btn.secondary} self-start`}
+              data-testid="settings-team"
+            >
+              {t('team.manage')}
+            </Link>
+          </Section>
+
           <Section
             id={`${id}-s1`}
             title={t('settings.branding')}
@@ -691,9 +694,28 @@ export function SettingsPage(): JSX.Element {
                   })}
                 />
               )}
-              <p class={field.hint}>{t('settings.costHint')}</p>
             </div>
+            <StorageCost />
           </Section>
+
+          {(['sharing', 'signIn', 'notifications'] as const).map((group) => (
+            <Section
+              key={group}
+              id={`${id}-${group}`}
+              title={t(`settings.${group}`)}
+              desc={t(`settings.${group}Desc`)}
+            >
+              <FeatureSwitches
+                features={settings.features.filter(
+                  (f) => FEATURE_GROUP[f.id] === group
+                )}
+                edits={featureEdits}
+                onEdit={(feature, enabled) =>
+                  setFeatureEdits({ ...featureEdits, [feature]: enabled })
+                }
+              />
+            </Section>
+          ))}
 
           <div
             class={`flex items-center justify-end gap-3 border-t border-line ${dirty ? 'sticky bottom-0 z-10 bg-paper/95 py-3 backdrop-blur-sm' : 'pt-6'}`}
@@ -724,6 +746,8 @@ export function SettingsPage(): JSX.Element {
             </button>
           </div>
         </form>
+
+        <AppVersion />
       </div>
     </div>
   )

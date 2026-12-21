@@ -7,7 +7,7 @@ import type { JSX, TargetedKeyboardEvent } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
 import type { FileDto } from '../../../shared/api'
 import { baseName } from '../../../shared/paths'
-import { t } from '../../i18n'
+import { t, tn } from '../../i18n'
 import {
   formatBytes,
   formatCrc32,
@@ -15,11 +15,14 @@ import {
   formatDay,
   formatNumber
 } from '../../lib/format'
+import { uploaderLabel } from '../../lib/uploader-name'
 import { Badge } from '../badge'
+import { Checkbox } from '../checkbox'
 import { CopyButton } from '../copy-button'
 import { Icon, fileGlyph } from '../icon'
 import { IconButton } from '../icon-button'
-import { btnSmLead, credit, monoData } from '../ui'
+import { btnSmLead, credit, focusRing, monoData, touchTarget } from '../ui'
+import type { Movable, MoveDrag } from './dir-actions'
 
 /** Row grid, shared with folder rows so the columns line up (name · size · date · actions). */
 export const rowGrid =
@@ -29,21 +32,32 @@ export interface FileRowProps {
   file: FileDto
   /** Indentation level in the tree (0 = top). */
   depth?: number
-  isOwner: boolean
+  /** False where the section title says who uploaded the files. */
+  showUploader?: boolean
   onDelete: (file: FileDto) => void
+  onWatch: (file: FileDto) => void
+  /** Set for people who may move files. */
+  move?: FileMove
+}
+
+export interface FileMove {
+  drag: MoveDrag
+  selected: ReadonlySet<string>
+  toggle: (file: FileDto) => void
+  open: (item: Movable) => void
 }
 
 function Details({
   file,
   id,
-  isOwner,
   onDelete,
+  move,
   onKeyDown
 }: {
   file: FileDto
   id: string
-  isOwner: boolean
   onDelete: (file: FileDto) => void
+  move?: FileMove
   onKeyDown: (e: TargetedKeyboardEvent<HTMLDivElement>) => void
 }): JSX.Element {
   const name = baseName(file.path)
@@ -75,10 +89,8 @@ function Details({
           {formatDateTime(file.lastModified)}
         </dd>
         <dt class="font-medium text-ink">{t('files.uploadedBy')}</dt>
-        <dd class="text-muted">
-          {file.uploadedByOwner
-            ? t(isOwner ? 'files.byYou' : 'files.byOwner')
-            : t(!isOwner && file.canDelete ? 'files.byYou' : 'files.byLink')}
+        <dd class="text-muted [overflow-wrap:anywhere]" data-field="uploader">
+          {uploaderLabel(file.uploader)}
         </dd>
         {file.renamedFrom && (
           <>
@@ -107,18 +119,32 @@ function Details({
           />
         </dd>
       </dl>
-      {file.canDelete && (
-        <div class="border-t border-line pt-3">
-          <button
-            type="button"
-            class={btnSmLead.dangerGhost}
-            onClick={() => onDelete(file)}
-            data-testid="file-delete"
-            aria-label={t('files.deleteLabel', { name })}
-          >
-            <Icon name="trash" class="fill-danger" />
-            {t('files.deleteConfirm')}
-          </button>
+      {(file.canDelete || move) && (
+        <div class="flex flex-wrap gap-2 border-t border-line pt-3">
+          {move && (
+            <button
+              type="button"
+              class={btnSmLead.ghost}
+              onClick={() => move.open({ fileIds: [file.id] })}
+              data-testid="file-move"
+              aria-label={t('dirs.moveLabel', { name })}
+            >
+              <Icon name="folder" class="fill-muted" />
+              {t('dirs.moveItem')}
+            </button>
+          )}
+          {file.canDelete && (
+            <button
+              type="button"
+              class={btnSmLead.dangerGhost}
+              onClick={() => onDelete(file)}
+              data-testid="file-delete"
+              aria-label={t('files.deleteLabel', { name })}
+            >
+              <Icon name="trash" class="fill-danger" />
+              {t('files.deleteConfirm')}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -128,10 +154,13 @@ function Details({
 export function FileRow({
   file,
   depth = 0,
-  isOwner,
-  onDelete
+  showUploader = true,
+  onDelete,
+  onWatch,
+  move
 }: FileRowProps): JSX.Element {
   const name = baseName(file.path)
+  const glyph = fileGlyph(name)
   const [open, setOpen] = useState(false)
   const id = useId()
   const infoRef = useRef<HTMLButtonElement>(null)
@@ -151,15 +180,48 @@ export function FileRow({
       data-testid="file-row"
       data-path={file.path}
       class={`${rowGrid} gap-y-3`}
+      draggable={move !== undefined}
+      onDragStart={
+        move &&
+        ((e) =>
+          move.drag.start(e, {
+            fileIds: move.selected.has(file.id) ? [...move.selected] : [file.id]
+          }))
+      }
+      onDragEnd={move?.drag.end}
     >
       <div
         class="flex min-w-0 items-start gap-2 pl-(--indent) [--indent:calc(var(--depth)*--spacing(3))] sm:[--indent:calc(var(--depth)*--spacing(5))]"
         style={{ '--depth': String(depth) }}
       >
-        <Icon name={fileGlyph(name)} class="fill-faint" />
+        {move && (
+          <label class="relative flex h-lh items-center">
+            <span class={touchTarget} aria-hidden="true" />
+            <Checkbox
+              checked={move.selected.has(file.id)}
+              onChecked={() => move.toggle(file)}
+              aria-label={t('dirs.selectLabel', { name })}
+              testid="file-select"
+            />
+          </label>
+        )}
+        <Icon name={glyph} class="fill-faint" />
         <div class="flex min-w-0 flex-col">
           <p class="text-ink [overflow-wrap:anywhere]">
-            {name}
+            {glyph === 'film' ? (
+              <button
+                type="button"
+                class={`-mx-1 rounded-sm px-1 text-left [overflow-wrap:anywhere] underline decoration-line-strong underline-offset-4 hover:decoration-ink ${focusRing}`}
+                aria-label={t('video.watchLabel', { name })}
+                title={t('video.watchLabel', { name })}
+                onClick={() => onWatch(file)}
+                data-testid="file-watch"
+              >
+                {name}
+              </button>
+            ) : (
+              name
+            )}
             {file.renamedFrom && (
               <>
                 {' '}
@@ -173,12 +235,30 @@ export function FileRow({
                 </Badge>
               </>
             )}
+            {file.commentCount > 0 && (
+              <>
+                {' '}
+                <Badge testid="file-comments">
+                  {tn('comments.count', file.commentCount, {
+                    count: formatNumber(file.commentCount)
+                  })}
+                </Badge>
+              </>
+            )}
           </p>
           <p class={`${credit} tabular-nums sm:hidden`}>
             {formatBytes(file.size)}
             <span aria-hidden="true"> · </span>
             {formatDay(file.createdAt)}
           </p>
+          {showUploader && (
+            <p
+              class={`${credit} [overflow-wrap:anywhere]`}
+              data-testid="file-uploader"
+            >
+              {uploaderLabel(file.uploader)}
+            </p>
+          )}
         </div>
       </div>
       <p class="text-right text-muted tabular-nums max-sm:hidden">
@@ -215,8 +295,8 @@ export function FileRow({
         <Details
           file={file}
           id={id}
-          isOwner={isOwner}
           onDelete={onDelete}
+          move={move}
           onKeyDown={onDetailsKey}
         />
       )}

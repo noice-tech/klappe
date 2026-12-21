@@ -5,14 +5,20 @@
  *     upload at the same time, the owner adds the export, and the guest downloads it (and a clip)
  *     from the original link with matching checksums.
  *  2. Interrupted uploads: an upload cut off in the browser (and one cut off at the HTTP level) is not
- *     listed, shows in the attention banner for any browser with the link, is resumed by reselecting
+ *     listed, shows (after an hour) in the attention banner for any browser with the link, is resumed by reselecting
  *     the file in a clean context WITHOUT re-sending the stored parts, and the other one is cancelled,
  *     which frees its reservation.
  *  3. A wrong file and a wrong folder: guests delete only their own uploads, the owner anything.
  */
 import { readFile } from 'node:fs/promises'
-import { partCountFor, partSizeFor } from '../../src/shared/constants'
+import type { UploadProgressDto } from '../../src/shared/api'
+import {
+  partCountFor,
+  partSizeFor,
+  UPLOAD_ACTIVE_MS
+} from '../../src/shared/constants'
 import { errorCodeOf } from './helpers/api'
+import { runSql } from './helpers/dev'
 import { uniqueName } from './helpers/env'
 import { sha256Hex } from './helpers/hash'
 import { holdParts, UploadTraffic } from './helpers/net'
@@ -22,6 +28,8 @@ import {
   chooseFiles,
   chooseFolder,
   createFolderViaUi,
+  dirMenu,
+  dirRow,
   expectFileTree,
   fileRow,
   openShare,
@@ -89,7 +97,7 @@ test.describe('transfer', () => {
         f.mtimeMs
       )
       expect(dto.renamedFrom, f.uploadPath).toBeNull()
-      expect(dto.uploadedByOwner).toBe(false)
+      expect(dto.uploader.kind).toBe('link')
     }
 
     await expectFileTree(
@@ -209,8 +217,8 @@ test.describe('transfer', () => {
     }
 
     expect(
-      view.files.find((f) => f.path === exportFile.uploadPath)!.uploadedByOwner
-    ).toBe(true)
+      view.files.find((f) => f.path === exportFile.uploadPath)!.uploader.kind
+    ).toBe('team')
     expect(view.incompleteUploads).toEqual([])
     expect(view.folder.reservedBytes).toBe(0)
     expect(view.folder.usedBytes).toBe(
@@ -244,7 +252,7 @@ test.describe('transfer', () => {
     const dup = fx.byUploadPath('camera', 'Shoot_Day1/Camera-B/C0001.mov')
     await expectFileTree(
       guest,
-      view.files.filter((x) => !x.uploadedByOwner).map((x) => x.path)
+      view.files.filter((x) => x.uploader.kind !== 'team').map((x) => x.path)
     )
 
     const dupSaved = await saveDownload(
@@ -342,6 +350,12 @@ test.describe('transfer', () => {
       expect(errorCodeOf(r.body)).toBe('FILE_NOT_FOUND')
     }
 
+    /** Until then other people see them in the file list (live.spec.ts). */
+    await runSql(
+      base,
+      `UPDATE uploads SET updated_at = updated_at - ${UPLOAD_ACTIVE_MS} WHERE folder_id = '${folder.id}'`
+    )
+
     const ctxB = await newContext()
     const trafficB = UploadTraffic.attach(ctxB)
     const pb = await ctxB.newPage()
@@ -355,7 +369,27 @@ test.describe('transfer', () => {
     await expect(item('C0003.mov')).toBeVisible()
     await expectFileTree(pb, [ready.uploadPath])
 
+    /** While this page continues it, it shows only in the progress panel, although somebody else began it. */
+    let allowed = K + 1
+    const held = await holdParts(ctxB, (n) => n <= allowed)
+
+    const progressed = () =>
+      pb.waitForResponse(
+        async (r) =>
+          r.url().endsWith('/progress') &&
+          ((await r.json()) as UploadProgressDto).uploads.some(
+            (u) => u.path === f.uploadPath && u.doneBytes === (K + 1) * partSize
+          )
+      )
+
+    const seen = progressed()
     await chooseFiles(pb, [fx.abs(f)])
+    await seen
+    await progressed()
+    await expect(pb.getByTestId('live-row')).toHaveCount(0)
+    allowed = partCount
+    await Promise.all(held.splice(0).map((r) => r.continue()))
+
     const rows = await waitForUploads(pb, [f.uploadPath])
     expect(rows.get(f.uploadPath)!.status).toBe('done')
     await trafficB.settle()
@@ -497,12 +531,12 @@ test.describe('transfer', () => {
     await expect(bin(guest2)).toHaveCount(0)
 
     await ownerPage.reload()
-    await bin(ownerPage).click()
+    await dirMenu(ownerPage, root, 'folder-delete')
     await ownerPage.getByTestId('confirm-ok').click()
-    await expect(bin(ownerPage)).toHaveCount(0)
+    await expect(dirRow(ownerPage, root)).toHaveCount(0)
 
-    const { files, ownerFolderId } = await owner.share(folder.code)
+    const { files, manage } = await owner.share(folder.code)
     expect(files).toEqual([])
-    await owner.deleteFolder(ownerFolderId!)
+    await owner.deleteFolder(manage!.folderId)
   })
 })

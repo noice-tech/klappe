@@ -49,7 +49,7 @@ async function newFolder(cookie: string, name: string) {
     await call('/api/admin/folders', {
       method: 'POST',
       cookie,
-      json: { name, expiry: { kind: 'never' } }
+      json: { name, expiry: { kind: 'never' }, anyoneWithLink: true }
     })
   ).body as FolderSummaryDto
 }
@@ -169,8 +169,8 @@ it('cleanup: a big expired folder is emptied over several budgeted runs, from th
     return [
       env.FILES.put(key, 'x'),
       env.DB.prepare(
-        `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key, uploaded_by_owner, created_at)
-         VALUES (?, ?, ?, ?, 1, 0, 0, ?, 0, ?)`
+        `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key, created_at)
+         VALUES (?, ?, ?, ?, 1, 0, 0, ?, ?)`
       ).bind(`file${i}`, big.id, `clip${i}.mov`, `clip${i}.mov`, key, now)
     ] as const
   })

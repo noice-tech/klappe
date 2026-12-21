@@ -10,6 +10,14 @@
  *  - JSON bodies only, except: part upload (raw bytes), logo upload (raw image), downloads (bytes).
  */
 
+import type { UsdRange } from './constants'
+import type {
+  FeatureId,
+  FeatureRequirement,
+  FeatureUnavailableReason
+} from './features'
+import type { FolderRole, Role, TeamRole } from './roles'
+
 /** Stable machine-readable error codes returned by the Worker. i18n key: `error.<CODE>`. */
 export const ERROR_CODES = [
   /** 400 malformed JSON / invalid field (details.field) */
@@ -28,12 +36,38 @@ export const ERROR_CODES = [
   'STORAGE_ERROR',
   /** 503 D1 Free daily quota exhausted; Retry-After = seconds until 00:00 UTC. Pause, do not burn retries. */
   'DAILY_LIMIT',
-  /** 401 owner session required / invalid */
+  /** 401 not signed in, or the session ended */
   'UNAUTHORIZED',
+  /** 403 signed in, but this role may not do it */
+  'FORBIDDEN',
+  /** 403 signed in, but the folder is not shared with this person. Says nothing about the folder. */
+  'NO_ACCESS',
+  /** 409 inviting an owner or team member, who can open every folder already */
+  'ALREADY_ON_TEAM',
+  /** 409 removing the last owner or changing their role */
+  'LAST_OWNER',
+  /** 503 BETTER_AUTH_SECRET missing or too short: nobody can sign in, links keep working */
+  'AUTH_NOT_CONFIGURED',
+  /** 403 the feature is switched off or unavailable (details.feature) */
+  'FEATURE_DISABLED',
+  /** 400 sign-in or invite link unknown, used or expired */
+  'INVALID_TOKEN',
+  /** 401 from Better Auth: no such account, or a wrong password */
+  'INVALID_EMAIL_OR_PASSWORD',
+  /** 400 from Better Auth */
+  'PASSWORD_TOO_SHORT',
+  /** 400 from Better Auth */
+  'PASSWORD_TOO_LONG',
+  /** 400 from Better Auth: changing it needs the current password */
+  'PASSWORD_ALREADY_SET',
+  /** 409 the owner has no email address to sign in with yet */
+  'OWNER_EMAIL_MISSING',
   /** 503 OWNER_PASSWORD secret not configured */
   'LOGIN_DISABLED',
   /** 401 wrong password */
   'INVALID_PASSWORD',
+  /** 403 the right OWNER_PASSWORD, but the owner it belonged to was removed or is no owner any more */
+  'OWNER_PASSWORD_RETIRED',
   /** 404 unknown code OR expired folder (deliberately indistinguishable) */
   'LINK_INVALID',
   /** 400 path fails src/shared/paths.ts validation */
@@ -58,11 +92,21 @@ export const ERROR_CODES = [
   'PARTS_MISSING',
   /** 404 */
   'FILE_NOT_FOUND',
-  /** 403 a link holder may delete only files uploaded from the same browser */
+  /** 403 only the team may delete files somebody else uploaded */
   'FILE_NOT_YOURS',
+  /** 404 deleted, or on another file */
+  'COMMENT_NOT_FOUND',
+  /** 404 a folder inside the transfer folder is gone: deleted, renamed or moved by someone else */
+  'DIR_NOT_FOUND',
+  /** 409 files are being uploaded into this folder right now */
+  'DIR_BUSY',
+  /** 409 a file, a folder or an unfinished upload already has this name there */
+  'NAME_TAKEN',
+  /** 400 a folder cannot be moved into itself */
+  'DIR_INTO_ITSELF',
   /** 404 archive index outside 1..archives.length */
   'ZIP_ARCHIVE_NOT_FOUND',
-  /** 412 the archive's `v` (ETag) no longer matches: files were added/removed → re-fetch the manifest */
+  /** 412 the archive's `v` (ETag) no longer matches: files were added, moved or removed → re-fetch the manifest */
   'ZIP_CHANGED',
   /** 415 unsupported image type */
   'LOGO_INVALID',
@@ -110,11 +154,28 @@ export interface BrandingDto {
   logoUrl: string | null
 }
 
-/** GET /api/owner/session — public. */
+/** GET /api/session — public. Renews the session of a signed-in person. */
 export interface SessionDto {
-  authenticated: boolean
-  /** false when OWNER_PASSWORD is not configured → UI shows the setup message. */
-  loginAvailable: boolean
+  /** null when not signed in. `email` is null while OWNER_EMAIL is missing. */
+  user: { id: string; name: string; email: string | null; role: Role } | null
+  /** false when BETTER_AUTH_SECRET is missing → nobody can sign in. */
+  authConfigured: boolean
+  /** false when OWNER_PASSWORD is missing → no recovery sign-in. */
+  ownerPasswordSet: boolean
+}
+
+/** GET /api/sign-in-methods — public: what the sign-in page offers besides the owner password. */
+export type SignInMethodsDto = Record<
+  Extract<FeatureId, 'passwordSignIn' | 'magicLink'>,
+  boolean
+>
+
+export interface FeatureDto {
+  id: FeatureId
+  /** The owner's switch. The feature works when it is on and `unavailableReason` is null. */
+  enabled: boolean
+  requires: FeatureRequirement[]
+  unavailableReason: FeatureUnavailableReason | null
 }
 
 /** GET /api/admin/settings, PUT /api/admin/settings, PUT|DELETE /api/admin/settings/logo */
@@ -125,11 +186,30 @@ export interface SettingsDto extends BrandingDto {
   instanceCapBytes: number
   /** IANA zone used for DOS timestamps inside ZIP downloads. */
   zipTimezone: string
+  features: FeatureDto[]
   usage: {
     usedBytes: number
     reservedBytes: number
     folderCount: number
   }
+}
+
+/** GET /api/admin/folder-defaults: all a team member gets to know of the settings. */
+export interface FolderDefaultsDto {
+  /** null = never */
+  defaultExpiryDays: number | null
+  defaultQuotaBytes: number
+  /** Folders can be open for anyone with the link. */
+  anyoneWithLink: boolean
+}
+
+/** GET /api/admin/storage-cost: an estimate from the folder byte counters and the R2 storage price. */
+export interface StorageCostDto {
+  /** Stored files plus space reserved by unfinished uploads. */
+  totalBytes: number
+  monthlyUsd: UsdRange
+  /** The same once expired folders and those expiring within EXPIRES_SOON_MS are removed. */
+  afterExpiryUsd: UsdRange
 }
 
 export interface FolderSummaryDto {
@@ -150,12 +230,136 @@ export interface FolderSummaryDto {
   incompleteCount: number
   createdAt: number
   lastActivityAt: number
+  /** The folder's own switch. It also needs the feature `anyoneWithLink`. */
+  anyoneWithLink: boolean
+  /** null: a former team member. */
+  createdBy: string | null
+  /** The last change to the folder itself, not to its files. `name` is null for a former team member. */
+  updated: { name: string | null; at: number } | null
 }
 
 /** GET /api/admin/folders */
 export interface FolderListDto {
   /** ordered by lastActivityAt desc */
   folders: FolderSummaryDto[]
+}
+
+/** Somebody a folder is shared with. */
+export interface FolderPersonDto {
+  userId: string
+  name: string
+  email: string
+  role: FolderRole
+  /** They have never signed in. */
+  pending: boolean
+  /** Their invite to this folder that is still open, also when they already have an account. */
+  invite: { expiresAt: number } | null
+}
+
+/** GET /api/admin/folders/:folderId/access */
+export interface FolderAccessDto {
+  /** In the order they were invited. */
+  people: FolderPersonDto[]
+}
+
+/** POST /api/admin/folders/:folderId/access, POST .../access/:userId/invite */
+export interface InviteResultDto {
+  person: FolderPersonDto
+  /**
+   * How they learn about it. `link`: no email went out, send `path` yourself; it signs them in once.
+   * `folder`: no email went out, and they have to sign in themselves, so `path` is the folder's own link.
+   */
+  delivery: 'email' | 'link' | 'folder'
+  path: string | null
+  /** Email is set up, but Cloudflare refused the message. */
+  emailFailed: boolean
+}
+
+/** POST /api/auth/accept-invite */
+export interface AcceptInviteDto {
+  /** The page to open: the folder, or the dashboard for a new team member. */
+  path: string
+}
+
+/** Somebody with an account on this instance. */
+export interface TeamPersonDto {
+  userId: string
+  name: string
+  /** null: the owner without OWNER_EMAIL. */
+  email: string | null
+  /** What they are now; an invite changes it only once it is used. */
+  role: Role
+  you: boolean
+  /** They have never signed in. */
+  pending: boolean
+  /** Their invite to the team, until it is used or withdrawn. */
+  invite: { role: TeamRole; expiresAt: number; expired: boolean } | null
+  /** Without email, a new link is their only way back in. */
+  canSendLink: boolean
+  /** OWNER_PASSWORD signs in to this account, and ends when they leave or get another role. */
+  ownerPassword: boolean
+}
+
+/** GET /api/admin/team (owners only) */
+export interface TeamDto {
+  /** Owners, team members, then guests, each in the order they were added. */
+  people: TeamPersonDto[]
+}
+
+/** POST /api/admin/team, POST /api/admin/team/:userId/invite */
+export interface TeamInviteResultDto {
+  person: TeamPersonDto
+  /**
+   * `link`: no email went out, send `path` yourself; it signs them in once. `account`: the same, but they
+   * have to sign in themselves.
+   */
+  delivery: 'email' | 'link' | 'account'
+  path: string | null
+  /** Email is set up, but Cloudflare refused the message. */
+  emailFailed: boolean
+}
+
+/** GET /api/shared-folders: what is shared with the signed-in person. */
+export interface SharedFolderListDto {
+  /** ordered by lastActivityAt desc, without expired ones */
+  folders: {
+    name: string
+    sharePath: string
+    role: FolderRole
+    expiresAt: number | null
+    lastActivityAt: number
+  }[]
+}
+
+/** GET, PUT /api/notifications: emails about new files. */
+export interface NotificationsDto {
+  /**
+   * Why nothing is sent, whatever is chosen. `NO_ADDRESS`: the owner's account has no email address yet.
+   */
+  unavailable: 'NO_EMAIL' | 'SWITCHED_OFF' | 'NO_ADDRESS' | null
+  /** For every folder without a setting of its own. */
+  enabled: boolean
+}
+
+/** GET, PUT /api/s/:code/notifications */
+export interface FolderNotificationsDto extends NotificationsDto {
+  /** null = as set for the account */
+  folder: boolean | null
+}
+
+/**
+ * Who uploaded a file, as far as the requester may know. Only the team gets the name of a team member;
+ * everybody else gets the instance's display name. Never an id, an email address or an instance role.
+ */
+export interface UploaderDto {
+  /** `link`: not signed in. Their `name` is whatever they typed: always show it as not verified. */
+  kind: 'team' | 'guest' | 'link'
+  /** null when there is none, or when the requester may not know it. */
+  name: string | null
+  /** The requester: this account, or this browser. */
+  you: boolean
+  /** Only for the team: the account is gone. */
+  former?: true
 }
 
 export interface FileDto {
@@ -167,13 +371,38 @@ export interface FileDto {
   lastModified: number
   /** Completion time. */
   createdAt: number
-  uploadedByOwner: boolean
-  /** The requester may delete it: the owner any file, others what this browser uploaded. */
+  uploader: UploaderDto
+  /** The requester may delete it: the team any file, others their own unless they can only view. */
   canDelete: boolean
   /** Client path that collided, when this file was stored under a "(2)" name. */
   renamedFrom: string | null
+  commentCount: number
   /** Same-origin URL, stable for the share's lifetime: /api/s/:code/files/:fileId */
   downloadUrl: string
+}
+
+export interface CommentDto {
+  id: string
+  /** Position in the video. */
+  timecodeMs: number
+  /** Plain text with line breaks. */
+  body: string
+  /** Named by the same rules as uploads, never `link`. null once the account is gone. */
+  author: UploaderDto
+  createdAt: number
+  edited: boolean
+  /** Only their own. */
+  canEdit: boolean
+  /** The team any comment, guests their own. */
+  canDelete: boolean
+}
+
+/** GET /api/s/:code/files/:fileId/comments */
+export interface CommentListDto {
+  /** In the order of the video. */
+  comments: CommentDto[]
+  /** False for people who only have the open link, signed in or not. */
+  canComment: boolean
 }
 
 export interface IncompleteUploadDto {
@@ -183,7 +412,7 @@ export interface IncompleteUploadDto {
   size: number
   lastModified: number
   doneBytes: number
-  byOwner: boolean
+  uploader: UploaderDto
   updatedAt: number
 }
 
@@ -203,14 +432,48 @@ export interface ShareViewDto {
     lastActivityAt: number
   }
   branding: BrandingDto
-  /** True when the request carries a valid owner session. */
-  isOwner: boolean
-  /** Present only when isOwner: the folder id for /api/admin/folders/:folderId actions. */
-  ownerFolderId?: string
+  viewer: {
+    /** `guest`: the folder is shared with them. `link`: signed in or not, they only have the open link. */
+    kind: 'team' | 'guest' | 'link'
+    /** Upload, and delete their own files. */
+    canUpload: boolean
+  }
+  /** Only for the team: what /api/admin/folders/:folderId needs, and the folder's own link switch. */
+  manage?: { folderId: string; anyoneWithLink: boolean }
   /** Completed files, sorted by path (UTF-8 byte order). */
   files: FileDto[]
-  /** Unfinished upload sessions, sorted by clientPath. */
+  /**
+   * Paths of folders that exist without files in them, sorted. The others follow from the file paths; a folder
+   * can be in both.
+   */
+  dirs: string[]
+  /** Unfinished uploads the requester may resume or cancel, sorted by clientPath. */
   incompleteUploads: IncompleteUploadDto[]
+}
+
+/** An upload as everybody with access to the folder sees it. */
+export interface UploadInProgressDto {
+  /** Only for whoever started it. */
+  id?: string
+  path: string
+  size: number
+  /** Grows when a part of 16 MiB or more is complete, so a smaller file stays at 0. */
+  doneBytes: number
+  /** Last progress, by the server's clock. */
+  updatedAt: number
+  uploader: UploaderDto
+}
+
+/** POST /api/s/:code/progress */
+export interface UploadProgressDto {
+  /** The server's clock: `updatedAt` is compared with this, never with the browser's. */
+  now: number
+  /** Sorted by path. */
+  uploads: UploadInProgressDto[]
+  /** The files that exist at the paths in `waitingFor`. */
+  finished: FileDto[]
+  /** Differs from the number of files the page knows when its list is out of date. */
+  fileCount: number
 }
 
 /** POST /api/s/:code/uploads */
@@ -224,6 +487,8 @@ export interface UploadSessionDto {
   id: string
   /** Assigned target path; differs from the client path when renamed ("name (2).ext"). */
   path: string
+  /** Differs from the requested one when the folder was renamed since the upload started. */
+  clientPath: string
   renamed: boolean
   size: number
   partSize: number
@@ -235,6 +500,7 @@ export interface UploadSessionDto {
 export interface ZipArchiveDto {
   /** 1-based. */
   index: number
+  /** Without the entries of empty folders. */
   fileCount: number
   /** Exact byte size of the archive (Content-Length of a full GET). */
   size: number

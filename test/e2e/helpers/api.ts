@@ -61,7 +61,7 @@ export class KlappeApi {
     readonly ownerCookie?: OwnerCookie
   ) {}
 
-  /** Logs in through POST /api/owner/login and returns an owner-authenticated client. */
+  /** Logs in through POST /api/auth/sign-in/owner-password and returns an owner-authenticated client. */
   static async login(
     baseURL: string,
     password: string,
@@ -69,13 +69,13 @@ export class KlappeApi {
   ): Promise<KlappeApi> {
     const guest = new KlappeApi(baseURL, clientIp)
 
-    const res = await guest.fetch('/api/owner/login', {
+    const res = await guest.fetch('/api/auth/sign-in/owner-password', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ password })
     })
 
-    if (res.status !== 204) {
+    if (res.status !== 200) {
       throw new HttpError(
         res.status,
         await errorCode(res),
@@ -193,11 +193,17 @@ export class KlappeApi {
   }
 
   session(): Promise<SessionDto> {
-    return this.ok<SessionDto>('GET', '/api/owner/session')
+    return this.ok<SessionDto>('GET', '/api/session')
   }
 
+  /** Open for anyone with the link, unless `req` says otherwise. */
   createFolder(req: CreateFolderRequest): Promise<FolderSummaryDto> {
-    return this.ok<FolderSummaryDto>('POST', '/api/admin/folders', req, 201)
+    return this.ok<FolderSummaryDto>(
+      'POST',
+      '/api/admin/folders',
+      { anyoneWithLink: true, ...req },
+      201
+    )
   }
 
   getFolder(folderId: string): Promise<FolderSummaryDto> {
@@ -431,7 +437,7 @@ function parseOwnerCookie(setCookies: string[]): OwnerCookie | null {
     const [pair, ...attrs] = sc.split(';')
     const eq = pair!.indexOf('=')
 
-    if (eq < 0 || pair!.slice(0, eq).trim() !== SESSION_COOKIE) {
+    if (eq < 0 || !pair!.slice(0, eq).trim().endsWith(SESSION_COOKIE)) {
       continue
     }
 
@@ -446,7 +452,7 @@ function parseOwnerCookie(setCookies: string[]): OwnerCookie | null {
       }
     }
 
-    return { name: SESSION_COOKIE, value, expires }
+    return { name: pair!.slice(0, eq).trim(), value, expires }
   }
 
   return null

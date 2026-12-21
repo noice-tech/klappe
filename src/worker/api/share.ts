@@ -1,23 +1,30 @@
 /**
- * The shared folder: view, single-file download (Range / If-Range / If-None-Match),
+ * The shared folder: view, single-file download (Range / If-Range / If-None-Match; `?preview` gives
+ * videos their real type and keeps them out of the browser cache),
  * deleting files, and ZIP routes.
  */
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { ShareViewDto } from '../../shared/api'
-import { baseName } from '../../shared/paths'
+import { baseName, dirName, isUnderPrefix } from '../../shared/paths'
 import { deleteFilesSchema, zipQuerySchema } from '../../shared/schemas'
 import { sharePath } from '../../shared/slug'
+import { videoType } from '../../shared/video'
 import {
   activityBump,
   files,
-  loadSettings,
+  filesWithUploader,
+  folderDirs,
   toBranding,
   toFileDto,
-  uploads
+  toIncompleteDto,
+  uploaderAccount,
+  uploads,
+  user
 } from '../db'
 import type { ShareEnv } from '../env'
-import { shareAccess } from '../lib/access'
+import { shareAccess, uploadAccess } from '../lib/access'
+import { keepDirs } from '../lib/dirs'
 import { ApiError } from '../lib/errors'
 import {
   contentDisposition,
@@ -28,6 +35,7 @@ import {
 } from '../lib/range'
 import { currentUploader, ensureUploader } from '../lib/uploader'
 import { valid } from '../lib/validate'
+import { resumableBy } from './uploads'
 import { handleZipDownload, handleZipManifest } from '../zip'
 
 const fileNotFound = (what = 'File not found') =>
@@ -41,20 +49,26 @@ export const shareRoutes = new Hono<ShareEnv>()
     const f = share.folder
 
     const uploader = await ensureUploader(c)
+    const { viewer } = share
 
-    const [settings, fileRows, uploadRows] = await Promise.all([
-      loadSettings(db),
+    const [fileRows, dirRows, uploadRows] = await Promise.all([
       // EXTERNAL: SQLite BINARY collation on UTF-8 text is UTF-8 byte order, so ORDER BY path needs no JS sort.
-      db
-        .select()
-        .from(files)
+      filesWithUploader(db)
         .where(eq(files.folderId, f.id))
         .orderBy(asc(files.path)),
       db
-        .select()
-        .from(uploads)
-        .where(eq(uploads.folderId, f.id))
-        .orderBy(asc(uploads.clientPath))
+        .select({ path: folderDirs.path })
+        .from(folderDirs)
+        .where(eq(folderDirs.folderId, f.id))
+        .orderBy(asc(folderDirs.path)),
+      viewer.canUpload
+        ? db
+            .select({ upload: uploads, account: uploaderAccount })
+            .from(uploads)
+            .leftJoin(user, eq(user.id, uploads.uploadedByUserId))
+            .where(and(eq(uploads.folderId, f.id), resumableBy(share)))
+            .orderBy(asc(uploads.clientPath))
+        : []
     ])
 
     const view: ShareViewDto = {
@@ -71,20 +85,16 @@ export const shareRoutes = new Hono<ShareEnv>()
         createdAt: f.createdAt,
         lastActivityAt: f.lastActivityAt
       },
-      branding: toBranding(settings),
-      isOwner: share.isOwner,
-      ...(share.isOwner && { ownerFolderId: f.id }),
+      branding: toBranding(share.settings),
+      viewer,
+      ...(viewer.kind === 'team' && {
+        manage: { folderId: f.id, anyoneWithLink: f.anyoneWithLink }
+      }),
       files: fileRows.map((r) => toFileDto(r, share, uploader)),
-      incompleteUploads: uploadRows.map((u) => ({
-        id: u.id,
-        clientPath: u.clientPath,
-        path: u.path,
-        size: u.size,
-        lastModified: u.lastModified,
-        doneBytes: u.doneBytes,
-        byOwner: u.byOwner,
-        updatedAt: u.updatedAt
-      }))
+      dirs: dirRows.map((r) => r.path),
+      incompleteUploads: uploadRows.map((r) =>
+        toIncompleteDto(r.upload, r.account, share, uploader)
+      )
     }
 
     return c.json(view)
@@ -109,13 +119,19 @@ export const shareRoutes = new Hono<ShareEnv>()
 
     const etag = `"${file.id}"`
 
+    const preview =
+      c.req.query('preview') === undefined ? null : videoType(file.path)
+
+    // EXTERNAL: <video> ignores Content-Disposition, so a preview opened as a page is still a download.
     const headers = new Headers({
       etag,
       'last-modified': httpDate(file.createdAt),
       'accept-ranges': 'bytes',
-      'content-type': 'application/octet-stream',
+      'content-type': preview ?? 'application/octet-stream',
       'content-disposition': contentDisposition(baseName(file.path)),
-      'cache-control': 'private, no-transform'
+      'cache-control': preview
+        ? 'private, no-store, no-transform'
+        : 'private, no-transform'
     })
 
     if (ifNoneMatchMatches(c.req.header('if-none-match') ?? null, etag)) {
@@ -165,11 +181,14 @@ export const shareRoutes = new Hono<ShareEnv>()
   /** All or nothing per request; ids that are already gone are ignored. */
   .post(
     '/s/:code/files/delete',
+    uploadAccess,
     valid('json', deleteFilesSchema),
     async (c) => {
       const { share, db } = c.var
-      const ids = JSON.stringify(c.req.valid('json').ids)
+      const { dir, ...body } = c.req.valid('json')
+      const ids = JSON.stringify(body.ids)
       const uploader = await currentUploader(c)
+      const userId = share.user?.id ?? null
 
       // EXTERNAL: D1 allows 100 bound parameters per statement, so the ids travel as one JSON value.
       const selected = and(
@@ -177,33 +196,38 @@ export const shareRoutes = new Hono<ShareEnv>()
         sql`${files.id} IN (SELECT value FROM json_each(${ids}))`
       )
 
-      if (!share.isOwner) {
-        const [foreign] = await db
-          .select({ id: files.id })
-          .from(files)
-          .where(and(selected, sql`${files.uploader} IS NOT ${uploader}`))
-          .limit(1)
+      const own = or(
+        uploader ? eq(files.uploader, uploader) : undefined,
+        userId ? eq(files.uploadedByUserId, userId) : undefined
+      )
 
-        if (!uploader || foreign) {
-          throw new ApiError(
-            403,
-            'FILE_NOT_YOURS',
-            'Not uploaded from this browser'
-          )
+      const team = share.viewer.kind === 'team'
+
+      if (!team) {
+        const [foreign] = own
+          ? await db
+              .select({ id: files.id })
+              .from(files)
+              .where(and(selected, sql`(${own}) IS NOT TRUE`))
+              .limit(1)
+          : []
+
+        if (!own || foreign) {
+          throw new ApiError(403, 'FILE_NOT_YOURS', 'Uploaded by somebody else')
         }
       }
 
       const rows = await db
         .delete(files)
-        .where(
-          and(
-            selected,
-            share.isOwner ? undefined : eq(files.uploader, uploader ?? '')
-          )
-        )
-        .returning({ r2Key: files.r2Key })
+        .where(and(selected, team ? undefined : own))
+        .returning({ r2Key: files.r2Key, path: files.path })
 
       if (rows.length > 0) {
+        const left = rows.map((r) =>
+          dirName(dir && isUnderPrefix(r.path, dir) ? dir : r.path)
+        )
+
+        await keepDirs(db, share.folder.id, [...new Set(left)]).run()
         c.executionCtx.waitUntil(c.env.FILES.delete(rows.map((r) => r.r2Key)))
       }
 

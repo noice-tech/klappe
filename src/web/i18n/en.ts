@@ -4,6 +4,11 @@
  * Every ErrorCode and ClientErrorCode MUST have an "error.<CODE>" entry (enforced by types below).
  */
 import type { AnyErrorCode } from '../../shared/api'
+import {
+  FEATURES,
+  type FeatureId,
+  type FeatureUnavailableReason
+} from '../../shared/features'
 
 const errors = {
   'error.BAD_REQUEST':
@@ -21,8 +26,30 @@ const errors = {
   'error.ZIP_CHANGED':
     'The folder changed since this download started. Please start the download again.',
   'error.UNAUTHORIZED': 'Please sign in again.',
+  'error.FORBIDDEN': 'Your account isn’t allowed to do this.',
+  'error.NO_ACCESS':
+    'This folder isn’t shared with you. Please ask the person who shared it.',
+  'error.ALREADY_ON_TEAM':
+    'This person is on the team and can already open every folder.',
+  'error.LAST_OWNER':
+    'At least one owner has to remain. Make someone else an owner first.',
+  'error.AUTH_NOT_CONFIGURED':
+    'Sign-in is not set up yet. Add the BETTER_AUTH_SECRET secret (at least 32 characters) in the Cloudflare dashboard.',
+  'error.FEATURE_DISABLED': 'This is switched off on this instance.',
+  'error.INVALID_TOKEN':
+    'This link was already used or has expired. Please ask for a new one.',
   'error.LOGIN_DISABLED':
     'Sign-in is not set up yet. Add the OWNER_PASSWORD secret in the Cloudflare dashboard.',
+  'error.OWNER_PASSWORD_RETIRED':
+    'This owner password stopped working when its owner was removed or got another role. Set a new OWNER_PASSWORD in the Cloudflare dashboard.',
+  'error.INVALID_EMAIL_OR_PASSWORD':
+    'Email or password is not correct. Please try again.',
+  'error.PASSWORD_TOO_SHORT': 'Please use at least 8 characters.',
+  'error.PASSWORD_TOO_LONG': 'Please use at most 128 characters.',
+  'error.PASSWORD_ALREADY_SET':
+    'You already have a password. Please reload the page to change it.',
+  'error.OWNER_EMAIL_MISSING':
+    'You need an email address before you can set a password. Add the OWNER_EMAIL variable in the Cloudflare dashboard, then sign in again.',
   'error.INVALID_PASSWORD': 'That password is not correct.',
   'error.LINK_INVALID':
     'This transfer has expired or the link is wrong. Please ask whoever sent you the link for a new one.',
@@ -39,8 +66,14 @@ const errors = {
   'error.PART_HASH_MISMATCH': 'Data arrived damaged. Retrying…',
   'error.PARTS_MISSING': 'Some parts are still missing. Retrying…',
   'error.FILE_NOT_FOUND': 'This file is no longer available.',
-  'error.FILE_NOT_YOURS':
-    'You can only delete files you uploaded from this browser.',
+  'error.COMMENT_NOT_FOUND': 'This comment no longer exists.',
+  'error.FILE_NOT_YOURS': 'You can only delete files you uploaded yourself.',
+  'error.DIR_NOT_FOUND':
+    'This folder is no longer there. It was renamed, moved or deleted.',
+  'error.DIR_BUSY':
+    'Files are being uploaded into this folder, or one has only just arrived. Wait a moment or discard the unfinished uploads, then try again.',
+  'error.NAME_TAKEN': 'There is already a file or folder with this name.',
+  'error.DIR_INTO_ITSELF': 'A folder can’t be moved into itself.',
   'error.ZIP_ARCHIVE_NOT_FOUND':
     'This download changed. Please reload the page.',
   'error.LOGO_INVALID': 'Please use a PNG, JPEG or WebP image.',
@@ -54,6 +87,30 @@ const errors = {
   'error.PERMISSION_DENIED': 'Permission to the chosen folder was not granted.',
   'error.UNKNOWN': 'Something went wrong.'
 } satisfies Record<`error.${AnyErrorCode}`, string>
+
+const features = {
+  'feature.passwordSignIn': FEATURES.passwordSignIn.label,
+  'feature.magicLink': FEATURES.magicLink.label,
+  'feature.anyoneWithLink': FEATURES.anyoneWithLink.label,
+  'feature.notifications': FEATURES.notifications.label,
+  'featureHint.passwordSignIn':
+    'Everyone sets their own password on the account page.',
+  'featureHint.magicLink':
+    'Klappe emails a link that works once, for 15 minutes.',
+  'featureHint.anyoneWithLink':
+    'You decide for each folder. Switched off here, every folder opens only for people it is shared with, links you already sent included. Switch it on again and each folder is as before.',
+  'featureHint.notifications':
+    'One email a few minutes after an upload, to the team and to the guests of the folder. Everyone can turn it off for themselves.',
+  'featureUnavailable.EMAIL_BINDING_MISSING':
+    'This instance has no email binding. Add "send_email" to wrangler.jsonc and deploy again.',
+  'featureUnavailable.EMAIL_FROM_MISSING':
+    'Email is not set up. Add the EMAIL_FROM variable in the Cloudflare dashboard; it needs your own domain. The setup guide shows how.'
+} satisfies Record<
+  | `feature.${FeatureId}`
+  | `featureHint.${FeatureId}`
+  | `featureUnavailable.${FeatureUnavailableReason}`,
+  string
+>
 
 export const en = {
   ...errors,
@@ -71,7 +128,9 @@ export const en = {
 
   'nav.label': 'Main',
   'nav.dashboard': 'Folders',
+  'nav.shared': 'Shared with you',
   'nav.settings': 'Settings',
+  'nav.account': 'Account',
   'nav.logout': 'Sign out',
   'nav.home': 'Homepage',
   'nav.menu': 'Menu',
@@ -95,6 +154,9 @@ export const en = {
 
   'toast.saved': 'Settings saved.',
   'toast.saveFailed': 'Couldn’t save. Please try again.',
+  'toast.notificationsSaved': 'Notifications saved.',
+  'toast.nameSaved': 'Name saved.',
+  'toast.passwordSaved': 'Password saved.',
   'toast.newLink': 'New link created. The old link no longer works.',
   'toast.folderDeleted': 'Folder deleted.',
   'toast.fileDeleted': 'File deleted.',
@@ -127,9 +189,25 @@ export const en = {
   'login.slate': 'Sign in',
   'login.wrongPassword': 'That password isn’t correct. Please try again.',
   'login.back': 'Back to start',
-  'login.subtitle': 'Sign in to manage your transfer folders.',
   'login.password': 'Password',
   'login.passwordRequired': 'Please enter the password.',
+  'login.email': 'Email',
+  'login.emailRequired': 'Please enter your email address.',
+  'login.sendLink': 'Email me a sign-in link',
+  'login.linkSending': 'Sending…',
+  'login.linkSent':
+    'If {email} has an account here, a sign-in link is on its way.',
+  'login.linkSentHint':
+    'It works once, for 15 minutes. Nothing there? Check your spam folder.',
+  'login.linkAgain': 'Get a new link',
+  'login.linkConfirm': 'Press the button to finish signing in.',
+  'login.recover': 'Recover with the owner password',
+  'login.ownerPassword': 'Owner password',
+  'login.ownerPasswordHint':
+    'The OWNER_PASSWORD secret from the Cloudflare dashboard.',
+  'login.invitedHint':
+    'Were you invited to a folder? Open the link from your invite.',
+  'login.withEmail': 'Sign in with email',
   'login.submit': 'Sign in',
   'login.signingIn': 'Signing in…',
   'login.rateLimited': 'Too many attempts. Please try again in {minutes} min.',
@@ -137,12 +215,13 @@ export const en = {
   'login.setupStep1':
     'Open the Cloudflare dashboard and go to Workers & Pages → this Worker.',
   'login.setupStep2':
-    'Under Settings → Variables and Secrets, add a secret named',
-  'login.setupStep3':
-    'Use a long passphrase (at least 12 characters) and deploy.',
-  'login.setupStep4': 'Reload this page and sign in.',
+    'Under Settings → Variables and Secrets, add as a secret and deploy:',
+  'login.setupOwnerPassword': 'a long passphrase with at least 12 characters',
+  'login.setupAuthSecret':
+    'at least 32 random characters, for example from a password manager',
+  'login.setupStep3': 'Reload this page and sign in.',
   'login.setupSecure':
-    'Until then nobody can sign in. Share links that already exist keep working.',
+    'Until then nobody can sign in. Folders that anyone with the link can open keep working.',
 
   'dashboard.pageTitle': 'Folders',
   'dashboard.title': 'Transfer folders',
@@ -162,6 +241,10 @@ export const en = {
   'dashboard.colExpires': 'Expires',
   'dashboard.colActions': 'Actions',
   'dashboard.updated': 'updated {date}',
+  'dashboard.createdBy': 'created by {name}',
+  'dashboard.changedBy': 'changed by {name}',
+  /** Stands for {name} in the two above. */
+  'dashboard.byFormer': 'a former team member',
   'dashboard.expiresIn_one': 'in {count} day',
   'dashboard.expiresIn_other': 'in {count} days',
   'dashboard.never': 'Never',
@@ -179,6 +262,7 @@ export const en = {
   'dashboard.copyLinkFor': 'Copy link to {name}',
   'dashboard.open': 'Open',
   'dashboard.openFolder': 'Open {name}',
+  'dashboard.shareFolder': 'Share {name}',
   'dashboard.extend': 'Extend…',
   'dashboard.extendFor': 'Extend {name}',
   'dashboard.extendTitle': 'Expiry of “{name}”',
@@ -187,12 +271,13 @@ export const en = {
   'dashboard.extendLabel': 'New expiry',
   'dashboard.deleteFor': 'Delete {name}',
   'dashboard.emptyTitle': 'No transfer folders yet',
-  'dashboard.emptyBody': 'Create a folder and share its link.',
+  'dashboard.emptyBody':
+    'Create a folder, then invite people or send its link.',
 
   'newFolder.title': 'New folder',
   'newFolder.name': 'Name',
   'newFolder.namePlaceholder': 'e.g. Project X – rough cut',
-  'newFolder.nameHint': 'Anyone with the link sees this name.',
+  'newFolder.nameHint': 'Everyone who can open the folder sees this name.',
   'newFolder.nameRequired': 'Please enter a name.',
   'newFolder.nameTooLong': 'The name can have at most 200 characters.',
   'newFolder.expiry': 'Link expires after',
@@ -203,14 +288,16 @@ export const en = {
     'Turn this off to hide the folder name from the link.',
   'newFolder.create': 'Create folder',
   'newFolder.creating': 'Creating…',
-  'newFolder.createdTitle': 'Link ready',
+  'newFolder.createdTitle': 'Folder created',
   'newFolder.createdBody':
     'Share this link to “{name}”. Anyone with the link can upload and download files in this folder.',
-  'newFolder.linkLabel': 'Share link',
+  'newFolder.createdClosed':
+    'Only your team can open “{name}” so far. Invite the people you want to share it with.',
+  'newFolder.invite': 'Invite people',
+  'newFolder.linkLabel': 'Link to the folder',
   'newFolder.linkHint': 'The link works until {date}.',
   'newFolder.linkHintNever': 'The link does not expire.',
   'newFolder.openFolder': 'Open folder',
-  'newFolder.linkHelp': 'Check the address below before you send it.',
 
   'settings.pageTitle': 'Settings',
   'settings.title': 'Settings',
@@ -252,8 +339,16 @@ export const en = {
     'Please enter a valid time zone, e.g. Europe/Berlin.',
   'settings.usageLine':
     '{used} stored, {reserved} reserved by unfinished uploads, limit {cap}',
+  'settings.costTitle': 'Estimated storage cost',
+  'settings.costTotal': 'Total storage used',
+  'settings.costMonthly': 'Cost per month',
+  'settings.costAbout': 'about {usd}',
+  'settings.costAfterExpiry': 'Without expiring folders',
   'settings.costHint':
-    'Cloudflare R2 storage above the free 10 GB is billed by Cloudflare. Set the limit to 10 GB for a free instance.',
+    'This is an estimate: Cloudflare charges {price} per GB stored for a month, and the first {free} GB are free. Requests and other Cloudflare charges are not included, and everything else in your Cloudflare account shares the free {free} GB.',
+  'settings.costPriceChange':
+    'The price rises from {old} to {new}: on 1 January 2027 for new R2 subscriptions, on 15 March 2027 for older ones.',
+  'settings.costPricing': 'R2 pricing',
   'settings.saved': 'Saved.',
   'settings.unsaved': 'Unsaved changes',
   'settings.discard': 'Discard',
@@ -263,6 +358,84 @@ export const en = {
   'settings.usageLimit': 'Limit',
   'settings.usageFolders': 'Folders',
   'settings.usageTitle': 'Current usage',
+  'settings.signIn': 'Sign-in',
+  'settings.signInDesc':
+    'How people sign in. The owner password always works too.',
+  'settings.featureUnavailable': 'Unavailable',
+  'settings.featureWorkersPaid':
+    'Needs the Workers Paid plan. Klappe can’t check your plan: on the free plan, signing in with a password can fail.',
+  'settings.sharing': 'Sharing',
+  'settings.sharingDesc': 'Who can open your folders.',
+  ...features,
+  'settings.notifications': 'Notifications',
+  'settings.notificationsDesc': 'Emails that Klappe sends by itself.',
+
+  'account.title': 'Account',
+  'account.profile': 'Profile',
+  'account.profileDesc': 'Your name and the address you sign in with.',
+  'account.name': 'Name',
+  'account.nameSave': 'Save name',
+  'account.email': 'Email',
+  'account.emailNone': 'No email address yet',
+  'account.emailHint':
+    'The owner’s address is the OWNER_EMAIL variable in the Cloudflare dashboard. A change applies the next time you sign in.',
+  'account.password': 'Password',
+  'account.passwordDesc': 'Set a password to sign in with it and your email.',
+  'account.passwordDescChange':
+    'A new password signs you out in all other browsers.',
+  'account.currentPassword': 'Current password',
+  'account.currentRequired': 'Please enter your current password.',
+  'account.currentWrong': 'The current password is not correct.',
+  'account.forgot': 'Forgot it? Use the owner password',
+  'account.useCurrent': 'Use the current password',
+  'account.newPassword': 'New password',
+  'account.newPasswordHint': 'At least {min} characters.',
+  'account.repeatPassword': 'Repeat the new password',
+  'account.passwordMismatch': 'The two new passwords are not the same.',
+  'account.passwordSet': 'Set password',
+  'account.passwordChange': 'Change password',
+  'notifications.title': 'Notifications',
+  'notifications.desc':
+    'One email for everything someone uploads in one go, never for your own uploads.',
+  'notifications.label': 'Email me when new files arrive',
+  'notifications.hint':
+    'Applies to every folder you can open, unless you chose something else in the folder’s menu.',
+  'notifications.unavailable.NO_EMAIL':
+    'Not available: this Klappe isn’t set up to send emails.',
+  'notifications.unavailable.SWITCHED_OFF':
+    'Not available: notifications are switched off on this Klappe.',
+  'notifications.unavailable.NO_ADDRESS':
+    'Not available: your account has no email address yet.',
+  'notifications.item': 'Email notifications…',
+  'notifications.folderTitle': 'Email notifications',
+  'notifications.folderLabel': 'When new files arrive in this folder',
+  'notifications.asAccountOn': 'As set in my account (on)',
+  'notifications.asAccountOff': 'As set in my account (off)',
+  'notifications.on': 'Email me',
+  'notifications.off': 'Don’t email me',
+  'unsubscribe.title': 'Turn off emails',
+  'unsubscribe.body':
+    'Press the button and you won’t get emails about new files in this folder any more.',
+  'unsubscribe.button': 'Turn off emails for this folder',
+  'unsubscribe.done':
+    'Done. You won’t get emails about new files in this folder any more.',
+  'unsubscribe.back':
+    'To turn them on again, open the folder and choose “Email notifications” in its menu.',
+  'unsubscribe.invalid':
+    'This link doesn’t work any more. Sign in and turn the emails off on your account page.',
+  'account.sessions': 'Active sessions',
+  'account.sessionsDesc':
+    'Browsers where you are signed in. A session ends after a year without a visit.',
+  'account.unknownDevice': 'Unknown browser',
+  'account.thisDevice': 'This browser',
+  'account.sessionDates': 'Signed in {since} · last used {used}',
+  'account.signOutEverywhere': 'Sign out everywhere',
+  'account.signOutEverywhereTitle': 'Sign out everywhere?',
+  'account.signOutEverywhereBody':
+    'This ends every session at once, in this browser too.',
+
+  'settings.version': 'Klappe {version}',
+  'settings.whatsNew': 'What’s new',
 
   'share.fileCount_one': '{count} file',
   'share.fileCount_other': '{count} files',
@@ -341,10 +514,23 @@ export const en = {
   'attention.progress': '{done} of {total} received',
   'attention.progressLabel': 'Received so far of {name}',
   'attention.lastActivity': 'last activity {date}',
-  'attention.byOwner': 'from {ownerName}',
+  'attention.by': 'from {name}',
   'attention.byYou': 'from you',
   'attention.cancel': 'Discard',
   'attention.cancelLabel': 'Discard the unfinished upload of {name}',
+
+  'live.by': '{name} is uploading…',
+  'live.team': 'The sender is uploading…',
+  'live.you': 'You are uploading this in another tab or on another device…',
+  'live.stalled': 'Stalled, last progress {date}',
+  'live.count_one': '{count} uploading',
+  'live.count_other': '{count} uploading',
+  'live.discardTitle': 'Discard the upload of “{name}”?',
+  'live.discardBody':
+    'What has arrived so far is deleted. If the upload is still running on a slow connection, it starts again from the beginning.',
+  'live.announceRunning': 'Files are being uploaded to this folder.',
+  'live.announceStalled': 'An upload has stalled.',
+  'live.announceDone': 'No uploads in progress.',
 
   'progress.titlePaused': 'Paused',
   'progress.filesDone': '{done} of {total} files done',
@@ -387,7 +573,8 @@ export const en = {
   'progress.titlePartial': '{done} of {total} files arrived',
   'progress.doneGuest':
     '{ownerName} can see the files now. You can close this page.',
-  'progress.doneOwner': 'Anyone with the link can see the files now.',
+  'progress.doneOwner':
+    'Everyone with access to this folder can see the files now.',
   'progress.nextStep.rename': 'Rename the file and send it again.',
   'progress.nextStep.space': 'Please ask {ownerName} for more space.',
   'progress.nextStep.spaceOwner': 'Delete files to make space.',
@@ -395,10 +582,92 @@ export const en = {
 
   'ownerFiles.title': 'Shared with you',
   'ownerFiles.titleOwner': 'From you',
+  'ownerFiles.titleTeam': 'From your team',
   'ownerFiles.titleNamed': 'From {ownerName}',
+
+  'dirs.new': 'New folder',
+  'dirs.create': 'Create folder',
+  'dirs.created': 'Folder created.',
+  'dirs.path': 'Folder path',
+  'dirs.menu': 'More actions for {name}',
+  'dirs.expandLabel': 'Contents of {name}',
+  'dirs.empty': 'empty',
+  'dirs.emptyHere': 'This folder is empty.',
+  'dirs.gone':
+    'The folder “{name}” is no longer here. It was renamed, moved or deleted.',
+  'dirs.nameInvalid':
+    'This name can’t be used. Leave out / and \\ and keep it short.',
+  'dirs.rename': 'Rename',
+  'dirs.renameItem': 'Rename…',
+  'dirs.renameTitle': 'Rename “{name}”',
+  'dirs.renamed': 'Folder renamed.',
+  'dirs.move': 'Move',
+  'dirs.moveItem': 'Move…',
+  'dirs.moveLabel': 'Move {name}',
+  'dirs.moveTitle': 'Move “{name}”',
+  'dirs.moveFilesTitle_one': 'Move {count} file',
+  'dirs.moveFilesTitle_other': 'Move {count} files',
+  'dirs.moveTo': 'To folder',
+  'dirs.topLevel': 'Top level',
+  'dirs.noTarget':
+    'There is no other folder to move this to. Create one first.',
+  'dirs.moveTaken':
+    '“{name}” already exists in “{folder}”. Nothing is ever replaced, so it was not moved.',
+  'dirs.moved': 'Folder moved.',
+  'dirs.filesMoved_one': '{count} file moved.',
+  'dirs.filesMoved_other': '{count} files moved.',
+  'dirs.selectLabel': 'Select {name}',
+  'dirs.selection': 'Selected files',
+  'dirs.selected_one': '{count} file selected',
+  'dirs.selected_other': '{count} files selected',
+  'dirs.selectAll': 'Select all files here',
+  'dirs.clearSelection': 'Clear selection',
+  'dirs.deleteEmptyBody': 'The empty folder “{path}” is deleted.',
+  'dirs.newFilesKept':
+    'New files arrived in this folder in the meantime, so it stays.',
+  'files.downloadFolderSize': 'Download folder · {size}',
+  'files.showMore': 'Show {count} more (of {rest})',
+  'drop.stripDir': 'Add files to “{folder}”.',
+  'drop.releaseDir': 'Drop to add to “{folder}”',
+
+  'video.watchLabel': 'Watch {name}',
+  'video.play': 'Play',
+  'video.pause': 'Pause',
+  'video.mute': 'Mute',
+  'video.unmute': 'Unmute',
+  'video.fullscreen': 'Full screen',
+  'video.exitFullscreen': 'Exit full screen',
+  'video.timeline': 'Position in the video',
+  'video.unsupported': 'This file can’t be previewed. Download it instead.',
+  'video.gone':
+    'This video is no longer available. The file was deleted or your access has ended.',
+  'video.failed':
+    'The video couldn’t be loaded. Check your connection and try again.',
+
+  'comments.title': 'Comments',
+  'comments.add': 'Add a comment',
+  'comments.at': 'at {time}',
+  'comments.useTime': 'Change to {time}',
+  'comments.submit': 'Add comment',
+  'comments.added': 'Comment added at {time}.',
+  'comments.empty': 'No comments yet.',
+  'comments.readOnly':
+    'To comment, you need to be signed in, and the folder has to be shared with you.',
+  'comments.jump': 'Go to {time}',
+  'comments.marker_one': 'Comment at {time}',
+  'comments.marker_other': '{count} comments from {time}',
+  'comments.count_one': '{count} comment',
+  'comments.count_other': '{count} comments',
+  'comments.edited': 'edited',
+  'comments.edit': 'Edit comment at {time}',
+  'comments.editLabel': 'Edit comment',
+  'comments.delete': 'Delete comment at {time}',
+  'comments.deleteTitle': 'Delete this comment?',
+  'comments.deleteBody': 'It is deleted for everyone and can’t be restored.',
 
   'files.title': 'Files',
   'files.empty': 'No files yet. Drop files above to send them.',
+  'files.emptyView': 'No files yet.',
   'files.emptyReceived': 'Nothing received yet.',
   'files.downloadAll': 'Download all',
   'files.downloadZip': 'Download as ZIP',
@@ -416,9 +685,16 @@ export const en = {
   'files.uploadedAt': 'Uploaded',
   'files.modifiedAt': 'Last modified',
   'files.uploadedBy': 'From',
-  'files.byYou': 'You',
-  'files.byOwner': 'The sender',
-  'files.byLink': 'Via the link',
+  'uploader.you': 'You',
+  'uploader.youNamed': '{name} (you)',
+  'uploader.team': 'The sender',
+  'uploader.former': 'Former team member',
+  'uploader.guestNamed': '{name} (guest)',
+  'uploader.guest': 'A guest',
+  'uploader.link': 'Someone with the link',
+  'uploader.unverified': 'Someone with the link: “{name}” (not verified)',
+  'uploader.nameLabel': 'Your name (optional)',
+  'uploader.nameHint': 'Shown on the files you upload, marked as not verified.',
   'files.renamed': 'renamed',
   'files.renamedFrom': 'Uploaded as',
   'files.renamedHint':
@@ -428,18 +704,17 @@ export const en = {
   'files.delete': 'Delete',
   'files.deleteLabel': 'Delete {name}',
   'files.deleteTitle': 'Delete “{name}”?',
-  'files.deleteBody':
-    '“{path}” is deleted permanently for everyone with the link.',
+  'files.deleteBody': '“{path}” is deleted permanently for everyone.',
   'files.deleteConfirm': 'Delete file',
   'files.deleteFolderLabel': 'Delete folder {name}',
   'files.deleteFolderBody_one':
-    '{count} file ({size}) in “{path}” is deleted permanently for everyone with the link.',
+    '{count} file ({size}) in “{path}” is deleted permanently for everyone.',
   'files.deleteFolderBody_other':
-    '{count} files ({size}) in “{path}” are deleted permanently for everyone with the link.',
+    '{count} files ({size}) in “{path}” are deleted permanently for everyone.',
   'files.deleteFolderPartBody_one':
-    '{count} file ({size}) in “{path}” is deleted permanently for everyone with the link. Other files in this folder stay.',
+    '{count} file ({size}) in “{path}” is deleted permanently for everyone. Other files in this folder stay.',
   'files.deleteFolderPartBody_other':
-    '{count} files ({size}) in “{path}” are deleted permanently for everyone with the link. Other files in this folder stay.',
+    '{count} files ({size}) in “{path}” are deleted permanently for everyone. Other files in this folder stay.',
   'files.deleteCount_one': 'Delete {count} file',
   'files.deleteCount_other': 'Delete {count} files',
   'files.downloadAllSize': 'Download all · {size}',
@@ -492,7 +767,119 @@ export const en = {
   'notFound.pageTitle': 'Page not found',
   'notFound.title': 'Page not found',
   'notFound.body': 'There is nothing at this address.',
-  'notFound.home': 'Go to start'
+  'notFound.home': 'Go to start',
+  'noAccess.slate': 'No access',
+  'noAccess.title': 'You don’t have access to this folder',
+  'noAccess.ask': 'Please ask the person who shared it to invite you.',
+  'noAccess.signedInAs': 'You are signed in as {email}.',
+  'noAccess.switch': 'Use another account',
+  'shared.title': 'Shared with you',
+  'shared.by': 'from {ownerName}',
+  'shared.empty': 'No folder is shared with you right now.',
+  'invite.pageTitle': 'Invitation',
+  'invite.body': 'A folder was shared with you. Press the button to open it.',
+  'invite.open': 'Open the folder',
+  'invite.invalid':
+    'This invite was already used, has expired or was withdrawn. If you have opened it before, sign in. Otherwise ask the person who shared the folder for a new one.',
+  'invite.teamBody': 'You are invited to the team. Press the button to accept.',
+  'invite.teamOpen': 'Accept the invite',
+  'invite.teamInvalid':
+    'This invite was already used, has expired or was withdrawn. If you have accepted it before, sign in. Otherwise ask the person who invited you for a new one.',
+  'invite.signedIn':
+    'You are signed in as {name} in this browser. If the invite is for someone else, opening it signs you out.',
+  'invite.signedInTeam':
+    'You are signed in as {name} in this browser. Opening the invite uses it up and signs you out. To test it, use a private window.',
+  'sharing.open': 'Share',
+  'sharing.title': 'Share “{name}”',
+  'sharing.email': 'Email',
+  'sharing.emailRequired': 'Please enter a valid email address.',
+  'sharing.name': 'Name',
+  'sharing.role': 'This person can',
+  'sharing.roleOption.view': 'View and download',
+  'sharing.roleOption.upload': 'View, download and upload',
+  'sharing.roleLabel.view': 'Can view',
+  'sharing.roleLabel.upload': 'Can upload',
+  'sharing.invite': 'Invite',
+  'sharing.inviting': 'Inviting…',
+  'sharing.sent': 'Invite sent to {email}. The link works once, for 7 days.',
+  'sharing.emailFailed': 'The email to {email} couldn’t be sent.',
+  'sharing.sendLink': 'Please send this link to {name} yourself.',
+  'sharing.sendFolderLink':
+    '{name} already has an account here. Please send the link to the folder yourself.',
+  'sharing.linkFor': 'Link for {name}',
+  'sharing.linkHint':
+    'It works once, for 7 days. Whoever opens it first is signed in as this person.',
+  'sharing.folderLinkHint':
+    'It opens the folder after signing in, for which this person needs a sign-in link by email or a password.',
+  'sharing.ownAddressHint':
+    'Don’t invite your own address. Add it as the OWNER_EMAIL variable in the Cloudflare dashboard instead.',
+  'sharing.sharedWith': 'Shared with',
+  'sharing.nobody': 'Nobody yet.',
+  'sharing.teamHint': 'Your team can open every folder.',
+  'sharing.pending': 'Invited',
+  'sharing.inviteExpired': 'Invite expired',
+  'sharing.inviteUntil': 'invite works until {date}',
+  'sharing.resend': 'Resend',
+  'sharing.resendFor': 'Resend the invite to {name}',
+  'sharing.cancel': 'Withdraw invite',
+  'sharing.cancelFor': 'Withdraw the invite to {name}',
+  'sharing.cancelTitle': 'Withdraw the invite to {name}?',
+  'sharing.cancelBody': 'The link in the invite stops working immediately.',
+  'sharing.remove': 'Remove',
+  'sharing.removeFor': 'Remove {name} from this folder',
+  'sharing.removeTitle': 'Remove {name}?',
+  'sharing.removeBody':
+    'This person loses access to this folder immediately. Files they uploaded stay.',
+  'sharing.removeOpenBody':
+    'This person can still open the folder through its link and upload files until you switch off “Anyone with the link”. Files they uploaded stay.',
+  'sharing.anyone': 'Anyone with the link',
+  'sharing.anyoneHint':
+    'Anyone who has the link can open this folder and upload files, without signing in.',
+  'sharing.anyoneOff': 'Switched off for all folders in Settings.',
+
+  'team.title': 'Team',
+  'team.settingsDesc': 'Who works with you, and which guests have an account.',
+  'team.manage': 'Manage the team',
+  'team.invite': 'Invite to the team',
+  'team.inviteDesc':
+    'For people who work with you. To give someone only certain folders, share the folder with them instead.',
+  'team.role': 'Role',
+  'team.role.owner': 'Owner',
+  'team.role.member': 'Team member',
+  'team.role.guest': 'Guest',
+  'team.roleOption.owner': 'Owner: also the team, settings and costs',
+  'team.roleOption.member': 'Team member: every folder',
+  'team.members': 'Owners and team members',
+  'team.membersDesc':
+    'Everyone here can open and manage every folder. Only owners see this page and the settings.',
+  'team.guests': 'Guests',
+  'team.guestsDesc':
+    'They only open folders that are shared with them, and never see who is on the team.',
+  'team.neverSignedIn': 'Never signed in',
+  'team.roleFor': 'Role of {name}',
+  'team.removeFor': 'Remove {name}',
+  'team.newLink': 'New sign-in link',
+  'team.newLinkFor': 'New sign-in link for {name}',
+  'team.inviteGuest': 'Invite to the team…',
+  'team.inviteGuestFor': 'Invite {name} to the team',
+  'team.sendAccountLink':
+    '{name} already has an account here. Please send this link yourself.',
+  'team.accountLinkHint':
+    'It works once, for 7 days, and adds this person to the team. After that they sign in as usual.',
+  'team.roleTitle': 'Change the role of {name} to “{role}”?',
+  'team.roleConfirm': 'Change role',
+  'team.roleBody.owner':
+    'An owner can do everything, including changing the settings and removing you.',
+  'team.roleBody.member':
+    'A team member opens and manages every folder, but not the team or the settings. It applies immediately.',
+  'team.roleBody.guest':
+    'This person can’t open any folder until you share one with them. It applies immediately.',
+  'team.removeBody':
+    'This person is signed out immediately and their account is deleted. Their folders, files and comments stay, shown as “Former team member”.',
+  'team.removeGuestBody':
+    'This person is signed out immediately and their account is deleted, with their access to every folder. Their files and comments stay.',
+  'team.ownerPasswordEnds':
+    'The current owner password stops working too. To be able to recover access, set a new OWNER_PASSWORD in the Cloudflare dashboard.'
 } as const
 
 export type MessageKey = keyof typeof en

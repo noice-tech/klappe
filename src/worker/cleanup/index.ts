@@ -254,6 +254,7 @@ export async function runCleanup(
   const steps: ReadonlyArray<[string, (c: StepContext) => Promise<void>]> = [
     ['expiredFolders', deleteExpiredFolders],
     ['staleUploads', deleteStaleUploads],
+    ['expiredSignIns', deleteExpiredSignIns],
     ['multipartAborts', processMultipartAborts],
     ['folderPurges', processFolderPurges],
     ['objectDeletes', processObjectQueue]
@@ -301,6 +302,20 @@ interface StepContext {
   report: CleanupReport
   /** Queue rows created before this instant are past the grace period. */
   graceCutoff: number
+}
+
+/** Sessions nobody came back to, and sign-in and invite links nobody used. */
+async function deleteExpiredSignIns({
+  env,
+  now,
+  meter
+}: StepContext): Promise<void> {
+  for (const table of ['session', 'verification', 'folder_invites']) {
+    meter.d1()
+    await env.DB.prepare(`DELETE FROM ${table} WHERE expires_at <= ?`)
+      .bind(now)
+      .run()
+  }
 }
 
 async function deleteExpiredFolders({

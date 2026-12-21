@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_FILE_BYTES,
   MiB,
+  monthlyStorageUsd,
   partCountFor,
   partSizeFor
 } from '../../src/shared/constants'
 import { isValidCode, newCode } from '../../src/shared/ids'
 import {
+  assignDiskPaths,
   canonicalizeClientPath,
+  emptyDirs,
   validatePath,
   withCopySuffix
 } from '../../src/shared/paths'
@@ -37,6 +40,37 @@ describe('shared algorithms', () => {
       expect(partCountFor(s)).toBeLessThanOrEqual(10_000)
     }
   })
+  it('monthly storage cost', () => {
+    const GB = 1e9
+    const today = Date.UTC(2026, 11, 20)
+    const january = Date.UTC(2027, 0, 1)
+    const march = Date.UTC(2027, 2, 15)
+
+    for (const now of [today, january, march]) {
+      expect(monthlyStorageUsd(0, now)).toEqual({ min: 0, max: 0 })
+      expect(monthlyStorageUsd(10 * GB, now)).toEqual({ min: 0, max: 0 })
+    }
+
+    /** A started GB is billed in full. */
+    expect(monthlyStorageUsd(10 * GB + 1, march)).toEqual({
+      min: 0.02,
+      max: 0.02
+    })
+    /** 1,010 GB − 10 free = 1,000 × $0.015 = $15.00, or × $0.0185 = $18.50 */
+    expect(monthlyStorageUsd(1010 * GB, today)).toEqual({ min: 15, max: 15 })
+    expect(monthlyStorageUsd(1010 * GB, january)).toEqual({
+      min: 15,
+      max: 18.5
+    })
+    expect(monthlyStorageUsd(1010 * GB, march - 1)).toEqual({
+      min: 15,
+      max: 18.5
+    })
+    expect(monthlyStorageUsd(1010 * GB, march)).toEqual({
+      min: 18.5,
+      max: 18.5
+    })
+  })
   it('codes', () => {
     const c = newCode()
     expect(isValidCode(c)).toBe(true)
@@ -59,6 +93,29 @@ describe('shared algorithms', () => {
     expect(validatePath('a/../b')).toBe('dot_segment')
     expect(withCopySuffix('a/clip.mov', 2)).toBe('a/clip (2).mov')
     expect(withCopySuffix('.env', 2)).toBe('.env (2)')
+  })
+})
+
+it('folders without files: which are empty, and their names on disk', () => {
+  expect(
+    emptyDirs(['Audio', 'Card/CLIP', 'Docs', 'Docs/Old'], ['card/clip/1.mov'])
+  ).toEqual(['Audio', 'Docs/Old'])
+
+  const names = assignDiskPaths(
+    [
+      { id: 'a', path: 'Card/1.mov' },
+      { id: 'b', path: 'CARD/2.mov' },
+      { id: 'c', path: 'x:y' }
+    ],
+    ['card/Empty', 'x?y']
+  )
+
+  expect(Object.fromEntries(names)).toEqual({
+    a: 'Card/1.mov',
+    b: 'Card/2.mov',
+    c: 'x_y',
+    'card/Empty/': 'Card/Empty',
+    'x?y/': 'x_y (2)'
   })
 })
 

@@ -10,6 +10,8 @@ export interface DownloadSelection {
   prefix: string
   /** Completed files from ShareViewDto (the engine filters by prefix). */
   files: readonly FileDto[]
+  /** ShareViewDto.dirs; those without anything in them are created empty. */
+  dirs: readonly string[]
   /** Name of the directory created inside the picked directory (folder name, or last prefix segment). */
   rootName: string
 }

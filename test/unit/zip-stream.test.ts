@@ -337,10 +337,21 @@ describe('zip handlers (local D1 + R2)', () => {
     reservedBytes: 0,
     fileCount: 0,
     createdAt: 1,
-    lastActivityAt: 1
+    lastActivityAt: 1,
+    createdByUserId: null,
+    updatedByUserId: null,
+    updatedAt: null,
+    anyoneWithLink: true
   }
 
-  const share: ShareContext = { code: folder.code, folder, isOwner: false }
+  const share: ShareContext = {
+    code: folder.code,
+    folder,
+    settings: {} as ShareContext['settings'],
+    viewer: { kind: 'link', canUpload: true },
+    user: null
+  }
+
   const contents = new Map<string, Uint8Array>()
   const ids = new Map<string, string>()
 
@@ -398,8 +409,8 @@ describe('zip handlers (local D1 + R2)', () => {
 
     await env.DB.prepare(
       `INSERT INTO files (id, folder_id, path, path_fold, size, crc32, last_modified, r2_key,
-        uploaded_by_owner, renamed_from, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`
+        renamed_from, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
     )
       .bind(
         id,

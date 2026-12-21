@@ -8,6 +8,7 @@ import type { AnyErrorCode, FileDto } from '../../shared/api'
 import { baseName, dirName, withCopySuffix } from '../../shared/paths'
 import { DOWNLOAD_DEFAULTS } from '../../shared/constants'
 import { toApiClientError } from '../lib/api-client'
+import { accessLost } from '../lib/errors'
 import type { FileDownloadState, FileDownloadStatus } from './types'
 import type { OwnershipStore } from './ownership'
 
@@ -613,8 +614,8 @@ export async function downloadFile(
       } else {
         const err = await toApiClientError(res)
 
-        if (err.code === 'LINK_INVALID') {
-          throw new DownloadError('LINK_INVALID', err.message, true)
+        if (accessLost(err.code)) {
+          throw new DownloadError(err.code, err.message, true)
         }
 
         if (

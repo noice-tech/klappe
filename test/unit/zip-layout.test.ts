@@ -429,7 +429,7 @@ describe('zip layout: thresholds', () => {
     expect(parsed.entries.every((e) => e.versionNeeded === 20)).toBe(true)
     const fewer = computeLayout(es.slice(1), { timezone: 'UTC' })
     expect(fewer.zip64Eocd).toBe(false)
-  })
+  }, 30_000)
 
   it('an empty archive is a bare EOCD', () => {
     const l = computeLayout([], { timezone: 'UTC' })

@@ -4,7 +4,13 @@
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { LOGO_CONTENT_TYPES, MAX_LOGO_BYTES } from '../../shared/constants'
+import type { FolderDefaultsDto, StorageCostDto } from '../../shared/api'
+import {
+  EXPIRES_SOON_MS,
+  LOGO_CONTENT_TYPES,
+  MAX_LOGO_BYTES,
+  monthlyStorageUsd
+} from '../../shared/constants'
 import { newId } from '../../shared/ids'
 import { settingsUpdateSchema } from '../../shared/schemas'
 import {
@@ -15,9 +21,10 @@ import {
   toBranding,
   type Db
 } from '../db'
-import type { OwnerEnv } from '../env'
-import { ownerOnly } from '../lib/access'
+import type { Env, OwnerEnv } from '../env'
+import { ownerOnly, teamOnly } from '../lib/access'
 import { ApiError } from '../lib/errors'
+import { featureActive, featureList } from '../lib/features'
 import { valid } from '../lib/validate'
 
 type LogoType = (typeof LOGO_CONTENT_TYPES)[number]
@@ -36,7 +43,7 @@ const MAGIC: Record<LogoType, (b: Uint8Array) => boolean> = {
 const logoTooLarge = () =>
   new ApiError(413, 'LOGO_TOO_LARGE', 'Logo is too large')
 
-async function settingsDto(db: Db) {
+async function settingsDto(env: Env, db: Db) {
   const [s, [usage]] = await Promise.all([
     loadSettings(db),
     db
@@ -54,7 +61,27 @@ async function settingsDto(db: Db) {
     defaultQuotaBytes: s.defaultQuotaBytes,
     instanceCapBytes: s.instanceCapBytes,
     zipTimezone: s.zipTimezone,
+    features: featureList(env, s),
     usage: usage!
+  }
+}
+
+async function storageCost(db: Db, now: number): Promise<StorageCostDto> {
+  const bytes = sql`${folders.usedBytes} + ${folders.reservedBytes}`
+
+  const [row] = await db
+    .select({
+      total: sql<number>`COALESCE(SUM(${bytes}), 0)`,
+      expiring: sql<number>`COALESCE(SUM(CASE WHEN ${folders.expiresAt} <= ${now + EXPIRES_SOON_MS} THEN ${bytes} END), 0)`
+    })
+    .from(folders)
+
+  const { total, expiring } = row!
+
+  return {
+    totalBytes: total,
+    monthlyUsd: monthlyStorageUsd(total, now),
+    afterExpiryUsd: monthlyStorageUsd(total - expiring, now)
   }
 }
 
@@ -99,18 +126,38 @@ export const settingsRoutes = new Hono<OwnerEnv>()
   })
   .use('/admin/settings', ownerOnly)
   .use('/admin/settings/*', ownerOnly)
-  .get('/admin/settings', async (c) => c.json(await settingsDto(c.var.db)))
-  .put('/admin/settings', valid('json', settingsUpdateSchema), async (c) => {
-    const body = c.req.valid('json')
+  .get('/admin/folder-defaults', teamOnly, (c) => {
+    const { defaultExpiryDays, defaultQuotaBytes } = c.var.settings
 
-    if (Object.values(body).some((v) => v !== undefined)) {
+    return c.json<FolderDefaultsDto>({
+      defaultExpiryDays,
+      defaultQuotaBytes,
+      anyoneWithLink: featureActive(c.env, c.var.settings, 'anyoneWithLink')
+    })
+  })
+  .get('/admin/storage-cost', ownerOnly, async (c) =>
+    c.json(await storageCost(c.var.db, c.var.now))
+  )
+  .get('/admin/settings', async (c) =>
+    c.json(await settingsDto(c.env, c.var.db))
+  )
+  .put('/admin/settings', valid('json', settingsUpdateSchema), async (c) => {
+    const { features, ...body } = c.req.valid('json')
+
+    if (features || Object.values(body).some((v) => v !== undefined)) {
       await c.var.db
         .update(settings)
-        .set({ ...body, updatedAt: c.var.now })
+        .set({
+          ...body,
+          ...(features && {
+            features: sql`json_patch(${settings.features}, ${JSON.stringify(features)})`
+          }),
+          updatedAt: c.var.now
+        })
         .where(eq(settings.id, 1))
     }
 
-    return c.json(await settingsDto(c.var.db))
+    return c.json(await settingsDto(c.env, c.var.db))
   })
   .put(
     '/admin/settings/logo',
@@ -140,11 +187,11 @@ export const settingsRoutes = new Hono<OwnerEnv>()
       await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: type } })
       await setLogo(c.env.DB, c.var.now, key, type)
 
-      return c.json(await settingsDto(c.var.db))
+      return c.json(await settingsDto(c.env, c.var.db))
     }
   )
   .delete('/admin/settings/logo', async (c) => {
     await setLogo(c.env.DB, c.var.now, null, null)
 
-    return c.json(await settingsDto(c.var.db))
+    return c.json(await settingsDto(c.env, c.var.db))
   })

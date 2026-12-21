@@ -5,6 +5,7 @@
  */
 import type { JSX } from 'preact'
 import type { FolderSummaryDto } from '../../../shared/api'
+import { EXPIRES_SOON_MS } from '../../../shared/constants'
 import { t, tn } from '../../i18n'
 import {
   formatBytes,
@@ -22,7 +23,6 @@ import { ProgressBar, meterTone, showMeter } from '../progress-bar'
 import { btnSm, credit, divided, focusRing } from '../ui'
 
 const DAY_MS = 86_400_000
-const SOON_MS = 3 * DAY_MS
 
 type ExpiryState =
   | { kind: 'expired' }
@@ -43,7 +43,8 @@ function expiryState(f: FolderSummaryDto, now: number): ExpiryState {
   return {
     kind: 'date',
     at: f.expiresAt,
-    soonDays: left <= SOON_MS ? Math.max(1, Math.ceil(left / DAY_MS)) : null
+    soonDays:
+      left <= EXPIRES_SOON_MS ? Math.max(1, Math.ceil(left / DAY_MS)) : null
   }
 }
 
@@ -79,6 +80,9 @@ function FullBadge({ ratio }: { ratio: number }): JSX.Element | null {
 
 export interface FolderTableProps {
   folders: readonly FolderSummaryDto[]
+  /** False while "Anyone with the link" is off in Settings: then no folder is open. */
+  openLinks: boolean
+  onShare: (folder: FolderSummaryDto) => void
   onEditExpiry: (folder: FolderSummaryDto) => void
   onDelete: (folder: FolderSummaryDto) => void
 }
@@ -87,6 +91,8 @@ const cellText = 'text-base/6 sm:text-sm/6'
 
 export function FolderTable({
   folders,
+  openLinks,
+  onShare,
   onEditExpiry,
   onDelete
 }: FolderTableProps): JSX.Element {
@@ -112,6 +118,13 @@ export function FolderTable({
           const ratio = usageOf(f)
           const e = expiryState(f, now)
           const stored = formatBytes(f.usedBytes)
+
+          const reserved =
+            f.reservedBytes > 0
+              ? t('dashboard.usageReserved', {
+                  size: formatBytes(f.reservedBytes)
+                })
+              : null
 
           return (
             <li
@@ -155,12 +168,40 @@ export function FolderTable({
                       date: formatDay(f.lastActivityAt, now)
                     })}
                   </time>
+                  {' · '}
+                  <span data-testid="folder-created-by">
+                    {t('dashboard.createdBy', {
+                      name: f.createdBy ?? t('dashboard.byFormer')
+                    })}
+                  </span>
+                  {f.updated && (
+                    <>
+                      {' · '}
+                      <span
+                        title={formatDateTime(f.updated.at)}
+                        data-testid="folder-changed-by"
+                      >
+                        {t('dashboard.changedBy', {
+                          name: f.updated.name ?? t('dashboard.byFormer')
+                        })}
+                      </span>
+                    </>
+                  )}
+                  {openLinks && f.anyoneWithLink && !f.expired && (
+                    <>
+                      {' · '}
+                      <Badge testid="folder-open-link">
+                        {t('sharing.anyone')}
+                      </Badge>
+                    </>
+                  )}
                 </p>
                 <p
                   class={`${credit} flex flex-wrap items-center gap-x-2 sm:hidden`}
                 >
                   <span>
                     {stored}
+                    {reserved && ` · ${reserved}`}
                     {e.kind === 'never'
                       ? ` · ${t('dashboard.neverExpires')}`
                       : e.kind === 'date'
@@ -187,6 +228,7 @@ export function FolderTable({
                   </span>
                   <FullBadge ratio={ratio} />
                 </p>
+                {reserved && <p class={credit}>{reserved}</p>}
                 {showMeter(ratio) && (
                   <ProgressBar
                     meter
@@ -244,6 +286,12 @@ export function FolderTable({
                   </>
                 ) : (
                   <>
+                    <IconButton
+                      icon="user-plus"
+                      label={t('dashboard.shareFolder', { name: f.name })}
+                      onClick={() => onShare(f)}
+                      testid="folder-share"
+                    />
                     <CopyButton
                       text={() => shareUrl(f.sharePath)}
                       variant="secondary"

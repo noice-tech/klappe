@@ -1,7 +1,7 @@
 /**
  * Title block of the shared page: folder name (h1) and a credit line.
  * Guests: file count, size, expiry (warning color in the last days) and "almost full".
- * Owner: file count, expiry (opens Link settings), storage of the quota; Copy link and a ⋯ menu
+ * Owner: file count, expiry (opens Link settings), storage of the quota; Share, Copy link and a ⋯ menu
  * (Link settings: expiry and New link; Delete folder) beside the title from `sm`, below the stats
  * on mobile. `actions` (Download all) and `note` (the download hint) form their own row under the
  * title block, so a long folder name keeps the full width.
@@ -21,17 +21,21 @@ import {
   shareUrl,
   toDateInputValue
 } from '../../lib/format'
+import { folderDeleted, folderSaved } from '../../queries/folders'
 import { navigate } from '../../state/router'
 import { handleOwnerError } from '../../state/session'
 import type { ShareStore } from '../../state/share'
 import { showToast } from '../../state/toast'
+import { ShareDialog } from '../admin/share-dialog'
 import { ConfirmDialog } from '../confirm-dialog'
 import { CopyButton } from '../copy-button'
 import { Dialog } from '../dialog'
 import { ExpiryFields, toExpiryInput, type ExpiryValue } from '../expiry-fields'
-import { MenuButton } from '../menu'
+import { Icon } from '../icon'
+import { MenuButton, type MenuItem } from '../menu'
 import { showMeter } from '../progress-bar'
-import { btn, credit, field, focusRing, titleShare } from '../ui'
+import { NotificationsDialog } from './notifications-dialog'
+import { btn, btnLead, credit, field, focusRing, titleShare } from '../ui'
 
 const DAY_MS = 86_400_000
 
@@ -43,6 +47,7 @@ const ALMOST_FULL = 0.8
 
 export interface OwnerControls {
   folderId: string
+  anyoneWithLink: boolean
   store: ShareStore
   /** True while uploads run on this page (the new-link confirmation warns about it). */
   uploading: boolean
@@ -84,11 +89,13 @@ function expiryText(
 const sep = <span aria-hidden="true"> · </span>
 
 export function FolderHeading({
+  code,
   view,
   owner,
   actions,
   note
 }: {
+  code: string
   view: ShareViewDto
   /** Set when the owner is signed in: shows their controls. */
   owner?: OwnerControls
@@ -97,8 +104,15 @@ export function FolderHeading({
   note?: ComponentChildren
 }): JSX.Element {
   const [dialog, setDialog] = useState<
-    'settings' | 'newLink' | 'delete' | null
+    'share' | 'settings' | 'notifications' | 'newLink' | 'delete' | null
   >(null)
+
+  const notificationsItem: MenuItem = {
+    label: t('notifications.item'),
+    icon: 'envelope',
+    onSelect: () => setDialog('notifications'),
+    testid: 'folder-notifications'
+  }
 
   const count = view.files.length
   let total = 0
@@ -187,9 +201,16 @@ export function FolderHeading({
 
   return (
     <div class="flex flex-col gap-6">
-      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+      <div
+        class={`flex items-start justify-between gap-4 sm:gap-8 ${owner ? 'max-sm:flex-col' : ''}`}
+      >
         <div class="flex min-w-0 flex-col gap-2">
-          <h1 data-testid="folder-title" class={titleShare}>
+          <h1
+            id="folder-title"
+            tabIndex={-1}
+            data-testid="folder-title"
+            class={`${titleShare} rounded-sm ${focusRing}`}
+          >
             {folder.name}
           </h1>
           <p class={`${credit} tabular-nums`} data-testid="folder-stats">
@@ -203,6 +224,15 @@ export function FolderHeading({
             data-testid="owner-bar"
             class="flex shrink-0 items-center gap-2 sm:mt-1"
           >
+            <button
+              type="button"
+              class={btnLead.secondary}
+              onClick={() => setDialog('share')}
+              data-testid="owner-share"
+            >
+              <Icon name="user-plus" />
+              {t('sharing.open')}
+            </button>
             <CopyButton
               text={() => shareUrl(folder.sharePath)}
               variant="secondary"
@@ -219,6 +249,7 @@ export function FolderHeading({
                   onSelect: () => setDialog('settings'),
                   testid: 'owner-link-settings'
                 },
+                notificationsItem,
                 {
                   label: t('ownerBar.deleteFolderItem'),
                   icon: 'trash',
@@ -230,6 +261,16 @@ export function FolderHeading({
             />
           </div>
         )}
+        {view.viewer.kind === 'guest' && (
+          <div class="shrink-0 sm:mt-1">
+            <MenuButton
+              label={t('ownerBar.more')}
+              testid="guest-menu"
+              class="sm:size-9"
+              items={[notificationsItem]}
+            />
+          </div>
+        )}
       </div>
       {actions && (
         <div class="flex flex-col gap-3">
@@ -238,6 +279,19 @@ export function FolderHeading({
         </div>
       )}
 
+      {dialog === 'notifications' && (
+        <NotificationsDialog code={code} onClose={() => setDialog(null)} />
+      )}
+      {owner && dialog === 'share' && (
+        <ShareDialog
+          folder={{
+            id: owner.folderId,
+            name: folder.name,
+            anyoneWithLink: owner.anyoneWithLink
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {owner && dialog === 'settings' && (
         <LinkSettingsDialog
           folder={folder}
@@ -263,6 +317,8 @@ export function FolderHeading({
               setDialog(null)
               showToast(t('toast.newLink'))
               navigate(updated.sharePath, { replace: true, force: true })
+              folderDeleted(owner.folderId, owner.store.code)
+              folderSaved(updated)
             } catch (e) {
               if (handleOwnerError(e)) {
                 return
@@ -288,6 +344,7 @@ export function FolderHeading({
               setDialog(null)
               showToast(t('toast.folderDeleted'))
               navigate('/admin', { replace: true, force: true })
+              folderDeleted(owner.folderId, owner.store.code)
             } catch (e) {
               if (handleOwnerError(e)) {
                 return
